@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0f172a">
+  <title>Kopfrechnen-Trainer</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <nav>
+      <button data-nav="home" aria-current="true">Üben</button>
+      <button data-nav="tricks" aria-current="false">Tricks</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- Startbildschirm -->
+    <section id="home" class="screen active">
+      <h1>Kopfrechnen</h1>
+      <p class="status">Aktiver Trick: <b id="trickName"></b></p>
+      <p class="hinweis">Eine Runde = 8 Aufgaben · Phase 1: Genauigkeit · kein Zeitdruck</p>
+      <button id="startBtn" class="primary">Runde starten</button>
+      <button data-nav="tricks" class="secondary">Tricks ansehen</button>
+    </section>
+
+    <!-- Übung -->
+    <section id="practice" class="screen">
+      <p class="fortschritt" id="fortschritt"></p>
+      <div class="aufgabe" id="aufgabe"></div>
+      <div class="antwort-anzeige" id="antwortAnzeige">–</div>
+      <div class="keypad" id="keypad"></div>
+      <div class="feedback" id="feedback" hidden></div>
+      <button id="weiterBtn" class="primary" hidden>Weiter</button>
+    </section>
+
+    <!-- Runden-Ergebnis -->
+    <section id="summary" class="screen">
+      <h2>Runde beendet</h2>
+      <div id="summaryText"></div>
+      <button id="nochmalBtn" class="primary">Neue Runde</button>
+      <button data-nav="home" class="secondary">Zurück</button>
+    </section>
+
+    <!-- Trick-Lexikon -->
+    <section id="tricks" class="screen">
+      <h2>Trick-Lexikon</h2>
+      <div id="trickListe"></div>
+    </section>
+  </main>
+
+  <script src="tricks.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
