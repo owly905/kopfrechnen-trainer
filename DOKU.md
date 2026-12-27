@@ -83,7 +83,23 @@ Icons neu erzeugen: `powershell -ExecutionPolicy Bypass -File tools\make-icons.p
 | `git push -u origin main` | lädt alle Commits zu GitHub hoch (`-u` merkt sich den Weg) |
 
 Danach im Repo auf GitHub: **Settings → Pages** → Branch `main`, Ordner `/ (root)`,
-**Save** — GitHub baut daraus die Seite `https://NAME.github.io/kopfrechnen-trainer/`.
+**Save** — GitHub baut daraus die Seite `https://owly905.github.io/kopfrechnen-trainer/`.
+
+## Wie kommen Updates aufs Handy?
+
+Kein Play Store, kein manuelles Update — die App holt sich Änderungen selbst:
+
+1. `git push` → GitHub Pages liefert die neue Version (nach ~1 Minute).
+2. Das Handy zeigt zunächst noch die **lokal gespeicherte Version** (das ist die
+   Offline-Funktion). Bei jedem App-Start prüft Chrome im Hintergrund, ob eine
+   neue `sw.js` existiert (spätestens alle 24 Stunden).
+3. Ist die `CACHE`-Version erhöht, installiert sich das Update und der alte
+   Cache wird gelöscht. Danach: App aus der App-Übersicht komplett schließen
+   und neu öffnen — fertig. Für sofortiges Update: zweimal öffnen/schließen.
+
+**Merke:** Ohne erhöhte `CACHE`-Version in `sw.js` glaubt das Handy, nichts habe
+sich geändert, und zeigt dauerhaft die alte Version. Deshalb ist das Erhöhen
+Pflichtschritt in „Erweitern".
 
 ## Grenzen von V1 (bewusst so)
 
