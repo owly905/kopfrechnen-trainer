@@ -73,8 +73,9 @@
   /* Läufe an deutschen Wörtern (2+ Buchstaben, nicht in MATH_WOERTER)
      trennen; das Wort selbst bleibt als eigenes Prosa-Stück erhalten.
      Ausnahme: 2-buchstabige Kleinbuchstaben-Wörter IN Klammergruppen
-     sind Variablen (np) und bleiben in der Gruppe. */
-  function laufZerlegen(lauf, stuecke) {
+     sind Variablen (np) und bleiben in der Gruppe — nur wenn direkt
+     ")" folgt (im Lauf oder `nach`, dem ersten Zeichen nach dem Lauf). */
+  function laufZerlegen(lauf, stuecke, nach) {
     let start = 0, i = 0, tiefe = 0;
     const n = lauf.length;
     while (i < n) {
@@ -84,7 +85,9 @@
       if (!m) { i++; continue; }
       const wort = m[0];
       const erlaubt = wort.length === 1 || MATH_WOERTER.has(wort) ||
-        (wort.length === 2 && /^[a-z]{2}$/.test(wort) && tiefe > 0);
+        (wort.length === 2 && /^[a-z]{2}$/.test(wort) && tiefe > 0 &&
+         (lauf[i + 2] === ")" ||
+          (lauf[i + 2] === undefined && (nach === ")" || nach === undefined))));
       if (!erlaubt) {
         if (i > start) stuecke.push(lauf.slice(start, i));
         stuecke.push(wort);
@@ -95,26 +98,35 @@
     if (start < n) stuecke.push(lauf.slice(start));
   }
 
+  /* Math-Zeichen mit Blick auf das nächste Zeichen: ein ASCII-Buchstabe,
+     dem ein deutscher Umlaut/ß folgt, gehört zu einem deutschen Wort
+     (z. B. „(Näherung") und darf KEINEN Formel-Lauf starten/strecken. */
+  function mathZeichen(c, naechster) {
+    if (!MATH_ZEICHEN.test(c)) return false;
+    if (/[A-Za-z]/.test(c) && /[ÄÖÜäöüß]/.test(naechster || "")) return false;
+    return true;
+  }
+
   function zerlege(text) {
     const stuecke = [];
     const n = text.length;
     let i = 0;
     while (i < n) {
-      if (MATH_ZEICHEN.test(text[i])) {
+      if (mathZeichen(text[i], text[i + 1])) {
         let j = i, letzterMath = i;
         while (j < n) {
           const c = text[j];
-          if (MATH_ZEICHEN.test(c)) { j++; letzterMath = j; continue; }
-          if (c === " " && j + 1 < n && MATH_ZEICHEN.test(text[j + 1])) {
+          if (mathZeichen(c, text[j + 1])) { j++; letzterMath = j; continue; }
+          if (c === " " && j + 1 < n && mathZeichen(text[j + 1], text[j + 2])) {
             j += 2; letzterMath = j; continue;
           }
           break;
         }
-        laufZerlegen(text.slice(i, letzterMath), stuecke);
+        laufZerlegen(text.slice(i, letzterMath), stuecke, text[letzterMath]);
         i = letzterMath;
       } else {
         let j = i;
-        while (j < n && !MATH_ZEICHEN.test(text[j])) j++;
+        while (j < n && !mathZeichen(text[j], text[j + 1])) j++;
         stuecke.push(text.slice(i, j));
         i = j;
       }
@@ -124,14 +136,27 @@
       .flatMap((st) => {
         /* Satz-Fragezeichen am Stück-Ende gehört zum Satz — außer es
            ist Exponent-Platzhalter (x^?) */
+        let teile;
         if (/\?$/.test(st) && !/\^$/.test(st.slice(0, -1))) {
           const kopf = st.slice(0, -1);
-          const raus = [];
-          if (kopf.trim() !== "") raus.push(kopf);
-          raus.push("?");
-          return raus;
+          teile = [];
+          if (kopf.trim() !== "") teile.push(kopf);
+          teile.push("?");
+        } else {
+          teile = [st];
         }
-        return [st];
+        /* Eine öffnende Klammer am Stück-Ende gehört zum nachfolgenden
+           deutschen Satz („(Näherung") — nicht in die Formel ziehen. */
+        const letzte = teile.length - 1;
+        const getr = teile[letzte].trimEnd();
+        if (getr.endsWith("(")) {
+          const kopf = getr.slice(0, -1);
+          const neu = [];
+          if (kopf.trim() !== "") neu.push(kopf);
+          neu.push("(");
+          teile.splice(letzte, 1, ...neu);
+        }
+        return teile;
       })
       .map((st) => {
         const getrimmt = st.replace(/\s+/g, " ").trim();
