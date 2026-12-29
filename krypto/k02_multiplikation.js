@@ -421,7 +421,10 @@ KRYPTO_KATS.push({
            156 × 100 + 156 × 3), höchstens 4 entfernt. B2: a × z10 nur
            mit kanonischen Faktoren bzw. Zehnerpotenz; krummes a wird
            für a × d zerlegt. */
-        const d = ri(1, 4);
+        /* L5: Stufen getrennt — leicht: 1 bis 2 vom runden Wert entfernt,
+           normal: 3 bis 4 (vorher war Stufe 2 = Stufe 1); schwer bleibt
+           1 bis 4. */
+        const d = stufe <= 1 ? ri(1, 2) : stufe === 2 ? ri(3, 4) : ri(1, 4);
         const drunter = wahle([true, false]);
         /* Stufe 3: krummes a nur, wenn a × d höchstens 2 Blöcke hat —
            sonst wird die Schrittkette zu lang (höchstens 9 Schritte). */

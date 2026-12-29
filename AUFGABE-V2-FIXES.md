@@ -227,7 +227,7 @@ Vault-Notizen verdrahten, Protokoll, commit + push.
 - **Umgebung:** Windows, PowerShell; Node v26.15.1; Syntax-Sweep:
   `Get-ChildItem -Recurse -Filter *.js -Path . | ForEach-Object { node --check $_.FullName }`;
   lokal testen: `python -m http.server 8000` im Projektordner.
-- **Quelle der 304 Techniken:** `C:\Users\velebit\Desktop\Vault\Studium\Grundlagen\Kopfrechnen_Kryptographie.md`
+- **Quelle der 304 Techniken:** Notiz „Kopfrechnen_Kryptographie.md" im Vault (Projektordner-Nachbarn siehe AUFTRAG.md)
   (k08 ab Z. 178, k09 ab Z. 206, k10 ab Z. 233, k11 ab Z. 256, k12 ab Z. 276,
   k13 ab Z. 297, k14 ab Z. 320, k15 ab Z. 349, Merkwissen ab Z. 374).
 - **Vault-Regeln (CLAUDE.md):** Deutsch, Befehle erklären (Nutzer hat nur

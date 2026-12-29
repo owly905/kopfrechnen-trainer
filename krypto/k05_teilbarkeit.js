@@ -40,6 +40,28 @@ function stellenKette(n, faktor) {
 /* Minus als typografisches Zeichen anzeigen (wie überall in der App) */
 function MINUS(x) { return String(x).replace("-", "−"); }
 
+/* L5.5 (T80/84): den Endwert nicht einfach für „nicht teilbar“ erklären —
+   die Rest-Rechnung zeigen: „13 × 5 = 65, 75 − 65 = 10, Rest 10“.
+   Faktor über einstellig (nur T80, 7 × 11 … 7 × 14): erst 7 × 10 abziehen,
+   dann mit einstelligem Faktor fertigrechnen (Muster wie bei Technik 38). */
+function restBegruendung(v, d) {
+  const r = ((v % d) + d) % d;
+  if (v < 0) {
+    /* Negative Endwerte gibt es nur bei T80 (−8 … −1): so oft d dazu,
+       bis der Rest zwischen 0 und d − 1 liegt. */
+    const plus = Array(Math.ceil(-v / d)).fill(`+ ${d}`).join(" ");
+    return `${MINUS(v)} ${plus} = ${r}, Rest ${r}`;
+  }
+  const m = (v - r) / d;
+  if (m === 0) return `${v} ist kleiner als ${d}, Rest ${v}`;
+  if (d === 7 && m > 10) {
+    const s = v - 70, m2 = (s - r) / 7;
+    return `7 × 10 = 70, ${v} − 70 = ${s}, 7 × ${m2} = ${7 * m2}, ${s} − ${7 * m2} = ${r}, Rest ${r}`;
+  }
+  const p = d * m;
+  return `${d} × ${m} = ${p}, ${v} − ${p} = ${r}, Rest ${r}`;
+}
+
 /* Befund B.94/95: Faktorpaar (x, y) mit x·y = n, gleiche Parität, am
    nächsten an √n — Fermat-Suche ab ⌈√n⌉ (erstes a mit a²−n = Quadrat,
    x = a−b, y = a+b). Beide Faktoren > 1, sonst null. kette sammelt die
@@ -187,14 +209,18 @@ KRYPTO_KATS.push({
       gen(stufe) {
         return teilbarAufgabe(7, stufe, (n, ja) => {
           const k = stellenKette(n, -2);
-          return `Letzte Ziffer verdoppeln und abziehen, bis erkennbar: ${k.texte.join(" → ")} → ${MINUS(k.ende)} → ${ja ? "durch 7 teilbar" : "nicht durch 7"}`;
+          const spur = k.texte.length ? `${k.texte.join(" → ")} → ` : "";
+          const ziel = ja
+            ? `${MINUS(k.ende)} → durch 7 teilbar`
+            : `${MINUS(k.ende)} → ${restBegruendung(k.ende, 7)} → nicht durch 7`;
+          return `Letzte Ziffer verdoppeln und abziehen, bis erkennbar: ${spur}${ziel}`;
         }, (n, ja) => {
           const k = stellenKette(n, -2);
           const schritte = [{ text: `Regel: letzte Ziffer abtrennen, verdoppeln, vom Rest abziehen.`, nr: 80 }];
           k.texte.forEach((t) => schritte.push({ text: t }));
           schritte.push(ja
             ? { text: `Ja — ${MINUS(k.ende)} ist durch 7 teilbar, also auch ${n}.` }
-            : { text: `Nein — ${MINUS(k.ende)} ist nicht durch 7 teilbar, also auch ${n} nicht.` });
+            : { text: `Nein — ${restBegruendung(k.ende, 7)} — ${MINUS(k.ende)} ist nicht durch 7 teilbar, also auch ${n} nicht.` });
           return schritte;
         });
       },
@@ -293,14 +319,18 @@ KRYPTO_KATS.push({
       gen(stufe) {
         return teilbarAufgabe(13, stufe, (n, ja) => {
           const k = stellenKette(n, 4);
-          return `Letzte Ziffer mal 4 dazu, bis erkennbar: ${k.texte.join(" → ")} → ${MINUS(k.ende)} → ${ja ? "durch 13 teilbar" : "nicht durch 13"}`;
+          const spur = k.texte.length ? `${k.texte.join(" → ")} → ` : "";
+          const ziel = ja
+            ? `${MINUS(k.ende)} → durch 13 teilbar`
+            : `${MINUS(k.ende)} → ${restBegruendung(k.ende, 13)} → nicht durch 13`;
+          return `Letzte Ziffer mal 4 dazu, bis erkennbar: ${spur}${ziel}`;
         }, (n, ja) => {
           const k = stellenKette(n, 4);
           const schritte = [{ text: `Regel: letzte Ziffer abtrennen, mit 4 multiplizieren, zum Rest addieren.`, nr: 84 }];
           k.texte.forEach((t) => schritte.push({ text: t }));
           schritte.push(ja
             ? { text: `Ja — ${MINUS(k.ende)} ist durch 13 teilbar, also auch ${n}.` }
-            : { text: `Nein — ${MINUS(k.ende)} ist nicht durch 13 teilbar, also auch ${n} nicht.` });
+            : { text: `Nein — ${restBegruendung(k.ende, 13)} — ${MINUS(k.ende)} ist nicht durch 13 teilbar, also auch ${n} nicht.` });
           return schritte;
         });
       },

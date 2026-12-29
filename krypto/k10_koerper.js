@@ -23,6 +23,15 @@ function polyStr(a) {
   return teile.join("+");
 }
 
+/* Faktor in einem Produkt: mehrgliedrige Polynome klammern —
+   (x^2+x)·(x^2+1), eingliedrige Faktoren (x, x^2, 1) bleiben ohne
+   Klammern (Paket L5, Technik 190). Sonst ändert sich die Bedeutung:
+   x^2+x·x^2+1 liest sich anders als (x^2+x)·(x^2+1). */
+function polyFaktor(a) {
+  const s = polyStr(a);
+  return s.includes("+") ? `(${s})` : s;
+}
+
 KRYPTO_KATS.push({
   id: "k10",
   titel: "10. Endliche Körper und Polynome",
@@ -62,7 +71,7 @@ KRYPTO_KATS.push({
           antwort: erg.toString(2),
           format: "bin",
           weg: `jeder Term von ${polyStr(a)} mal jeden von ${polyStr(b)}, Exponenten addieren, XOR: ${erg.toString(2)}`,
-          html: `<p>Jeder Term mal jeden: ${polyStr(a)} · ${polyStr(b)} =
+          html: `<p>Jeder Term mal jeden: ${polyFaktor(a)} · ${polyFaktor(b)} =
             ${polyStr(erg)} → ${erg.toString(2)}.
             Exponenten addieren (x^i · x^j = x^(i+j)), dann XOR.</p>
             <p><b>Sonderfall:</b> „Überträge“ gibt es nicht — gleiche Zwischenterme XOR-en weg (Technik 193).</p>`,
@@ -82,11 +91,11 @@ KRYPTO_KATS.push({
         const r = ri(0, 2 ** gb - 1);                      // Grad < gb
         const a = f2mul(q, b) ^ r;
         return {
-          frage: `${polyStr(a)} geteilt durch ${polyStr(b)} über F₂ — (Quotient, Rest) als Bitfolgen (z. B. 110,10)`,
+          frage: `${polyStr(a)} geteilt durch ${polyStr(b)} über F₂ — (Quotient, Rest) als Bitfolgen (z. B. 110, 10)`,
           antwort: [Number(q.toString(2)), Number(r.toString(2))],
           format: "paar",
-          weg: `${polyStr(a)} = ${polyStr(b)}·${polyStr(q)} + ${polyStr(r) || "0"} → Q=${q.toString(2)}, R=${r.toString(2)}`,
-          html: `<p>Divisionsgleichung: ${polyStr(a)} = ${polyStr(b)} · ${polyStr(q)}
+          weg: `${polyStr(a)} = ${polyFaktor(b)}·${polyFaktor(q)} + ${polyStr(r) || "0"} → Q=${q.toString(2)}, R=${r.toString(2)}`,
+          html: `<p>Divisionsgleichung: ${polyStr(a)} = ${polyFaktor(b)} · ${polyFaktor(q)}
             ${r > 0 ? ` + ${polyStr(r)}` : ``}.
             Quotient ${q.toString(2)}, Rest ${r.toString(2)} (Grad des Rests < Grad des Divisors).</p>
             <p><b>Sonderfall:</b> Führende Terme kürzen sich immer (Leitkoeffizienten sind 1) —

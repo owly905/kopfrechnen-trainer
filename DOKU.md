@@ -18,7 +18,7 @@ Offline nutzbare Web-App (PWA) fürs Handy (Google Pixel 10 Pro) mit zwei Modi:
 Dazu: Fortschritts-Tracking (EMA pro Technik), adaptive Schwierigkeit
 (Stufe 1–3), Tages-Serie, Lexikon, Einstellungen, Import/Export.
 
-Projektordner: `C:\Users\velebit\Projekte\kopfrechnen-trainer`
+Projektordner (Pfad in den Arbeitsnotizen, Repo ist öffentlich und nennt keine Benutzernamen)
 Live: `https://owly905.github.io/kopfrechnen-trainer/`
 
 ## Dateien
@@ -31,13 +31,16 @@ Live: `https://owly905.github.io/kopfrechnen-trainer/`
 | `krypto/helpers.js` | Geteilte Helfer (Zufall, Zahlentheorie, Bits, F₂-Polynome) + `KRYPTO_KATS`-Registry |
 | `krypto/k01_addition.js` … `krypto/k10_koerper.js` | Krypto-Techniken 1–205 (Modus 2); jede Datei macht nur `KRYPTO_KATS.push({id, titel, techniken: [...]})` |
 | `app.js` | Ablauf: Bildschirme, Runden, Tastenfeld, `bewerte()`, Feedback |
+| `formel.js` | Wandelt normalen Text (Fragen, Schritte, Lexikon) in HTML mit KaTeX-Formeln; ohne `katex` bleibt nur maskierter Text |
+| `vendor/katex/` | KaTeX 0.19.5 lokal (`katex.min.js`, `katex.min.css`, `fonts/` mit 20 woff2, `LICENSE`) — kein CDN, damit alles offline läuft |
 | `lernpfad.js` | Lernpfad (Modus 2): 12 Stationen (80 %-Regel), Voraussetzungen, Freischaltung, Stufen-Sperren, Rundenbau (Bremsen, Festigungs-Viertel), Lernkarten, Einstufungstest |
 | `stats.js` | Einstellungen (localStorage) + Statistik: EMA, Klassifikation, Stufenwahl, Tages-Serie, Export/Import (inkl. `kr.lernpfad`) |
-| `sw.js` | Service Worker: Offline-Cache (Version `kopfrechnen-v3`) |
+| `sw.js` | Service Worker: Offline-Cache (Version `kopfrechnen-v5`) |
 | `manifest.webmanifest` | Macht die Seite zur „App" (Name, Icon, Vollbild-Modus) |
 | `icons/` | App-Icons (192/512 px), erzeugt von `tools\make-icons.ps1` |
 | `test.html` | Test im Browser (2.000 Aufgaben pro Generator und Stufe) |
 | `tools/test.js` | Derselbe Test in Node (ohne Browser): `node tools/test.js` — inkl. Statistik- und Lernpfad-Tests |
+| `tools/test-formel.js` | Formel-Tests: feste Text/LaTeX-Paare, alle Generatoren × Stufen (Segmentzahl, Bedeutung, KaTeX-Fehler, Zeichen-Reste), in `tools/test.js` integriert |
 | `tools/test-k11.js` | k11-Stresstest (nur Node): jeder Generator je Stufe 5.000-mal, zählt Abstürze/leere Aufgaben |
 | `test-pruefungen.js` | Prüflogik: Abstürze, NaN/undefined, bewerte-Roundtrip, Tippbarkeit, Konstantheit; Schritte-Gleichungen unabhängig nachgerechnet (Stationen 1–3) |
 | `test-nachrechner.js` | Unabhängige Nachrechnung (Mathe, Polynome, Regex-Formate) |
@@ -219,10 +222,30 @@ erg`) und verlangt bild bei Hinweis-Schritten. `op` ist `"+"` oder
 3. `<script>`-Tag in `index.html` EINFÜGEN (vor `stats.js`) und die Datei
    in `sw.js` bei `DATEIEN` aufnehmen (nur existierende Dateien — sonst
    scheitert `addAll` komplett!).
-4. `CACHE`-Version in `sw.js` erhöhen (aktuell `kopfrechnen-v4`).
+4. `CACHE`-Version in `sw.js` erhöhen (aktuell `kopfrechnen-v5`).
 5. Test laufen lassen: `node tools/test.js` (Exit 0 = bestanden) — prüft
    auch Stationen und Voraussetzungen; für neue Formate einen Zweig im
    `test-nachrechner.js` ergänzen.
+
+**Formeln in Texten:** Generatoren liefern weiter normalen Text (Unicode
+wie `^`, `²`, `₂`, `√`, `·`, `mod`); erst die Anzeige ruft `FORMEL.html()`
+(bzw. `FORMEL.element()` beim Lexikon-Aufklappen), das Formel-Kandidaten
+erkennt und mit KaTeX rendert. Regeln:
+
+- Ein ganzer Text `\( … \)` wird 1:1 als eine LaTeX-Formel gerendert
+  (Pass-Through); bei KaTeX-Fehler erscheint der maskierte Originaltext —
+  nie leer, nie ein roter Fehlertext.
+- Automatisch erkannt werden u. a. Hochzahlen (`2^10`, `x²`), Tiefstellen
+  (`1011₂`), Wurzeln, `mod`/`ggT`/`ord`/`min`, Brüche (`15/35`,
+  `(a − b)/2`), Dezimalzahlen (`6,84`) und Prozent. Zwei-buchstabige
+  Variablen in Klammern (`np`) bleiben erhalten; ` ^ ` (mit Leerzeichen)
+  ist XOR (`⊕`).
+- Ohne `katex` (global aus `vendor/katex/katex.min.js`) bleibt der Text
+  normal (nur HTML-maskiert).
+- Neue Technik-Texte einfach wie bisher schreiben; der Formel-Test
+  (`tools/test-formel.js`) meldet, wenn Bedeutung oder Zeichen verloren
+  gehen oder Marker (`^`, `√`, `≡`, `²`, `₂`, …) außerhalb von Formeln
+  stehen bleiben.
 
 **Neuer Trick (Modus 1):** in `tricks.js` `muster: [{key, name, gen}]`
 füllen und `status: "aktiv"` setzen (alter Trick → `"spaeter"`).
@@ -233,7 +256,7 @@ Der Service Worker braucht einen Webserver — ein Doppelklick auf `index.html`
 reicht zum Anschauen, aber nicht für den Offline-Test:
 
 ```powershell
-cd C:\Users\velebit\Projekte\kopfrechnen-trainer
+cd <Projektordner>
 python -m http.server 8000
 ```
 

@@ -240,12 +240,14 @@ KRYPTO_KATS.push({
     {
       nr: 38, titel: "Division mit Rest", prio: 3,
       gen(stufe) {
-        /* Stufen disjunkt: Stufe 1 kleines Einmaleins, Stufe 2 entweder
-           Zehner-/Elfer-/Zwölfer-Reihe (t ≥ 10) oder Quotient genau 10
-           (t ≤ 9), Stufe 3 Zehnfache-Methode mit q über 10 */
-        const t = stufe <= 1 ? ri(3, 9) : stufe === 2
-          ? (Math.random() < 0.5 ? ri(10, 12) : ri(3, 9))
-          : ri(3, 12);   /* Teiler nie über 12 */
+        /* Stufen disjunkt: Stufe 1 kleines Einmaleins, Teiler 10 erlaubt
+           (liest man ab), Stufe 2 entweder Elfer-/Zwölfer-Reihe (t ≥ 11;
+           Teiler 10 entfällt — 123 : 10 liest man direkt ab) oder
+           Quotient genau 10 (t ≤ 9), Stufe 3 Zehnfache-Methode mit q
+           über 10 */
+        const t = stufe <= 1 ? ri(3, 10) : stufe === 2
+          ? (Math.random() < 0.5 ? ri(11, 12) : ri(3, 9))
+          : wahle([3, 4, 5, 6, 7, 8, 9, 11, 12]);   /* Teiler nie über 12, nie 10 */
         const q = stufe <= 1 ? ri(2, 9) : stufe === 2 ? (t <= 9 ? 10 : ri(2, 10)) : ri(11, 19);
         const r = ri(1, t - 1);
         const n = t * q + r;
@@ -569,13 +571,16 @@ KRYPTO_KATS.push({
         const ziffern = len === 1 ? String(ri(1, 9)) : String(ri(11, 99));
         const z = Number(ziffern), n = 10 ** len - 1;
         const [az, an] = kuerze(z, n);
+        /* Kürzungsschritt nur anzeigen, wenn wirklich gekürzt wird —
+           sonst stünde dort „2/9 = 2/9". */
+        const kuerzZusatz = az === z && an === n ? "" : ` = ${az}/${an}`;
         return {
           frage: `0,${ziffern}${ziffern}… als Bruch`,
           antwort: [az, an],
           format: "frac",
-          weg: `0,${ziffern}… = ${z}/${n} = ${az}/${an}`,
+          weg: `0,${ziffern}… = ${z}/${n}${kuerzZusatz}`,
           html: `<p>Die Periode „${ziffern}“ in den Zähler, ${len} Neunen (${n}) in den Nenner:
-            ${z}/${n} = ${az}/${an}.</p>
+            ${z}/${n}${kuerzZusatz}.</p>
             <p><b>Warum:</b> 0,${ziffern}… × ${n} = ${z} — die Periode schiebt sich genau um sich selbst.</p>`,
         };
       },
