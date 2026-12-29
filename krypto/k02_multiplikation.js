@@ -10,12 +10,13 @@ KRYPTO_KATS.push({
       nr: 15, titel: "Distributivgesetz", prio: 3,
       gen(stufe) {
         /* B2: jeder Produkt-Schritt nur kleines Einmaleins/Nullen — m
-           bleibt einstellig (10 = 1×10 erlaubt); bei zweistelligem z
-           wird z*10 in Hunderter/Zehner zerlegt (540 × 8 → 500 + 40). */
+           bleibt 3–9 (×10-Aufgaben braucht niemand zu zerlegen); bei
+           zweistelligem z wird z*10 in Hunderter/Zehner zerlegt
+           (540 × 8 → 500 + 40). */
         const z = stufe <= 1 ? ri(2, 4) : stufe === 2 ? ri(2, 9) : ri(10, 99);
         const e = ri(1, 9);
         const t = z * 10 + e;
-        const m = stufe <= 2 ? ri(3, 9) : ri(3, 10);
+        const m = ri(3, 9);
         const gross = z * 10;
         const teileG = z <= 9 ? [gross] : blockeVon(gross);
         const produkte = teileG.map((p) => p * m);
@@ -26,7 +27,7 @@ KRYPTO_KATS.push({
         if (teileG.length === 1) {
           schritte.push({ text: `${gross} × ${m} = ${zw}` });
         } else {
-          schritte.push({ text: `${gross} zerlegen: ${teileG.join(" + ")}, beide mit ${m} multiplizieren.` });
+          schritte.push({ text: `${gross} zerlegen: ${teileG.join(" + ")}, ${teileG.length === 2 ? "beide" : "alle"} mit ${m} multiplizieren.` });
           teileG.forEach((p, i) => schritte.push({ text: `${p} × ${m} = ${produkte[i]}` }));
           schritte.push(schrittUebertragAdd({ text: `${produkte[0]} + ${zw - produkte[0]} = ${zw}` }, produkte[0], zw - produkte[0]));
         }
@@ -119,36 +120,51 @@ KRYPTO_KATS.push({
     {
       nr: 18, titel: "Halbieren und Verdoppeln", prio: 3,
       gen(stufe) {
-        /* B3: nur wenn das neue Produkt leicht ist — der halbierte
-           Faktor bleibt kanonisch klein (8, 3, 20), der verdoppelte
-           glatt (70, 100). Nie 43 × 64. */
-        const c = stufe <= 2 ? ri(3, 10) : wahle([ri(3, 10), 20]);
-        const teile = stufe <= 2 ? 2 : 4;
+        /* B3: das neue Produkt muss wirklich leichter sein — der
+           halbierte Faktor c bleibt einstellig (nie 5, damit a nie
+           glatt wird), der verdoppelte ist ein ungerades Vielfaches
+           von 5 (nie glatt, nie Faktor 10). Nie 10 × 45 oder 12 × 10.
+           a-Räume disjunkt: Stufe 1/2 immer a ≤ 18, Stufe 3 immer
+           a ≥ 24 — keine Aufgabe kann in zwei Stufen vorkommen. */
+        const teile = stufe === 1 ? 2 : stufe === 2 ? wahle([2, 4]) : wahle([4, 8]);
+        const c = teile === 2 ? wahle([2, 3, 4, 6, 7, 8, 9])
+          : stufe === 2 ? wahle([2, 3, 4])
+          : teile === 4 ? wahle([6, 7, 8, 9])
+          : wahle([3, 4, 6, 7, 8, 9]);
+        const bPool = teile === 2 ? [5, 15, 25, 35, 45]
+          : stufe === 2 ? [5, 15, 25, 75]
+          : teile === 4 ? [5, 15, 25, 75, 125]
+          : [25, 75, 125];
         const a = c * teile;
-        const b = (stufe <= 2 ? ri(1, 9) : ri(1, 5)) * 5;
+        let b = wahle(bPool);
+        if (b === 5 && a <= 10) b = wahle(bPool.filter((x) => x !== 5));
+        const runden = teile === 2 ? 1 : teile === 4 ? 2 : 3;
+        const malWort = runden === 1 ? "" : `${runden === 2 ? "zwei" : "drei"}mal `;
+        const swap = Math.random() < 0.5;
+        const frage = swap ? `${b} × ${a}` : `${a} × ${b}`;
+        const schritte = [
+          { text: `Das Produkt bleibt gleich: ${a} ${malWort}halbieren, ${b} ${malWort}verdoppeln.`, nr: 18 },
+        ];
+        const halbK = [a], doppK = [b];
+        let af = a, bf = b;
+        for (let i = 0; i < runden; i++) {
+          schritte.push({ text: `${af} / 2 = ${af / 2} — ${bf} × 2 = ${bf * 2}` });
+          af /= 2;
+          bf *= 2;
+          halbK.push(af);
+          doppK.push(bf);
+        }
+        schritte.push({ text: `${af} × ${bf} = ${a * b}` });
+        schritte.push({ text: `Ergebnis: ${a * b}` });
         return {
-          frage: `${a} × ${b}`,
+          frage,
           antwort: a * b,
           format: "int",
-          weg: stufe <= 2
-            ? `${a} × ${b} = ${a / 2} × ${2 * b}`
-            : `${a} × ${b} = ${a / 4} × ${4 * b}`,
-          html: `<p>Halbiere ${a}${stufe <= 2 ? ` → ${a / 2}` : ` → ${a / 2} → ${a / 4}`} und verdopple ${b}
-            ${stufe <= 2 ? `→ ${2 * b}` : `→ ${4 * b}`}. Das Produkt bleibt gleich:
-            ${stufe <= 2 ? `${a / 2} × ${2 * b}` : `${a / 4} × ${4 * b}`} = ${a * b}.</p>
+          weg: `${frage} = ${a / teile} × ${teile * b} = ${a * b}`,
+          html: `<p>Halbiere ${halbK.join(" → ")} und verdopple ${doppK.join(" → ")} — das Produkt bleibt gleich:
+            ${af} × ${bf} = ${a * b}.</p>
             <p><b>Warum:</b> a·b = (a/2)·(2b) — ein Faktor halbieren ist der andere verdoppeln.</p>`,
-          schritte: stufe <= 2 ? [
-            { text: `Das Produkt bleibt gleich: ${a} halbieren, ${b} verdoppeln.`, nr: 18 },
-            { text: `${a} / 2 = ${a / 2} — ${b} × 2 = ${2 * b}` },
-            { text: `${a / 2} × ${2 * b} = ${a * b}` },
-            { text: `Ergebnis: ${a * b}` },
-          ] : [
-            { text: `Das Produkt bleibt gleich: ${a} zweimal halbieren, ${b} zweimal verdoppeln.`, nr: 18 },
-            { text: `${a} / 2 = ${a / 2} — ${b} × 2 = ${2 * b}` },
-            { text: `${a / 2} / 2 = ${a / 4} — ${2 * b} × 2 = ${4 * b}` },
-            { text: `${a / 4} × ${4 * b} = ${a * b}` },
-            { text: `Ergebnis: ${a * b}` },
-          ],
+          schritte,
         };
       },
       html: `<p>Einen Faktoren halbieren, den anderen verdoppeln — bis eine Seite leicht ist.</p>
@@ -350,30 +366,52 @@ KRYPTO_KATS.push({
     {
       nr: 27, titel: "Faktoren zerlegen", prio: 3,
       gen(stufe) {
-        /* B3: nur Zerlegungen, die helfen — a ist gerade und klein
-           genug, dass a × 5 und (a × 5) × c kanonische Schritte sind
-           (16 × 35 = 80 × 7); nie 490 = 5 × 98. */
-        const a = ri(2, 5) * 2;   /* a ≤ 10: „a × 5" bleibt Einmaleins-Schritt */
-        const c = stufe <= 2 ? ri(3, 10) : ri(2, 5) * 10;
-        const b = 5 * c;
+        /* B3: nur Zerlegungen, die einen RUNDEN Wert ergeben — a endet
+           auf 5 (a × 2 = 10·(a/5), a × 4 = 20·(a/5)), b = c × d mit
+           d ≠ 5 (b nie glatt, nie Faktor 10). a × c entsteht durch
+           schrittweises Verdoppeln (× 2 ist immer ein erlaubter
+           Schritt): 25 × 12 = 25 × 4 × 3 = 100 × 3 = 300.
+           Stufen-Pools disjunkt: S1 {15, 25} mit kleinen b, S2 {35, 45}
+           bzw. 75, S3 nur c = 8 mit großen b bzw. 125 — keine Aufgabe
+           kann in zwei Stufen vorkommen. */
+        const c = stufe <= 2 ? wahle([2, 4]) : 8;
+        const a = stufe === 1 ? wahle([15, 25])
+          : stufe === 2 ? (c === 2 ? wahle([35, 45]) : 75)
+          : wahle([25, 75, 125]);
+        /* Stufe 3: b = 24/32 (d = 3/4) könnte Stufe 1 mit c = 4 auch
+           bauen — deshalb bei 25/75 nur d ≥ 6 (b ≥ 48). */
+        const dMin = stufe === 3 && a !== 125 ? 6 : 3;
+        let d = ri(dMin, 9);
+        while ((c * d) % 10 === 0) d = ri(dMin, 9);   /* d = 5 gäbe glattes b: neu ziehen */
+        const b = c * d;
+        const runden = c === 2 ? 1 : c === 4 ? 2 : 3;
+        const swap = Math.random() < 0.5;
+        const frage = swap ? `${b} × ${a}` : `${a} × ${b}`;
+        const schritte = [
+          { text: `${b} zerlegen: ${c} × ${d}.`, nr: 27 },
+        ];
+        const kette = [a];
+        let t = a;
+        for (let i = 0; i < runden; i++) {
+          schritte.push({ text: `${t} × 2 = ${t * 2}` });
+          t *= 2;
+          kette.push(t);
+        }
+        schritte.push({ text: `${a * c} × ${d} = ${a * b}` });
+        schritte.push({ text: `Ergebnis: ${a * b}` });
         return {
-          frage: `${a} × ${b}`,
+          frage,
           antwort: a * b,
           format: "int",
-          weg: `${a} × ${b} = ${a} × 5 × ${c} = ${a * 5} × ${c} = ${a * b}`,
-          html: `<p>Spalte ${b} in 5 × ${c}: ${a} × ${b} = ${a * 5} × ${c} = ${a * b}.
-            Der Zwischenschritt ${a * 5} ist leicht (×5-Regel, Technik 19).</p>
+          weg: `${frage} = ${a} × ${c} × ${d} = ${a * c} × ${d} = ${a * b}`,
+          html: `<p>Zerlege ${b} = ${c} × ${d} und verdopple ${a} ${runden === 1 ? "einmal" : runden === 2 ? "zweimal" : "dreimal"}:
+            ${kette.join(" → ")}. Dann ${a * c} × ${d} = ${a * b}.</p>
             <p><b>Warum:</b> Assoziativgesetz: a·(b·c) = (a·b)·c — du darfst Klammern frei ziehen.</p>`,
-          schritte: [
-            { text: `${b} zerlegen: 5 × ${c}.`, nr: 27 },
-            { text: `${a} × 5 = ${a * 5}` },
-            { text: `${a * 5} × ${c} = ${a * b}` },
-            { text: `Ergebnis: ${a * b}` },
-          ],
+          schritte,
         };
       },
       html: `<p>Zerlege einen Faktor in günstige Teile (5, 2, 4, 8 …), bis die andere Seite leicht wird.</p>
-        <p><b>Beispiel:</b> 24 × 35 = 8 × 3 × 35 = 8 × 105 = 840.</p>
+        <p><b>Beispiel:</b> 25 × 12 = 25 × 4 × 3 = 100 × 3 = 300.</p>
         <p><b>Sonderfall:</b> Immer auf 2-er- und 5-er-Potenzzen achten: Sie machen Zehner (2×5=10).</p>`,
     },
     {
@@ -385,7 +423,11 @@ KRYPTO_KATS.push({
            für a × d zerlegt. */
         const d = ri(1, 4);
         const drunter = wahle([true, false]);
-        const a = stufe <= 2 ? ri(2, 9) * 10 : ri(11, 199);
+        /* Stufe 3: krummes a nur, wenn a × d höchstens 2 Blöcke hat —
+           sonst wird die Schrittkette zu lang (höchstens 9 Schritte). */
+        const a = stufe <= 2 ? ri(2, 9) * 10
+          : d <= 2 ? ri(11, 199)
+          : (() => { let x = ri(11, 99); while (x % 10 !== 0 && blockeVon(x * d).length > 2) x = ri(11, 99); return x; })();
         const z10 = stufe <= 2 ? ri(2, 9) * 10 : 100;
         const b = drunter ? z10 - d : z10 + d;
         const gross = a * z10, klein = a * d;
@@ -396,14 +438,20 @@ KRYPTO_KATS.push({
         const teileA = blockeVon(a);
         if (d === 1) {
           /* ×1 ist die Identität — der Erstschritt („1 zu viel") sagt es schon. */
+        } else if (d === 2) {
+          /* × 2 direkt als Verdoppeln zeigen (Befund: „200 + 148"). */
+          schritte.push(schrittUebertragAdd({ text: `${a} verdoppeln: ${a} × 2 = ${2 * a}` }, a, a));
         } else if (teileA.length === 1) {
           schritte.push({ text: `${a} × ${d} = ${klein}` });
         } else {
           const teile = teileA.map((p) => p * d);
-          const zws = teile.reduce((x, y) => x + y, 0);
-          schritte.push({ text: `${a} zerlegen: ${teileA.join(" + ")}, beide mit ${d} multiplizieren.` });
+          schritte.push({ text: `${a} zerlegen: ${teileA.join(" + ")}, ${teileA.length === 2 ? "beide" : "alle"} mit ${d} multiplizieren.` });
           teileA.forEach((p, i) => schritte.push({ text: `${p} × ${d} = ${teile[i]}` }));
-          schritte.push(schrittUebertragAdd({ text: `${teile[0]} + ${zws - teile[0]} = ${zws}` }, teile[0], zws - teile[0]));
+          let sum = teile[0];
+          for (let i = 1; i < teile.length; i++) {
+            schritte.push(schrittUebertragAdd({ text: `${sum} + ${teile[i]} = ${sum + teile[i]}` }, sum, teile[i]));
+            sum += teile[i];
+          }
         }
         if (drunter) schritte.push(...schrittSubBlocke(gross, klein));
         else schritte.push(...schrittAddBlocke(gross, klein));

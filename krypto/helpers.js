@@ -46,7 +46,8 @@ function schrittUebertragAdd(s, x, y, bild) {
    zurückgeben:
    „4 Zehner reichen nicht für 9. 441 = 300 + 141. 141 − 90 = 51.
    300 + 51 = 351." bzw. „3 Einer reichen nicht für 9. 53 = 40 + 13.
-   13 − 9 = 4. 40 + 4 = 44." Das alte Umpacken („44 Zehner = 34 Zehner +
+   13 − 9 = 4. 40 + 4 = 44." Bei 1 heißt es „1 Einer reicht nicht" (ebenso Zehner,
+    Hunderter, Tausender). Das alte Umpacken („44 Zehner = 34 Zehner +
    10 Zehner", „… geliehen") kommt nirgends mehr vor. Das Muster braucht
    y unterhalb der Lehn-Stelle (y < 10·p) — sonst keine Geschichte. */
 function schrittLehnSub(s, x, y) {
@@ -63,13 +64,13 @@ function schrittLehnSub(s, x, y) {
       const gepolstert = x - rest;
       const d1 = gepolstert - y;
       if (rest > 0) {
-        s.text += ` — ${dx} ${name} reichen nicht für ${dy}. ${x} = ${rest} + ${gepolstert}.` +
+        s.text += ` — ${dx} ${name} ${dx === 1 ? "reicht" : "reichen"} nicht für ${dy}. ${x} = ${rest} + ${gepolstert}.` +
           ` ${gepolstert} − ${y} = ${d1}. ${rest} + ${d1} = ${x - y}.`;
       } else {
         /* Die geliehene Einheit leert die Stelle darüber ganz (142 − 90):
            dann die ganze Einheit als gepolsterten Teil nehmen. */
         const oben = p * 10, d2 = oben - y;
-        s.text += ` — ${dx} ${name} reichen nicht für ${dy}. ${x} = ${x - oben} + ${oben}.` +
+        s.text += ` — ${dx} ${name} ${dx === 1 ? "reicht" : "reichen"} nicht für ${dy}. ${x} = ${x - oben} + ${oben}.` +
           ` ${oben} − ${y} = ${d2}. ${x - oben} + ${d2} = ${x - y}.`;
       }
       s.bild = { op: "−", a: x, b: y, erg: x - y };

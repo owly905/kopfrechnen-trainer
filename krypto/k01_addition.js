@@ -333,13 +333,15 @@ KRYPTO_KATS.push({
       gen(stufe) {
         const k = stufe <= 1 ? 2 : stufe === 2 ? 3 : 4;
         const n = 10 ** k;
-        const b = ri(10 ** (k - 1), n - 1);
+        let b;
+        do { b = ri(10 ** (k - 1), n - 1); } while (b % 10 === 0);
         const stellenNamen = ["Einer", "Zehner", "Hunderter", "Tausender"];
         const ziffern = String(b).split("").map(Number);
         const nk = n - 1 - b;
-        /* Bekannte Technik (8) ausschreiben, der Name bleibt am ersten
-           Schritt; die Ziffern kommen einzeln — 100 − 77 → 99 − 77,
-           Zehner 2, Einer 2, zusammen 22, dann +1. */
+        /* b endet nicht auf 0 — glatte Subtrahenden wie bei 1000 − 900
+           brauchen die Technik nicht. Bekannte Technik (8) ausschreiben,
+           der Name bleibt am ersten Schritt; die Ziffern kommen einzeln
+           — 100 − 77 → 99 − 77, Zehner 2, Einer 2, zusammen 22, dann +1. */
         const schritte = [
           { text: `Erst das Neunerkomplement: ${n - 1} − ${b}, jede Ziffer von 9 abziehen.`, nr: 8 },
         ];
@@ -395,12 +397,25 @@ KRYPTO_KATS.push({
       nr: 11, titel: "Konstante Differenz", prio: 3,
       gen(stufe) {
         const z = stufe <= 1 ? 2 : 3;
-        /* Passung: b nicht schon glatt — 79 − 50 braucht die Technik nicht.
-           b endet also auf 1–9, f = 10 − (b % 10) ist 1–9. */
-        let b;
-        do { b = ri(10 ** (z - 1) + 1, 10 ** z - 11); } while (b % 10 === 0);
-        const f = 10 - (b % 10);                 // b auf glatten Zehner schieben
-        const a = ri(b + 11, 10 ** z + f - 1);
+        /* Passung: b nicht schon glatt und höchstens 4 bis zum Zehner —
+           79 − 50 braucht die Technik nicht, 799 − 761 um 9 zu schieben
+           macht es schwerer. b endet also auf 6–9, f = 10 − (b % 10) ist 1–4.
+           Die URSPRUNGS-Aufgabe muss die Technik brauchen: Einer-Stelle von a
+           kleiner als die von b (99 − 87 wäre ohne Leihen ablesbar), und die
+           verschobene Subtraktion darf selbst nicht leihen — sonst hebt die
+           Verschiebung nichts auf. */
+        const keinLeihen = (x, y) => {
+          for (let p = 1; p <= y; p *= 10) {
+            if (Math.floor(x / p) % 10 < Math.floor(y / p) % 10) return false;
+          }
+          return true;
+        };
+        let b, f, a;
+        do {
+          b = ri(10 ** (z - 1) + 1, 10 ** z - 11);
+          f = 10 - (b % 10);                     // b auf glatten Zehner schieben
+          a = ri(b + 11, 10 ** z + f - 1);
+        } while (b % 10 < 6 || a % 10 >= b % 10 || !keinLeihen(a + f, b + f));
         const schritte = [
           { text: `Beide Zahlen um ${f} erhöhen — die Differenz bleibt gleich.`, nr: 11 },
           schrittUebertragAdd({ text: `${a} + ${f} = ${a + f}` }, a, f),

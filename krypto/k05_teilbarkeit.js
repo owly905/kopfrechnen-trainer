@@ -210,12 +210,31 @@ KRYPTO_KATS.push({
           return `Letzte drei Ziffern: ${String(z).padStart(3, "0")} → ${z % 8 === 0 ? "durch 8 teilbar" : `nicht durch 8 (Rest ${z % 8})`}`;
         }, (n, ja) => {
           const z = n % 1000;
-          return [
-            { text: `Letzte drei Ziffern von ${n}: ${String(z).padStart(3, "0")}.`, nr: 81 },
-            ja
-              ? { text: `Ja — ${z} ist durch 8 teilbar (${z} / 8 = ${z / 8}), 1000 auch, also ${n}.` }
-              : { text: `Nein — ${z} lässt bei 8 den Rest ${z % 8}, also nicht teilbar.` },
-          ];
+          const schritte = [{ text: `Letzte drei Ziffern von ${n}: ${String(z).padStart(3, "0")}.`, nr: 81 }];
+          if (ja && z === 0) {
+            schritte.push({ text: `Ja — die letzten drei Ziffern sind 000, also ohne Rest durch 8 teilbar, und 1000 sowieso: ${n} ist teilbar.` });
+          } else if (ja) {
+            schritte.push(
+              { text: `${z} / 2 = ${z / 2}` },
+              { text: `${z / 2} / 2 = ${z / 4}` },
+              { text: `${z / 4} / 2 = ${z / 8}` },
+              { text: n < 1000
+                ? `Ja — ${z} lässt sich dreimal glatt halbieren (bis ${z / 8}), also ist ${n} durch 8 teilbar.`
+                : `Ja — ${z} lässt sich dreimal glatt halbieren (bis ${z / 8}), und 1000 ist durch 8 teilbar — also ist ${n} durch 8 teilbar.` },
+            );
+          } else if (z % 2 !== 0) {
+            schritte.push({ text: `Nein — ${z} ist ungerade, nicht einmal halbierbar, also ist ${n} nicht durch 8 teilbar.` });
+          } else {
+            let aktuell = z;
+            while (aktuell % 2 === 0) {
+              schritte.push({ text: `${aktuell} / 2 = ${aktuell / 2}` });
+              aktuell = aktuell / 2;
+            }
+            schritte.push({ text: n < 1000
+              ? `Nein — bei ${aktuell} geht das Halbieren nicht mehr auf (${aktuell} ist ungerade), also ist ${n} nicht durch 8 teilbar.`
+              : `Nein — bei ${aktuell} geht das Halbieren nicht mehr auf (${aktuell} ist ungerade), also ist ${z} und damit ${n} nicht durch 8 teilbar.` });
+          }
+          return schritte;
         });
       },
       html: `<p>1000 ist durch 8 teilbar ⇒ nur die letzten drei Ziffern zählen.</p>

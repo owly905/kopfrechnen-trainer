@@ -139,7 +139,7 @@ const PRUEF = (() => {
   /* Hinweis-Form der Schritt-Helfer: „geliehen", das Leih-Muster
      („reichen nicht für") oder Übertrags-Kette „ — 7 Zehner + 7 Zehner
      = 14 Zehner". Solche Schritte brauchen bild. */
-  const HINWEIS_BILD = /geliehen|reichen nicht für| — \d+ (Einer|Zehner|Hunderter|Tausender) \+ \d+ (Einer|Zehner|Hunderter|Tausender) = \d+/;
+  const HINWEIS_BILD = /geliehen|(reichen|reicht) nicht für| — \d+ (Einer|Zehner|Hunderter|Tausender) \+ \d+ (Einer|Zehner|Hunderter|Tausender) = \d+/;
 
   function antwortSauber(x) {
     if (x === undefined || x === null) return false;
@@ -189,10 +189,16 @@ const PRUEF = (() => {
       if (dB <= 0 || dB > 4) return `b = ${m[2]} liegt ${dB} vor der runden Zahl (nur 0 < Abstand ≤ 4)`;
       if (aZ - bZ <= 0) return `Ergebnis ${aZ - bZ} ≤ 0 — negative Zahlen kommen erst mit Technik 12`;
     }
+    if (lpNr === 9) {
+      const m = /^(\d+)\s*-\s*(\d+)$/.exec(f);
+      if (!m) return `frage "${a.frage}" passt nicht zum Muster a − b`;
+      if (Number(m[2]) % 10 === 0) return `b = ${m[2]} endet auf 0 — 1000 − 900 braucht kein Zehnerkomplement`;
+    }
     if (lpNr === 11) {
       const m = /^(\d+)\s*-\s*(\d+)$/.exec(f);
       if (!m) return `frage "${a.frage}" passt nicht zum Muster a − b`;
-      if (Number(m[2]) % 10 === 0) return `b = ${m[2]} ist schon glatt — Technik 11 braucht die Aufgabe nicht`;
+      const y = Number(m[2]) % 10;
+      if (y < 6) return `b = ${m[2]} endet auf ${y} — mehr als 4 bis zum Zehner, Verschieben um ${10 - y} macht es schwerer`;
     }
     return null;
   }
@@ -364,7 +370,7 @@ const PRUEF = (() => {
               }
             }
             /* Passung zur Technik (Station 1, Teil-1-Punkt 3) */
-            if ([1, 2, 11].includes(g.lpNr)) {
+            if ([1, 2, 9, 11].includes(g.lpNr)) {
               const pv = passtZurTechnik(g.lpNr, a);
               if (pv) meld(g, stufe, "Technik-Passung", pv);
             }

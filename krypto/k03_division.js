@@ -18,26 +18,79 @@ KRYPTO_KATS.push({
     {
       nr: 33, titel: "Umgekehrte Multiplikation", prio: 3,
       gen(stufe) {
-        const t = stufe <= 1 ? ri(3, 9) : ri(3, 13);
-        const m = stufe <= 1 ? ri(3, 12) : stufe === 2 ? ri(12, 25) : ri(25, 99);
+        let t, m, weg, schritte;
+        if (stufe <= 1) {
+          /* leicht: kleines Einmaleins */
+          t = ri(2, 9);
+          m = ri(2, 9);
+          weg = `${t} × ${m} = ${t * m} → Ergebnis ${m}`;
+          schritte = [
+            { text: `Umkehrfrage: ${t} × ? = ${t * m}?`, nr: 33 },
+            { text: `${t} × ${m} = ${t * m}` },
+            { text: `Ergebnis: ${m}` },
+          ];
+        } else if (stufe === 2) {
+          /* normal: dasselbe mit Nullen (z. B. 240 / 6) */
+          t = ri(2, 9);
+          const k = ri(2, 9);
+          m = 10 * k;
+          weg = `${t} × ${k} = ${t * k} → ${t * k} × 10 = ${t * m} → Ergebnis ${m}`;
+          schritte = [
+            { text: `Umkehrfrage: ${t} × ? = ${t * m}?`, nr: 33 },
+            { text: `${t} × ${k} = ${t * k}` },
+            { text: `${t * k} × 10 = ${t * m}` },
+            { text: `Ergebnis: ${m}` },
+          ];
+        } else {
+          const sorte = ri(1, 3);
+          if (sorte === 1) {
+            /* Zwölfer-Reihe: 132 / 11 */
+            t = wahle([11, 12]);
+            m = ri(2, 12);
+            weg = `${t} × ${m} = ${t * m} → Ergebnis ${m}`;
+            schritte = [
+              { text: `Umkehrfrage: ${t} × ? = ${t * m}?`, nr: 33 },
+              { text: `${t} × ${m} = ${t * m}` },
+              { text: `Ergebnis: ${m}` },
+            ];
+          } else if (sorte === 2) {
+            /* glatter Zehner: 880 / 11 */
+            t = wahle([11, 12]);
+            const k = ri(2, 9);
+            m = 10 * k;
+            weg = `${t} × ${k} = ${t * k} → ${t * k} × 10 = ${t * m} → Ergebnis ${m}`;
+            schritte = [
+              { text: `Umkehrfrage: ${t} × ? = ${t * m}?`, nr: 33 },
+              { text: `${t} × ${k} = ${t * k}` },
+              { text: `${t * k} × 10 = ${t * m}` },
+              { text: `Ergebnis: ${m}` },
+            ];
+          } else {
+            /* Ergebnis 11 oder 12: 84 / 7 = 12 */
+            t = ri(2, 9);
+            m = wahle([11, 12]);
+            weg = `${t} × ${m} = ${t * m} → Ergebnis ${m}`;
+            schritte = [
+              { text: `Umkehrfrage: ${t} × ? = ${t * m}?`, nr: 33 },
+              { text: `${t} × ${m} = ${t * m}` },
+              { text: `Ergebnis: ${m}` },
+            ];
+          }
+        }
         return {
           frage: `${t * m} / ${t}`,
           antwort: m,
           format: "int",
-          weg: `${t} × ${m} = ${t * m} → Ergebnis ${m}`,
+          weg,
           html: `<p>Frag nicht „wie teilt man ${t * m} durch ${t}?“, sondern:
             „${t} mal was ergibt ${t * m}?“ — ${t} × ${m} = ${t * m}, also ist das Ergebnis ${m}.</p>
             <p><b>Warum:</b> Division ist die Umkehrung der Multiplikation —
             die Multiplikationstabelle kennt die Antwort oft direkt.</p>`,
-          schritte: [
-            { text: `Umkehrfrage: ${t} × ? = ${t * m}?`, nr: 33 },
-            { text: `${t} × ${m} = ${t * m}` },
-            { text: `Ergebnis: ${m}` },
-          ],
+          schritte,
         };
       },
       html: `<p>Division als Multiplikation rückwärts lesen: a/b heißt „b mal was ist a?“.</p>
-        <p><b>Beispiel:</b> 91/7 → 7 × ? = 91 → 13.</p>
+        <p><b>Beispiel:</b> 84/7 → 7 × ? = 84 → 12.</p>
         <p><b>Sonderfall:</b> Basis des Teilens mit Rest (Technik 38) und der modularen Arithmetik (Technik 96).</p>`,
     },
     {
@@ -124,13 +177,17 @@ KRYPTO_KATS.push({
             html: `<p>Vervierfache ${n} → ${4 * n}, dann zwei Stellen Komma: ${m}.</p>`,
             schritte: [
               { text: `÷25 = vervierfachen, dann durch 100.`, nr: 36 },
-              { text: `${n} × 4 = ${4 * n}` },
+              { text: `${n} × 2 = ${2 * n}` },
+              { text: `${2 * n} × 2 = ${4 * n}` },
               { text: `${4 * n} / 100 = ${m}` },
               { text: `Ergebnis: ${m}` },
             ],
           };
         }
-        const n = ri(25, 999);
+        /* Vielfache von 25 gehören zu Stufe 1/2 (ganzzahliges Ergebnis);
+           Stufe 3 verlangt echte Nachkommastellen */
+        let n;
+        do { n = ri(25, 999); } while (n % 25 === 0);
         return {
           frage: `${n} / 25 (auf 2 Nachkommastellen)`,
           antwort: +(n / 25).toFixed(2),
@@ -139,7 +196,8 @@ KRYPTO_KATS.push({
           html: `<p>Vervierfache ${n} → ${4 * n}, dann zwei Stellen: ${deziFix(n / 25, 2)}.</p>`,
           schritte: [
             { text: `÷25 = vervierfachen, dann durch 100.`, nr: 36 },
-            { text: `${n} × 4 = ${4 * n}` },
+            { text: `${n} × 2 = ${2 * n}` },
+            { text: `${2 * n} × 2 = ${4 * n}` },
             { text: `${4 * n} / 100 = ${dezi(n / 25)}` },
             { text: `Ergebnis: ${dezi(n / 25)}` },
           ],
@@ -182,23 +240,52 @@ KRYPTO_KATS.push({
     {
       nr: 38, titel: "Division mit Rest", prio: 3,
       gen(stufe) {
-        const t = ri(3, stufe <= 1 ? 9 : stufe === 2 ? 12 : 19);
-        const q = ri(3, stufe <= 2 ? 12 : 25);
+        /* Stufen disjunkt: Stufe 1 kleines Einmaleins, Stufe 2 entweder
+           Zehner-/Elfer-/Zwölfer-Reihe (t ≥ 10) oder Quotient genau 10
+           (t ≤ 9), Stufe 3 Zehnfache-Methode mit q über 10 */
+        const t = stufe <= 1 ? ri(3, 9) : stufe === 2
+          ? (Math.random() < 0.5 ? ri(10, 12) : ri(3, 9))
+          : ri(3, 12);   /* Teiler nie über 12 */
+        const q = stufe <= 1 ? ri(2, 9) : stufe === 2 ? (t <= 9 ? 10 : ri(2, 10)) : ri(11, 19);
         const r = ri(1, t - 1);
         const n = t * q + r;
+        if (q <= 10) {
+          /* Abruf aus dem Einmaleins */
+          return {
+            frage: `${n} : ${t} (Quotient und Rest)`,
+            antwort: [q, r],
+            format: "rest",
+            weg: `${n} = ${t} × ${q} + ${r}`,
+            html: `<p>Wie oft passt ${t} in ${n}? ${q}-mal, denn ${t} × ${q} = ${t * q};
+              übrig bleiben ${n} − ${t * q} = ${r}.
+              Antwort: ${q} R ${r} (eintippen als „${q} R ${r}“).</p>
+              <p><b>Sonderfall:</b> Der Rest ist genau das, was mod berechnet (Technik 96) —
+              hier schreibst du die Divisionsgleichung hin.</p>`,
+            schritte: [
+              { text: `Wie oft passt ${t} in ${n}? Erst prüfen: ${t} × ${q - 1} = ${t * (q - 1)} — noch zu wenig. ${t} × ${q} = ${t * q} passt.`, nr: 38 },
+              schrittLehnSub({ text: `${n} − ${t * q} = ${r}` }, n, t * q),
+              { text: `Ergebnis: ${q} R ${r}` },
+            ],
+          };
+        }
+        /* Quotient über 10: über das Zehnfache gehen */
+        const restZehn = n - t * 10;
         return {
           frage: `${n} : ${t} (Quotient und Rest)`,
           antwort: [q, r],
           format: "rest",
-          weg: `${n} = ${t} × ${q} + ${r}`,
-          html: `<p>Wie oft passt ${t} in ${n}? ${q}-mal, denn ${t} × ${q} = ${t * q};
-            übrig bleiben ${n} − ${t * q} = ${r}.
-            Antwort: ${q} R ${r} (eintippen als „${q} R ${r}“).</p>
+          weg: `erst ${t} × 10, Rest weiterzählen: ${n} = ${t} × ${q} + ${r}`,
+          html: `<p>Wie oft passt ${t} in ${n}? Erst das Zehnfache: ${t} × 10 = ${t * 10}.
+            ${n} − ${t * 10} = ${restZehn}, daraus ${t} × ${q - 10} = ${t * (q - 10)}, Rest ${r}.
+            Antwort: 10 + ${q - 10} = ${q}, also ${q} R ${r} (eintippen als „${q} R ${r}“).</p>
             <p><b>Sonderfall:</b> Der Rest ist genau das, was mod berechnet (Technik 96) —
             hier schreibst du die Divisionsgleichung hin.</p>`,
           schritte: [
-            { text: `Wie oft passt ${t} in ${n}? Erst prüfen: ${t} × ${q - 1} = ${t * (q - 1)} — noch zu wenig. ${t} × ${q} = ${t * q} passt.`, nr: 38 },
-            ...schrittSubBlocke(n, t * q),
+            { text: `Wie oft passt ${t} in ${n}? Erst das Zehnfache: ${t} × 10 = ${t * 10}.`, nr: 38 },
+            schrittLehnSub({ text: `${n} − ${t * 10} = ${restZehn}` }, n, t * 10),
+            { text: `Wie oft passt ${t} in ${restZehn}? ${t} × ${q - 10} = ${t * (q - 10)} passt.` },
+            schrittLehnSub({ text: `${restZehn} − ${t * (q - 10)} = ${r}` }, restZehn, t * (q - 10)),
+            { text: `Quotient zusammensetzen: 10 + ${q - 10} = ${q}` },
             { text: `Ergebnis: ${q} R ${r}` },
           ],
         };
