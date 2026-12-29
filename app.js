@@ -7,6 +7,54 @@
 
 const byId = (id) => document.getElementById(id);
 
+/* ---------- Paket L: Formel-Anzeige (KaTeX über formel.js) ----------
+   Die Generatoren liefern weiter normalen Text; erst die Anzeige macht
+   LaTeX daraus. Fehlt FORMEL oder KaTeX (alte Offline-Caches), erscheint
+   der normale Text wie bisher — nie eine leere Anzeige, nie ein Fehler. */
+
+function formelAktiv() {
+  return typeof FORMEL !== "undefined" && !!FORMEL &&
+    typeof FORMEL.html === "function";
+}
+
+/* Kleiner Cache für kurze Texte (Titel, Lösung …): das Lexikon baut über
+   200 Summaries neu — ohne Cache würde jeder Tab-Besuch neu rechnen. */
+const formelCache = new Map();
+
+/* Reiner Text (Frage, Titel, Schritt, Weg, Lösung …) → HTML für
+   innerHTML: Formelsegmente als KaTeX, Rest maskierter Text. */
+function formelHtml(text) {
+  const s = text == null ? "" : String(text);
+  if (formelAktiv()) {
+    try {
+      let html = s.length <= 200 ? formelCache.get(s) : null;
+      if (html == null) html = FORMEL.html(s);
+      if (typeof html === "string" && html) {
+        const out = `<span class="formel">${html}</span>`;
+        if (s.length <= 200) formelCache.set(s, out);
+        return out;
+      }
+    } catch (e) { /* Fallback unten */ }
+  }
+  return escapen(s);
+}
+
+/* Fertiges HTML (html-Felder: Erklärung, Lernkarte, Lexikon) in-place:
+   geht nur durch Textknoten, lässt Tags wie <b> und Tabellen in Ruhe. */
+function formelElement(el) {
+  if (!el || typeof FORMEL === "undefined" || !FORMEL ||
+      typeof FORMEL.element !== "function") return false;
+  try {
+    FORMEL.element(el);
+    if (el.querySelector(".katex")) el.classList.add("hat-formeln");
+    return true;
+  } catch (e) { return false; }
+}
+
+function escapen(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
 /* ---------- Zustand ---------- */
 const state = {
   modus: 1,
@@ -67,8 +115,8 @@ function aktivTrick() {
 function renderHome() {
   const t = aktivTrick();
   byId("curriculumStatus").textContent = t ? "🔵" : "";
-  byId("curriculumInfo").textContent = t
-    ? `Trick ${t.id}: ${t.titel} · Phase 1: Genauigkeit · kein Zeitdruck`
+  byId("curriculumInfo").innerHTML = t
+    ? `Trick ${t.id}: ${formelHtml(t.titel)} · Phase 1: Genauigkeit · kein Zeitdruck`
     : "Kein Trick aktiv.";
   byId("homeHinweis").textContent =
     `Erklärungen: ${EINST.erklaerung} · ${EINST.anzahl} Aufgaben · ` +
@@ -99,9 +147,9 @@ function renderHome() {
   const lpIdx = LERNPFAD.aktuelleStation();
   const lpAktuell = lpStationen[lpIdx];
   const lpNaechste = LERNPFAD.naechsteNeue();
-  byId("lernpfadInfo").textContent =
+  byId("lernpfadInfo").innerHTML =
     `Station ${lpIdx + 1} von ${lpStationen.length} · ${lpAktuell.beherrscht}/${lpAktuell.gesamt} beherrscht` +
-    (lpNaechste ? ` · als Nächstes: Technik ${lpNaechste.nr} (${lpNaechste.titel})` : "");
+    (lpNaechste ? ` · als Nächstes: Technik ${lpNaechste.nr} (${formelHtml(lpNaechste.titel)})` : "");
   byId("einstufungBtn").textContent = `Kann ich schon? (Station ${lpIdx + 1} testen)`;
 }
 
@@ -320,9 +368,11 @@ function zeigeAufgabe() {
   if (a.lerneKarte && a.lernkarteHtml && !LERNPFAD.karteGesehen(a.nr)) {
     const karte = byId("lernkarte");
     karte.innerHTML =
-      `<h3>Neu: ${a.titel}</h3>` +
+      `<h3>Neu: ${formelHtml(a.titel)}</h3>` +
       `<div class="lernkarte-inhalt">${a.lernkarteHtml}</div>` +
       `<button id="karteVerstanden" class="primary">Verstanden — Aufgabe starten</button>`;
+    /* Paket L: Idee + Beispiel (html-Feld) in-place umwandeln */
+    formelElement(karte.querySelector(".lernkarte-inhalt"));
     karte.hidden = false;
     byId("karteVerstanden").addEventListener("click", () => {
       LERNPFAD.karteGemerkt(a.nr);
@@ -334,14 +384,17 @@ function zeigeAufgabe() {
 
   state.zeitStart = Date.now();
 
-  const techAmStart = state.modus === 1 ? ` · <span class="technik">${a.titel}</span>` : "";
+  const techAmStart = state.modus === 1 ? ` · <span class="technik">${formelHtml(a.titel)}</span>` : "";
   byId("fortschritt").innerHTML =
     `Aufgabe ${state.idx + 1} von ${state.aufgaben.length} · ${a.katTitel}${techAmStart}` +
     ` · Stufe ${STUFEN_NAME[a.stufe] || a.stufe}`;
 
   const aufg = byId("aufgabe");
-  aufg.textContent = a.frage;
-  aufg.className = String(a.frage).length > 36 ? "aufgabe lang" : "aufgabe";
+  /* Regel „lange Frage = kleinere Schrift" rechnet weiter mit dem
+     normalen Text — die Länge wird VOR der Formel-Konvertierung gemessen. */
+  const frageText = String(a.frage);
+  aufg.className = frageText.length > 36 ? "aufgabe lang" : "aufgabe";
+  aufg.innerHTML = formelHtml(frageText);
 
   byId("antwortAnzeige").textContent = "–";
   const fb = byId("feedback");
@@ -508,14 +561,14 @@ function pruefen() {
   const sterne = "★".repeat(a.prio);
   const kopf = erg.ok
     ? `<p><b>Richtig!</b></p>`
-    : `<p><b>Falsch.</b> Richtig wäre: <b>${erg.erwartet}</b>.</p>`;
+    : `<p><b>Falsch.</b> Richtig wäre: <b>${formelHtml(erg.erwartet)}</b>.</p>`;
   const techZeile =
-    `<p class="technikzeile">${a.titel} <span class="stern-prio">${sterne}</span>` +
+    `<p class="technikzeile">${formelHtml(a.titel)} <span class="stern-prio">${sterne}</span>` +
     ` · Stufe ${STUFEN_NAME[a.stufe] || a.stufe}` +
     (beherrschung != null
       ? ` · Beherrschung jetzt: ${Math.round(beherrschung * 100)} %` : "") +
     `</p>`;
-  const kurz = a.weg ? `<p class="weg">Schneller Weg: ${a.weg}</p>` : "";
+  const kurz = a.weg ? `<p class="weg">Schneller Weg: ${formelHtml(a.weg)}</p>` : "";
   /* Etappe 2: Schritt-für-Schritt-Weg — nur bei Erklärung „ausführlich"
      und nur wenn die Technik Schritte mitliefert. Bei falscher Antwort
      offen, bei richtiger zugeklappt („Schritte anzeigen"). */
@@ -530,8 +583,8 @@ function pruefen() {
            liegt deshalb in einem inneren div; ALLE Schritte sind nummeriert */
         return `<li>` + (b
           ? `<div class="schritt-zeile">${b}` +
-            `<span class="schritt-text">${s.text}${tech}</span></div>`
-          : `${s.text}${tech}`) + `</li>`;
+            `<span class="schritt-text">${formelHtml(s.text)}${tech}</span></div>`
+          : `${formelHtml(s.text)}${tech}`) + `</li>`;
       }).join("") + `</ol></details>`
     : "";
   const lang = EINST.erklaerung === "ausführlich" && a.html
@@ -541,6 +594,8 @@ function pruefen() {
   fb.className = "feedback " + (erg.ok ? "ok" : "falsch");
   /* Reihenfolge: Befund mit Lösung, Schritte, kurzer Weg, Erklärung. */
   fb.innerHTML = kopf + techZeile + schritte + kurz + lang;
+  /* Paket L: allgemeine Erklärung (html-Feld) in-place umwandeln */
+  formelElement(fb.querySelector(".ausfuehrlich"));
   fb.hidden = false;
   byId("keypad").hidden = true;      /* Tastenfeld/Ja-Nein nach der Antwort weg */
   byId("jaNein").hidden = true;
@@ -552,8 +607,25 @@ function pruefen() {
    dem Ergebnis. aria-hidden, der Text nennt die Rechnung ja schon. */
 function bildHtml(b) {
   if (!b || typeof b !== "object") return "";
-  const z = (x) => String(x).replace("-", "−");
   if (![b.a, b.b, b.erg].every((x) => Number.isFinite(x))) return "";
+  /* Paket L: Schriftrechnung als rechtsbündiges LaTeX-array, \hline
+     über der Ergebniszeile; ohne FORMEL/KaTeX bleibt es bei der
+     bisherigen Festbreiten-Darstellung (unten). */
+  if (formelAktiv()) {
+    try {
+      const opTex = b.op === "−" || b.op === "-" ? "-" :
+        (b.op === "×" || b.op === "*" ? "\\times " : "+");
+      const tx = (x) => (x < 0 ? "-" + (-x) : String(x));
+      const bSpalte = b.b < 0 ? `(-${-b.b})` : String(b.b);
+      const html = FORMEL.html(
+        `\\( \\begin{array}{r}${tx(b.a)} \\\\ ${opTex}${bSpalte} \\\\ \\hline ${tx(b.erg)}\\end{array} \\)`
+      );
+      if (typeof html === "string" && html) {
+        return `<span class="formel formel-bild" aria-hidden="true">${html}</span>`;
+      }
+    } catch (e) { /* Fallback unten */ }
+  }
+  const z = (x) => String(x).replace("-", "−");
   const op = b.op === "−" || b.op === "-" ? "−" : (b.op === "×" || b.op === "*" ? "×" : "+");
   const w = Math.max(z(b.a).length, z(b.b).length + 2, z(b.erg).length);
   const pad = (x) => z(x).padStart(w, " ");
@@ -589,11 +661,11 @@ function renderSummary() {
         Ja/Nein-Techniken zählen nur, wenn alle drei Aufgaben richtig waren.</p>`;
     if (bestanden.length) {
       html += `<details><summary>Anerkannt (${bestanden.length})</summary><ul>` +
-        bestanden.map((g) => `<li>${g.titel}</li>`).join("") +
+        bestanden.map((g) => `<li>${formelHtml(g.titel)}</li>`).join("") +
         `</ul></details>`;
     }
     const st = LERNPFAD.stationDaten()[station];
-    html += `<p class="hinweis">Station ${station + 1} (${st.titel}): ${st.beherrscht}/${st.gesamt} beherrscht.</p>`;
+    html += `<p class="hinweis">Station ${station + 1} (${formelHtml(st.titel)}): ${st.beherrscht}/${st.gesamt} beherrscht.</p>`;
     byId("summaryText").innerHTML = html;
     state.einstufung = null;
     return;
@@ -620,7 +692,7 @@ function renderSummary() {
 
   if (techListe.length > 1) {
     html += `<details><summary>Techniken dieser Runde</summary><ul>` +
-      techListe.map((t) => `<li>${t.titel} — ${t.ok}/${t.n} ${t.ok === t.n ? "✓" : ""}</li>`).join("") +
+      techListe.map((t) => `<li>${formelHtml(t.titel)} — ${t.ok}/${t.n} ${t.ok === t.n ? "✓" : ""}</li>`).join("") +
       `</ul></details>`;
   }
 
@@ -673,7 +745,7 @@ function renderFortschritt() {
   lpStationen.forEach((st) => {
     const fertig = st.beherrscht === st.gesamt;
     lpHtml += balkenHtml(
-      `Station ${st.idx + 1}: ${st.titel}`,
+      `Station ${st.idx + 1}: ${formelHtml(st.titel)}`,
       st.beherrscht / st.gesamt,
       `${st.beherrscht}/${st.gesamt} beherrscht`,
       fertig ? "sicher" : ""
@@ -720,7 +792,7 @@ function renderFortschritt() {
     const ema = STATS.beherrschung(e.key);
     const kl = STATS.klassifikation(e.key);
     return `<button class="tag ${kl === "schwach" ? "schwach" : "sicher"}" data-kat="${e.kat}">` +
-      `${e.titel} <b>${Math.round(ema * 100)} %</b></button>`;
+      `${formelHtml(e.titel)} <b>${Math.round(ema * 100)} %</b></button>`;
   };
   byId("progressSchwaeche").innerHTML = schwach.length
     ? `<div class="tag-zeile">` + schwach.map(tagHtml).join("") + `</div>`
@@ -756,6 +828,22 @@ function techStatHtml(key) {
   return `<span class="stat-badge">${ema} % · ${e.n} Aufgaben</span>`;
 }
 
+/* Paket L: Lexikon-Inhalt erst beim Aufklappen umwandeln (Performance,
+   das Handy soll nicht haken). Konvertiert nur einmal je Element
+   (dataset-Flag), damit ein erneutes Aufklappen nichts doppelt macht.
+   Die Suche läuft unverändert über den normalen Text (dataset.such). */
+function lexikonInhaltKonvertieren(d) {
+  const konvertiere = () => {
+    const box = d.querySelector(".trick-inhalt");
+    if (box && !box.dataset.formel) {
+      box.dataset.formel = "1";
+      formelElement(box);
+    }
+  };
+  d.addEventListener("toggle", konvertiere);
+  if (d.open) konvertiere();   /* z. B. der aktive Curriculum-Trick */
+}
+
 function renderLexikon() {
   const inhalt = byId("lexikonInhalt");
   inhalt.innerHTML = "";
@@ -773,10 +861,11 @@ function renderLexikon() {
       ? t.muster.map((m) => techStatHtml(`t${t.id}:${m.key}`)).filter(Boolean).join(" · ")
       : "";
     d.innerHTML =
-      `<summary>Trick ${t.id}: ${t.titel} ${t.status === "aktiv" ? "🔵" : ""}` +
+      `<summary>Trick ${t.id}: ${formelHtml(t.titel)} ${t.status === "aktiv" ? "🔵" : ""}` +
       (musterStat ? ` <span class="stat-badge">${musterStat}</span>` : "") + `</summary>` +
       `<div class="trick-inhalt">${t.html}</div>`;
     d.dataset.such = (t.titel + " " + t.html).toLowerCase();
+    lexikonInhaltKonvertieren(d);
     curDiv.appendChild(d);
   });
   inhalt.appendChild(curDiv);
@@ -798,7 +887,7 @@ function renderLexikon() {
       const gesperrt = tech.gen && !EINST.freiesUeben && !LERNPFAD.istFrei(tech.nr);
       const fehltInfo = gesperrt ? LERNPFAD.fehlt(tech.nr) : null;
       const vorTxt = fehltInfo
-        ? fehltInfo.vor.map((f) => `Technik ${f.nr} (${f.titel})`).join(", ")
+        ? fehltInfo.vor.map((f) => `Technik ${f.nr} (${formelHtml(f.titel)})`).join(", ")
         : "";
       const lock = gesperrt ? ` <span class="gesperrt" title="noch nicht freigeschaltet">🔒</span>` : "";
       let lockHinweis = "";
@@ -810,10 +899,11 @@ function renderLexikon() {
           : `<p class="lock-hinweis">🔒 Im Lernpfad noch nicht freigeschaltet — lerne zuerst: ${vorTxt}.</p>`;
       }
       d.innerHTML =
-        `<summary>${tech.nr}. ${tech.titel} ${sterne} ${lock} ${stat}</summary>` +
+        `<summary>${tech.nr}. ${formelHtml(tech.titel)} ${sterne} ${lock} ${stat}</summary>` +
         lockHinweis +
         `<div class="trick-inhalt">${tech.html}</div>`;
       d.dataset.such = (tech.nr + " " + tech.titel + " " + tech.html).toLowerCase();
+      lexikonInhaltKonvertieren(d);
       katDiv.appendChild(d);
     });
     inhalt.appendChild(katDiv);

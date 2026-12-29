@@ -292,3 +292,33 @@ details.trick[open] summary { margin-bottom: 8px; }
   margin-top: 8px;
   line-height: 1.5;
 }
+
+/* ---- Paket L: Formeln (KaTeX über formel.js) ----
+   Die Generatoren liefern normalen Text; erst die Anzeige macht LaTeX
+   daraus. Ohne FORMEL/KaTeX gibt es im DOM keine .formel-/.hat-formeln-
+   Elemente — diese Regeln greifen dann nicht, alles bleibt wie bisher. */
+
+/* Brüche, Wurzeln und Hochzahlen brauchen mehr Platz zwischen den
+   Zeilen (.formel = umgewandelter Reintext, .hat-formeln = über
+   FORMEL.element umgewandelter html-Container). */
+.formel, .hat-formeln { line-height: 1.8; }
+
+/* Zu breite Formel: sie schiebt sich seitlich — aber nur in ihrem
+   eigenen Container, nie die ganze Seite (overflow-x: auto; senkrecht
+   wachsen diese Blöcke automatisch, nichts wird abgeschnitten). */
+.aufgabe,
+.feedback .weg,
+.feedback .schritte,
+.feedback .ausfuehrlich,
+.trick-inhalt,
+.lernkarte-inhalt,
+details.trick summary,
+.lernkarte h3,
+#lernpfadInfo,
+.balken-label,
+#summaryText {
+  overflow-x: auto;
+}
+
+/* Schriftrechnung als KaTeX-array in der Schritt-Zeile (statt <pre>) */
+.feedback .formel-bild { flex: 0 0 auto; }
