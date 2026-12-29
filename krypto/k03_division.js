@@ -308,11 +308,11 @@ KRYPTO_KATS.push({
           antwort: antw,
           format: "dec",
           toleranz: 0.005,
-          weg: `0,1 × ${b} = ${dezi(b / 10)}, Rest ${dezi(rest)} ≈ ${deziFix(rest / b, 3)} →
+          weg: `0,1 × ${b} = ${dezi(b / 10)}, Rest ${deziFix(rest, 3)} ≈ ${deziFix(rest / b, 3)} →
             0,1 + ${deziFix(rest / b, 3)} = ${deziFix(antw, 3)}`,
           html: `<p>Schritt 1 — Ausgangswert: 0,1 × ${b} = ${dezi(b / 10)}.
-            Schritt 2 — Rest: ${a} − ${dezi(b / 10)} = ${dezi(rest)}.
-            Schritt 3 — Korrektur: ${dezi(rest)} / ${b} ≈ ${deziFix(rest / b, 3)}
+            Schritt 2 — Rest: ${a} − ${dezi(b / 10)} = ${deziFix(rest, 3)}.
+            Schritt 3 — Korrektur: ${deziFix(rest, 3)} / ${b} ≈ ${deziFix(rest / b, 3)}
             (ein Hundertstel von ${b} ist ${dezi(b / 100)}, daraus abschätzen).
             Ergebnis: 0,1 + ${deziFix(rest / b, 3)} ≈ ${deziFix(antw, 3)}</p>
             <p><b>Sonderfall:</b> Genau so rechnet man Anteile wie 95/692 ≈ 13,7 % in Bayes-Aufgaben (Technik 63).</p>`,
