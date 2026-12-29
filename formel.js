@@ -252,15 +252,19 @@
         out += inner + "}";
         continue;
       }
-      if (bruch && /[0-9(]/.test(c)) {
+      if (bruch && /[0-9(]/.test(c) && !/[0-9.,\/]/.test(st[i - 1] || "")) {
         /* echter Bruch: linker Operand (Zahl oder Klammergruppe) + "/" +
-           rechter Operand; mindestens ein Operand ist mehrstellig. */
+           rechter Operand; mindestens ein Operand ist mehrstellig.
+           Nicht mitten in einer Dezimalzahl anfangen (0,125 / 0,25 →
+           125 ist kein Zähler) und keine Kette 00/25/50/75 aufreißen
+           (rechter Operand direkt vor weiterem "/" → Aufzählung). */
         const l = bruchOperand(st, i);
         if (l) {
           const m = /^\s*\/\s*/.exec(st.slice(l.ende));
           if (m) {
             const r = bruchOperand(st, l.ende + m[0].length);
-            if (r && (l.operand.length > 1 || r.operand.length > 1) &&
+            if (r && !/^\s*\//.test(st.slice(r.ende)) &&
+                (l.operand.length > 1 || r.operand.length > 1) &&
                 !/^[A-Za-z]{2,}/.test(l.operand.trim()) &&
                 !/^[A-Za-z]{2,}/.test(r.operand.trim())) {
               const ln = conv(l.operand.trim(), false);
