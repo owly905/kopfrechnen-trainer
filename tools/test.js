@@ -162,9 +162,14 @@ const stationRep = require("./test-stationen.js").start(Math.min(anzahl, 400));
 stationRep.fehler.forEach((x) => console.log(`  [Stationen] ${x.key}: ${x.detail}${x.mal > 1 ? ` (x${x.mal})` : ""}`));
 console.log(`Stations-Tests: ${stationRep.anzahl} Aufgaben — FEHLER: ${stationRep.fehler.length}`);
 
+/* ---------- Formel-Tests (Paket L4: formel.js + KaTeX, siehe test-formel.js) ---------- */
+const formelRep = require("./test-formel.js").start(ROOT);
+formelRep.fehler.forEach((x) => console.log("  " + x));
+console.log(`Formel-Tests: ${formelRep.anzahl} — FEHLER: ${formelRep.fehler.length} (Dauer ${formelRep.dauerSek.toFixed(1)} s)`);
+
 const bestanden =
   rep.fehler.length === 0 && rep.ladefehler.length === 0 &&
   statsRep.fehler.length === 0 && lpRep.fehler.length === 0 &&
-  stationRep.fehler.length === 0;
-console.log(`GESAMT (Aufgaben + Statistik + Stationen): ${bestanden ? "BESTANDEN" : "FEHLGESCHLAGEN"}`);
+  stationRep.fehler.length === 0 && formelRep.fehler.length === 0;
+console.log(`GESAMT (Aufgaben + Statistik + Stationen + Formel): ${bestanden ? "BESTANDEN" : "FEHLGESCHLAGEN"}`);
 process.exit(bestanden ? 0 : 1);
