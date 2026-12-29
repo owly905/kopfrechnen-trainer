@@ -197,8 +197,8 @@ KRYPTO_KATS.push({
             <p><b>Sonderfall:</b> Der Rest ist genau das, was mod berechnet (Technik 96) —
             hier schreibst du die Divisionsgleichung hin.</p>`,
           schritte: [
-            { text: `Wie oft passt ${t} in ${n}? ${t} × ${q} = ${t * q}.`, nr: 38 },
-            schrittLehnSub({ text: `${n} − ${t * q} = ${r}` }, n, t * q),
+            { text: `Wie oft passt ${t} in ${n}? Erst prüfen: ${t} × ${q - 1} = ${t * (q - 1)} — noch zu wenig. ${t} × ${q} = ${t * q} passt.`, nr: 38 },
+            ...schrittSubBlocke(n, t * q),
             { text: `Ergebnis: ${q} R ${r}` },
           ],
         };

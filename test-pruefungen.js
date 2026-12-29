@@ -136,9 +136,10 @@ const PRUEF = (() => {
     return null;
   }
 
-  /* Hinweis-Form der Schritt-Helfer: „geliehen" oder Übertrags-Kette
-     „ — 7 Zehner + 7 Zehner = 14 Zehner". Solche Schritte brauchen bild. */
-  const HINWEIS_BILD = /geliehen| — \d+ (Einer|Zehner|Hunderter|Tausender) \+ \d+ (Einer|Zehner|Hunderter|Tausender) = \d+/;
+  /* Hinweis-Form der Schritt-Helfer: „geliehen", das Leih-Muster
+     („reichen nicht für") oder Übertrags-Kette „ — 7 Zehner + 7 Zehner
+     = 14 Zehner". Solche Schritte brauchen bild. */
+  const HINWEIS_BILD = /geliehen|reichen nicht für| — \d+ (Einer|Zehner|Hunderter|Tausender) \+ \d+ (Einer|Zehner|Hunderter|Tausender) = \d+/;
 
   function antwortSauber(x) {
     if (x === undefined || x === null) return false;

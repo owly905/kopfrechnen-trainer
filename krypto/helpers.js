@@ -8,13 +8,15 @@ const KRYPTO_KATS = [];
 
 /* ---------- Schritt-Helfer für schritte-Felder (Etappe 2) ----------
    Jeder Schritt nennt genau eine kleine Rechnung mit Zwischenergebnis.
-   Überträge und geliehene Zehner werden mit Stellennamen ausgeschrieben
-   („7 Zehner + 7 Zehner = 14 Zehner", „15 Einer − 7 Einer = 8 Einer
-   (1 Zehner geliehen)") und als bild mitgeliefert: die Rechnung des
-   Schritts untereinander ({ op, a, b, erg }), die die App rechtsbündig
-   in Festbreite neben den Text setzt. Glatte Zwischenergebnisse, die man
+   Überträge werden mit Stellennamen ausgeschrieben („7 Zehner + 7 Zehner
+   = 14 Zehner, also 1 Hunderter"), Leihen nach dem Auseinandernahme-
+   Muster („4 Zehner reichen nicht für 9. 441 = 300 + 141. 141 − 90 = 51.
+   300 + 51 = 351.") — beide mit bild: die Rechnung des Schritts
+   untereinander ({ op, a, b, erg }), die die App rechtsbündig in
+   Festbreite neben den Text setzt. Glatte Zwischenergebnisse, die man
    direkt sieht (40 + 60 = 100, 36 + 4 = 40), bekommen weder Hinweis
-   noch bild. Beim Leihen wird das Umpacken benannt („35 = 20 + 15"). */
+   noch bild. Große Summanden/Subtrahenden zerlegen die Block-Helfer
+   schrittAddBlocke/schrittSubBlocke (größter Block zuerst). */
 
 const STELLNAMEN = { 1: "Einer", 10: "Zehner", 100: "Hunderter", 1000: "Tausender" };
 
@@ -38,8 +40,15 @@ function schrittUebertragAdd(s, x, y, bild) {
   return s;
 }
 
-/* Leihen: Hinweis nennt immer das Umpacken („35 = 20 + 15"), dann die
-   Differenz in der Stelle, dann die geliehene Einheit. */
+/* Leihen: Auseinandernahme-Muster — erst benennen, was fehlt, dann die
+   Zahl nehmen (höheren Teil minus 1 geliehene Einheit, gepolsterte
+   Stelle), den Subtrahenden vom gepolsterten Teil abziehen und den Rest
+   zurückgeben:
+   „4 Zehner reichen nicht für 9. 441 = 300 + 141. 141 − 90 = 51.
+   300 + 51 = 351." bzw. „3 Einer reichen nicht für 9. 53 = 40 + 13.
+   13 − 9 = 4. 40 + 4 = 44." Das alte Umpacken („44 Zehner = 34 Zehner +
+   10 Zehner", „… geliehen") kommt nirgends mehr vor. Das Muster braucht
+   y unterhalb der Lehn-Stelle (y < 10·p) — sonst keine Geschichte. */
 function schrittLehnSub(s, x, y) {
   if (x < y) return s;   /* negatives Ergebnis: Lehn-Geschichte passt nicht */
   for (let p = 1; p <= y; p *= 10) {
@@ -47,21 +56,61 @@ function schrittLehnSub(s, x, y) {
     if (!dy) continue;
     const dx = Math.floor(x / p) % 10;
     if (dx < dy) {
+      if (y >= p * 10) return s;   /* y reicht über die Stelle hinaus */
+      if (x === p * 10) return s;  /* 10000 − 1000: direkt sichtbar */
       const name = STELLNAMEN[p] || "Stelle";
-      const geliehen = STELLNAMEN[p * 10] || "Stelle";
-      const u = Math.floor(x / p);
-      const vorn = u - 10;
-      const umpacken = vorn > 0
-        ? (p === 1
-          ? `${x} = ${x - dx - 10} + ${dx + 10}`
-          : `${u} ${name} = ${vorn} ${name} + 10 ${name}`)
-        : `1 ${geliehen} auspacken (${dx + 10} ${name})`;
-      s.text += ` — ${umpacken}, dann ${dx + 10} ${name} − ${dy} ${name} = ${dx + 10 - dy} ${name} (1 ${geliehen} geliehen)`;
+      const rest = x - (x % (p * 10)) - p * 10;
+      const gepolstert = x - rest;
+      const d1 = gepolstert - y;
+      if (rest > 0) {
+        s.text += ` — ${dx} ${name} reichen nicht für ${dy}. ${x} = ${rest} + ${gepolstert}.` +
+          ` ${gepolstert} − ${y} = ${d1}. ${rest} + ${d1} = ${x - y}.`;
+      } else {
+        /* Die geliehene Einheit leert die Stelle darüber ganz (142 − 90):
+           dann die ganze Einheit als gepolsterten Teil nehmen. */
+        const oben = p * 10, d2 = oben - y;
+        s.text += ` — ${dx} ${name} reichen nicht für ${dy}. ${x} = ${x - oben} + ${oben}.` +
+          ` ${oben} − ${y} = ${d2}. ${x - oben} + ${d2} = ${x - y}.`;
+      }
       s.bild = { op: "−", a: x, b: y, erg: x - y };
       return s;
     }
   }
   return s;
+}
+
+/* Große Summanden/Subtrahenden zerlegen: y in Stellenblöcke (größter
+   zuerst), jeder Schritt zieht einen Block hinzu bzw. ab. Jeder Schritt
+   hat so höchstens EINEN Übertrag bzw. EIN Leihen — Hinweis + bild setzt
+   der jeweilige Einzelschritt-Helfer. Rückgabe: Liste von Schritten
+   (Aufruf: schritte.push(...schrittAddBlocke(x, y))). */
+function blockeVon(y) {
+  const b = [];
+  for (let p = 1; p <= y; p *= 10) {
+    const d = Math.floor(y / p) % 10;
+    if (d) b.unshift(d * p);
+  }
+  return b;
+}
+
+function schrittAddBlocke(x, y) {
+  const schritte = [];
+  let t = x;
+  for (const b of blockeVon(y)) {
+    schritte.push(schrittUebertragAdd({ text: `${t} + ${b} = ${t + b}` }, t, b));
+    t += b;
+  }
+  return schritte;
+}
+
+function schrittSubBlocke(x, y) {
+  const schritte = [];
+  let t = x;
+  for (const b of blockeVon(y)) {
+    schritte.push(schrittLehnSub({ text: `${t} − ${b} = ${t - b}` }, t, b));
+    t -= b;
+  }
+  return schritte;
 }
 
 /* ---------- Zufall ---------- */

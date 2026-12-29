@@ -157,8 +157,14 @@ const lpRep = require("./test-lernpfad.js").start(ROOT);
 lpRep.fehler.forEach((x) => console.log("  " + x));
 console.log(`Lernpfad-Tests (lernpfad.js): ${lpRep.anzahl} — FEHLER: ${lpRep.fehler.length}`);
 
+/* ---------- Stations-Prüfungen (Regeln der Etappen A–C) ---------- */
+const stationRep = require("./test-stationen.js").start(Math.min(anzahl, 400));
+stationRep.fehler.forEach((x) => console.log(`  [Stationen] ${x.key}: ${x.detail}${x.mal > 1 ? ` (x${x.mal})` : ""}`));
+console.log(`Stations-Tests: ${stationRep.anzahl} Aufgaben — FEHLER: ${stationRep.fehler.length}`);
+
 const bestanden =
   rep.fehler.length === 0 && rep.ladefehler.length === 0 &&
-  statsRep.fehler.length === 0 && lpRep.fehler.length === 0;
-console.log(`GESAMT (Aufgaben + Statistik): ${bestanden ? "BESTANDEN" : "FEHLGESCHLAGEN"}`);
+  statsRep.fehler.length === 0 && lpRep.fehler.length === 0 &&
+  stationRep.fehler.length === 0;
+console.log(`GESAMT (Aufgaben + Statistik + Stationen): ${bestanden ? "BESTANDEN" : "FEHLGESCHLAGEN"}`);
 process.exit(bestanden ? 0 : 1);

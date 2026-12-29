@@ -15,9 +15,19 @@ function altQuersumme(n) {
    bleibt erhalten (3 bzw. 10 sind mod 7 bzw. 13 invertierbar). */
 function stellenKette(n, faktor) {
   const texte = [];
-  const grenze = faktor < 0 ? 42 : 60;
+  /* Zweistellige Werte sind direkt entscheidbar (bekannte Vielfache
+     7·1 … 7·14 bzw. 13·1 … 13·7 und ihre Nachbarn) — dort stoppen, statt
+     sinnlose Endstufen wie „4 − 6 = −2“ zu erzeugen. Endet x auf 0,
+     streichen wir die Null (10 teilt weder 7 noch 13) statt „13 + 0 = 13“
+     zu rechnen. */
+  const grenze = 99;
   let x = n;
   while (Math.abs(x) > grenze) {
+    while (x % 10 === 0 && Math.abs(x) > grenze) {
+      texte.push(`Null streichen: ${MINUS(x)} → ${MINUS(x / 10)}`);
+      x /= 10;
+    }
+    if (Math.abs(x) <= grenze) break;
     const b = ((x % 10) + 10) % 10;
     const a = (x - b) / 10;
     const neu = a + faktor * b;
@@ -189,7 +199,7 @@ KRYPTO_KATS.push({
         });
       },
       html: `<p>Letzte Ziffer abtrennen, doppelt abziehen, wiederholen bis erkennbar.</p>
-        <p><b>Beispiel:</b> 343 → 34 − 6 = 28 → 2 − 16 = −14 → teilbar.</p>
+        <p><b>Beispiel:</b> 343 → 34 − 6 = 28 = 4·7 → teilbar.</p>
         <p><b>Sonderfall:</b> Grund: 10·a + b ≡ 0 mod 7 ⇔ a − 2b ≡ 0 (denn 10 ≡ 3, und 3·(a−2b) passt).</p>`,
     },
     {

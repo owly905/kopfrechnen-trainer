@@ -157,20 +157,36 @@ Erklärung. Nach der Antwort sind Tastenfeld bzw. Ja/Nein ausgeblendet
 („Weiter" oder Enter führt zur nächsten Aufgabe).
 Regeln für die Schritte: genau eine kleine Rechnung pro Schritt mit
 Zwischenergebnis, nichts überspringen, so viele Schritte wie die
-Aufgabe braucht (keine Füllschritte). Überträge und geliehene Zehner
-werden mit Stellennamen ausgeschrieben („7 Zehner + 7 Zehner =
-14 Zehner", „15 Einer − 7 Einer = 8 Einer (1 Zehner geliehen)") —
-Helfer `schrittUebertragAdd`/`schrittLehnSub` in `helpers.js`; der
+Aufgabe braucht (keine Füllschritte). Überträge werden mit
+Stellennamen ausgeschrieben („7 Zehner + 7 Zehner = 14 Zehner, also
+1 Hunderter“), Leihen nach dem Auseinandernahme-Muster („4 Zehner
+reichen nicht für 9. 441 = 300 + 141. 141 − 90 = 51. 300 + 51 = 351.“)
+— das alte Umpacken („44 Zehner = 34 Zehner + 10 Zehner“, „geliehen“)
+kommt nirgends mehr vor. Helfer in `helpers.js`:
+`schrittUebertragAdd` (Übertrag), `schrittLehnSub` (Leihen), dazu
+`schrittAddBlocke`/`schrittSubBlocke`, die große Summanden und
+Subtrahenden in Stellenblöcke zerlegen (größter zuerst) — jeder
+Einzelschritt hat so höchstens einen Übertrag bzw. ein Leihen. Der
 Hinweis entfällt, wenn eine glatte Zahl direkt sichtbar ist
-(40 + 60 = 100). Der letzte Schritt nennt das Ergebnis so, wie man es
-eintippt (Komma, „−", „q R r", bei Ja/Nein das Wort mit Grund). `nr`
-verweist nur auf die eigene Technik oder eine frühere aus dem Lernpfad
-(z. B. Technik 9 nutzt das Neunerkomplement, Technik 8). Der Test
-(test-pruefungen.js) rechnet jede Gleichung unabhängig nach (linke und
-rechte Seite je als Kette — Umpacken „35 = 20 + 15" muss stimmen),
-liest Stellennamen als Stellenwerte („7 Zehner" → 7) und prüft den
-letzten Schritt gegen die getippte Antwort; dazu Passungs-Checks für
-die Techniken 1, 2 und 11.
+(40 + 60 = 100). Pro Schritt gilt: höchstens EIN Übertrag oder EIN
+Leihen. In Station 2 dürfen Produkt-Schritte nur kleines Einmaleins
+(auch Nullen wie 40 × 30), ×10/100/1000 oder halbieren/verdoppeln
+sein; in Station 3 Divisionen nur mit kleinem Teiler (≤ 13) oder
+Zehnerpotenz — sonst zerlegen. Der letzte Schritt nennt das Ergebnis
+so, wie man es eintippt (Komma, „−“, „q R r“, bei Ja/Nein das Wort mit
+Grund). `nr` verweist nur auf die eigene Technik oder eine frühere aus
+dem Lernpfad (z. B. Technik 9 nutzt das Neunerkomplement, Technik 8).
+Der Test (test-pruefungen.js) rechnet jede Gleichung unabhängig nach
+(linke und rechte Seite je als Kette — die Zerlegung „441 = 300 + 141“
+muss stimmen), liest Stellennamen als Stellenwerte („7 Zehner“ → 7)
+und prüft den letzten Schritt gegen die getippte Antwort; dazu
+Passungs-Checks für die Techniken 1, 2 und 11. `tools/test-stationen.js`
+prüft zusätzlich die Stations-Regeln: altes Leih-Muster verboten,
+höchstens ein Übertrag/Leihen pro Schritt, nur erlaubte Produkt- und
+Divisionsschritte in Station 2/3, Abstand höchstens 4 bei Technik
+16/28, Technik 38 zeigt das Suchen des passenden Vielfachen, Technik
+80/84 stoppen, sobald die Teilbarkeits-Entscheidung zweistellig direkt
+sichtbar ist.
 
 **`bild` (Etappe 3, Schrittobjekte):** jeder Schritt darf zusätzlich
 `bild: { op, a, b, erg }` tragen — die Rechnung des Schritts als
@@ -203,7 +219,7 @@ erg`) und verlangt bild bei Hinweis-Schritten. `op` ist `"+"` oder
 3. `<script>`-Tag in `index.html` EINFÜGEN (vor `stats.js`) und die Datei
    in `sw.js` bei `DATEIEN` aufnehmen (nur existierende Dateien — sonst
    scheitert `addAll` komplett!).
-4. `CACHE`-Version in `sw.js` erhöhen (aktuell `kopfrechnen-v3`).
+4. `CACHE`-Version in `sw.js` erhöhen (aktuell `kopfrechnen-v4`).
 5. Test laufen lassen: `node tools/test.js` (Exit 0 = bestanden) — prüft
    auch Stationen und Voraussetzungen; für neue Formate einen Zweig im
    `test-nachrechner.js` ergänzen.

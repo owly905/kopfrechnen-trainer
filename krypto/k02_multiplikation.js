@@ -9,27 +9,43 @@ KRYPTO_KATS.push({
     {
       nr: 15, titel: "Distributivgesetz", prio: 3,
       gen(stufe) {
+        /* B2: jeder Produkt-Schritt nur kleines Einmaleins/Nullen — m
+           bleibt einstellig (10 = 1×10 erlaubt); bei zweistelligem z
+           wird z*10 in Hunderter/Zehner zerlegt (540 × 8 → 500 + 40). */
         const z = stufe <= 1 ? ri(2, 4) : stufe === 2 ? ri(2, 9) : ri(10, 99);
         const e = ri(1, 9);
         const t = z * 10 + e;
-        const m = stufe <= 2 ? ri(3, 9) : ri(11, 25);
+        const m = stufe <= 2 ? ri(3, 9) : ri(3, 10);
+        const gross = z * 10;
+        const teileG = z <= 9 ? [gross] : blockeVon(gross);
+        const produkte = teileG.map((p) => p * m);
+        const zw = produkte.reduce((x, y) => x + y, 0);
+        const schritte = [
+          { text: `${t} zerlegen: ${gross} + ${e}.`, nr: 15 },
+        ];
+        if (teileG.length === 1) {
+          schritte.push({ text: `${gross} × ${m} = ${zw}` });
+        } else {
+          schritte.push({ text: `${gross} zerlegen: ${teileG.join(" + ")}, beide mit ${m} multiplizieren.` });
+          teileG.forEach((p, i) => schritte.push({ text: `${p} × ${m} = ${produkte[i]}` }));
+          schritte.push(schrittUebertragAdd({ text: `${produkte[0]} + ${zw - produkte[0]} = ${zw}` }, produkte[0], zw - produkte[0]));
+        }
+        schritte.push({ text: `${e} × ${m} = ${e * m}` });
+        schritte.push(schrittUebertragAdd({ text: `${zw} + ${e * m} = ${t * m}` }, zw, e * m));
+        schritte.push({ text: `Ergebnis: ${t * m}` });
+        const wegLinks = teileG.length === 1
+          ? `${gross} × ${m}`
+          : `(${teileG.join(" + ")}) × ${m}`;
         return {
           frage: `${t} × ${m}`,
           antwort: t * m,
           format: "int",
-          weg: stufe <= 2
-            ? `${t} × ${m} = ${z * 10} × ${m} + ${e} × ${m} = ${z * 10 * m} + ${e * m} = ${t * m}`
-            : `${t} × ${m} = ${z * 10} × ${m} + ${e} × ${m} = ${z * 10 * m} + ${e * m} = ${t * m}`,
-          html: `<p>Zerlege ${t} = ${z * 10} + ${e} und multipliziere beide Teile mit ${m}:
-            ${z * 10 * m} + ${e * m} = ${t * m}.</p>
+          weg: `${t} × ${m} = ${wegLinks} + ${e} × ${m} = ${zw} + ${e * m} = ${t * m}`,
+          html: `<p>Zerlege ${t} = ${gross} + ${e}` +
+            (teileG.length > 1 ? ` (${gross} = ${teileG.join(" + ")})` : "") +
+            ` und multipliziere beide Teile mit ${m}: ${zw} + ${e * m} = ${t * m}.</p>
             <p><b>Warum:</b> a · (b + c) = a·b + a·c — hier nutzt du es von rechts nach links.</p>`,
-          schritte: [
-            { text: `${t} zerlegen: ${z * 10} + ${e}.`, nr: 15 },
-            { text: `${z * 10} × ${m} = ${z * 10 * m}` },
-            { text: `${e} × ${m} = ${e * m}` },
-            schrittUebertragAdd({ text: `${z * 10 * m} + ${e * m} = ${t * m}` }, z * 10 * m, e * m),
-            { text: `Ergebnis: ${t * m}` },
-          ],
+          schritte,
         };
       },
       html: `<p>Zweistellige Zahl in Zehner und Einer zerlegen, beide Teile einzeln multiplizieren, addieren.</p>
@@ -39,10 +55,13 @@ KRYPTO_KATS.push({
     {
       nr: 16, titel: "Multiplikation durch Ausgleich", prio: 3,
       gen(stufe) {
-        const d = ri(1, stufe <= 2 ? 3 : 9);
-        const rund = (stufe <= 2 ? ri(2, 9) : ri(11, 49)) * 10;
+        /* B3: höchstens 4 von der runden Zahl entfernt. B2: beide
+           Faktoren kanonisch (Einmaleins/Zehner), damit „rund × b" und
+           „d × b" erlaubte Schritte sind; die Differenz zerlegen. */
+        const d = ri(1, 4);
+        const rund = stufe <= 2 ? ri(2, 9) * 10 : ri(1, 9) * 100;
         const a = rund - d;
-        const b = stufe <= 1 ? ri(3, 9) : stufe === 2 ? ri(6, 19) : ri(11, 49);
+        const b = stufe === 1 ? ri(3, 9) : stufe === 2 ? ri(6, 10) : ri(2, 9) * 10;
         return {
           frage: `${a} × ${b}`,
           antwort: a * b,
@@ -52,10 +71,10 @@ KRYPTO_KATS.push({
             ${rund * b} − ${d * b} = ${a * b}.</p>
             <p><b>Sonderfall:</b> Auch nach oben: 43 × 5 = (40 + 3) × 5 — der Ausgleich geht immer zur nächsten runden Zahl.</p>`,
           schritte: [
-            { text: `${a} ist nah an ${rund}: rechne mit ${rund}, das sind ${d} zu viel.`, nr: 16 },
+            { text: `${a} ist nah an ${rund}: rechne mit ${rund}, das ist ${d} zu viel.`, nr: 16 },
             { text: `${rund} × ${b} = ${rund * b}` },
             { text: `${d} × ${b} = ${d * b}` },
-            schrittLehnSub({ text: `${rund * b} − ${d * b} = ${a * b}` }, rund * b, d * b),
+            ...schrittSubBlocke(rund * b, d * b),
             { text: `Ergebnis: ${a * b}` },
           ],
         };
@@ -100,10 +119,13 @@ KRYPTO_KATS.push({
     {
       nr: 18, titel: "Halbieren und Verdoppeln", prio: 3,
       gen(stufe) {
-        const c = stufe <= 2 ? ri(6, 49) : ri(4, 25);
+        /* B3: nur wenn das neue Produkt leicht ist — der halbierte
+           Faktor bleibt kanonisch klein (8, 3, 20), der verdoppelte
+           glatt (70, 100). Nie 43 × 64. */
+        const c = stufe <= 2 ? ri(3, 10) : wahle([ri(3, 10), 20]);
         const teile = stufe <= 2 ? 2 : 4;
         const a = c * teile;
-        const b = stufe <= 2 ? ri(5, 45) : ri(3, 25);
+        const b = (stufe <= 2 ? ri(1, 9) : ri(1, 5)) * 5;
         return {
           frage: `${a} × ${b}`,
           antwort: a * b,
@@ -172,7 +194,7 @@ KRYPTO_KATS.push({
           schritte: [
             { text: `×9 = ×10 minus die Zahl selbst.`, nr: 20 },
             { text: `${n} × 10 = ${n * 10}` },
-            schrittLehnSub({ text: `${n * 10} − ${n} = ${n * 9}` }, n * 10, n),
+            ...schrittSubBlocke(n * 10, n),
             { text: `Ergebnis: ${n * 9}` },
           ],
         };
@@ -196,7 +218,7 @@ KRYPTO_KATS.push({
           schritte: [
             { text: `×11 = ×10 plus die Zahl selbst.`, nr: 21 },
             { text: `${n} × 10 = ${n * 10}` },
-            schrittUebertragAdd({ text: `${n * 10} + ${n} = ${n * 11}` }, n * 10, n),
+            ...schrittAddBlocke(n * 10, n),
             { text: `Ergebnis: ${n * 11}` },
           ],
         };
@@ -220,7 +242,7 @@ KRYPTO_KATS.push({
             { text: `×15 = ×10 plus die Hälfte des ×10-Ergebnisses.`, nr: 22 },
             { text: `${n} × 10 = ${n * 10}` },
             { text: `${n * 10} / 2 = ${n * 5}` },
-            schrittUebertragAdd({ text: `${n * 10} + ${n * 5} = ${n * 15}` }, n * 10, n * 5),
+            ...schrittAddBlocke(n * 10, n * 5),
             { text: `Ergebnis: ${n * 15}` },
           ],
         };
@@ -291,7 +313,7 @@ KRYPTO_KATS.push({
           schritte: [
             { text: `×99 = ×100 minus die Zahl selbst.`, nr: 25 },
             { text: `${n} × 100 = ${n * 100}` },
-            schrittLehnSub({ text: `${n * 100} − ${n} = ${n * 99}` }, n * 100, n),
+            ...schrittSubBlocke(n * 100, n),
             { text: `Ergebnis: ${n * 99}` },
           ],
         };
@@ -328,9 +350,12 @@ KRYPTO_KATS.push({
     {
       nr: 27, titel: "Faktoren zerlegen", prio: 3,
       gen(stufe) {
-        const c = stufe <= 2 ? ri(3, 19) : ri(21, 99);
-        const b = 5 * c;                       // Faktor mit günstiger 5 drin
-        const a = stufe <= 1 ? ri(4, 24) * 2 : ri(13, 49);
+        /* B3: nur Zerlegungen, die helfen — a ist gerade und klein
+           genug, dass a × 5 und (a × 5) × c kanonische Schritte sind
+           (16 × 35 = 80 × 7); nie 490 = 5 × 98. */
+        const a = ri(2, 5) * 2;   /* a ≤ 10: „a × 5" bleibt Einmaleins-Schritt */
+        const c = stufe <= 2 ? ri(3, 10) : ri(2, 5) * 10;
+        const b = 5 * c;
         return {
           frage: `${a} × ${b}`,
           antwort: a * b,
@@ -354,24 +379,44 @@ KRYPTO_KATS.push({
     {
       nr: 28, titel: "Distributiv zerlegen", prio: 3,
       gen(stufe) {
-        const d = ri(1, stufe <= 1 ? 3 : 9);
-        const z = stufe <= 1 ? ri(2, 4) : stufe === 2 ? ri(4, 9) : ri(10, 19);
-        const b = z * 10 - d;
-        const a = stufe <= 2 ? ri(13, 49) : ri(51, 199);
+        /* B3: der NÄHERE runde Wert — auch nach unten (156 × 103 =
+           156 × 100 + 156 × 3), höchstens 4 entfernt. B2: a × z10 nur
+           mit kanonischen Faktoren bzw. Zehnerpotenz; krummes a wird
+           für a × d zerlegt. */
+        const d = ri(1, 4);
+        const drunter = wahle([true, false]);
+        const a = stufe <= 2 ? ri(2, 9) * 10 : ri(11, 199);
+        const z10 = stufe <= 2 ? ri(2, 9) * 10 : 100;
+        const b = drunter ? z10 - d : z10 + d;
+        const gross = a * z10, klein = a * d;
+        const schritte = [
+          { text: `${b} ist ${d} ${drunter ? "unter" : "über"} der runden ${z10}: rechne mit ${z10}, das ist ${d} zu ${drunter ? "viel" : "wenig"}.`, nr: 28 },
+          { text: `${a} × ${z10} = ${gross}` },
+        ];
+        const teileA = blockeVon(a);
+        if (d === 1) {
+          /* ×1 ist die Identität — der Erstschritt („1 zu viel") sagt es schon. */
+        } else if (teileA.length === 1) {
+          schritte.push({ text: `${a} × ${d} = ${klein}` });
+        } else {
+          const teile = teileA.map((p) => p * d);
+          const zws = teile.reduce((x, y) => x + y, 0);
+          schritte.push({ text: `${a} zerlegen: ${teileA.join(" + ")}, beide mit ${d} multiplizieren.` });
+          teileA.forEach((p, i) => schritte.push({ text: `${p} × ${d} = ${teile[i]}` }));
+          schritte.push(schrittUebertragAdd({ text: `${teile[0]} + ${zws - teile[0]} = ${zws}` }, teile[0], zws - teile[0]));
+        }
+        if (drunter) schritte.push(...schrittSubBlocke(gross, klein));
+        else schritte.push(...schrittAddBlocke(gross, klein));
+        schritte.push({ text: `Ergebnis: ${a * b}` });
         return {
           frage: `${a} × ${b}`,
           antwort: a * b,
           format: "int",
-          weg: `${a} × ${b} = ${a} × (${z * 10} − ${d}) = ${a * z * 10} − ${a * d} = ${a * b}`,
-          html: `<p>${b} = ${z * 10} − ${d}: ${a} × (${z * 10} − ${d}) = ${a * z * 10} − ${a * d} = ${a * b}.</p>
-            <p><b>Warum:</b> a·(b − c) = a·b − a·c — Subtrahend-Zerlegung wie in Technik 2, nur für Produkte.</p>`,
-          schritte: [
-            { text: `${b} ist ${d} unter der runden ${z * 10}: rechne mit ${z * 10}, das sind ${d} zu viel.`, nr: 28 },
-            { text: `${a} × ${z * 10} = ${a * z * 10}` },
-            { text: `${a} × ${d} = ${a * d}` },
-            schrittLehnSub({ text: `${a * z * 10} − ${a * d} = ${a * b}` }, a * z * 10, a * d),
-            { text: `Ergebnis: ${a * b}` },
-          ],
+          weg: `${a} × ${b} = ${a} × (${z10} ${drunter ? "−" : "+"} ${d}) = ${gross} ${drunter ? "−" : "+"} ${klein} = ${a * b}`,
+          html: `<p>${b} = ${z10} ${drunter ? "−" : "+"} ${d}: ${a} × (${z10} ${drunter ? "−" : "+"} ${d}) =
+            ${gross} ${drunter ? "−" : "+"} ${klein} = ${a * b}.</p>
+            <p><b>Warum:</b> a·(b ∓ c) = a·b ∓ a·c — Subtrahend-Zerlegung wie in Technik 2, nur für Produkte.</p>`,
+          schritte,
         };
       },
       html: `<p>Den krummen Faktor als Differenz zu einer runden Zahl schreiben.</p>
@@ -402,8 +447,8 @@ KRYPTO_KATS.push({
     {
       nr: 30, titel: "Multiplikation nahe 100", prio: 2,
       gen(stufe) {
-        const lo = stufe <= 1 ? 91 : stufe === 2 ? 87 : 83;
-        const a = ri(lo, 99), b = ri(lo, 99);
+        /* d1, d2 ≤ 9 — sonst wäre der Schritt „d1 × d2" kein Einmaleins. */
+        const a = ri(91, 99), b = ri(91, 99);
         const d1 = 100 - a, d2 = 100 - b;
         return {
           frage: `${a} × ${b}`,
@@ -418,8 +463,8 @@ KRYPTO_KATS.push({
             { text: `${d1} + ${d2} = ${d1 + d2}` },
             { text: `${d1 + d2} × 100 = ${(d1 + d2) * 100}` },
             { text: `${d1} × ${d2} = ${d1 * d2}` },
-            { text: `10000 − ${(d1 + d2) * 100} = ${10000 - (d1 + d2) * 100}` },
-            { text: `${10000 - (d1 + d2) * 100} + ${d1 * d2} = ${a * b}` },
+            ...schrittSubBlocke(10000, (d1 + d2) * 100),
+            schrittUebertragAdd({ text: `${10000 - (d1 + d2) * 100} + ${d1 * d2} = ${a * b}` }, 10000 - (d1 + d2) * 100, d1 * d2),
             { text: `Ergebnis: ${a * b}` },
           ],
         };

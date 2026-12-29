@@ -526,10 +526,12 @@ function pruefen() {
         const tech = s.nr != null && LP_TECHNIKEN[s.nr]
           ? ` <span class="schritt-tech">(${LP_TECHNIKEN[s.nr].titel})</span>` : "";
         const b = s.bild ? bildHtml(s.bild) : "";
-        return b
-          ? `<li class="schritt-zeile">${b}` +
-            `<span class="schritt-text">${s.text}${tech}</span></li>`
-          : `<li>${s.text}${tech}</li>`;
+        /* display:flex auf dem li selbst killt die <ol>-Nummer — die Zeile
+           liegt deshalb in einem inneren div; ALLE Schritte sind nummeriert */
+        return `<li>` + (b
+          ? `<div class="schritt-zeile">${b}` +
+            `<span class="schritt-text">${s.text}${tech}</span></div>`
+          : `${s.text}${tech}`) + `</li>`;
       }).join("") + `</ol></details>`
     : "";
   const lang = EINST.erklaerung === "ausführlich" && a.html
