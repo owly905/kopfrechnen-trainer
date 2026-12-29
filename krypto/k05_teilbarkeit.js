@@ -1,0 +1,416 @@
+"use strict";
+
+/* Kategorie 5: Teilbarkeit und Primfaktoren (Techniken 75–95) */
+
+function quersumme(n) { return String(n).split("").reduce((a, c) => a + Number(c), 0); }
+
+function altQuersumme(n) {
+  const z = String(n).split("").reverse().map(Number);
+  return z.reduce((a, c, i) => a + (i % 2 === 0 ? c : -c), 0);
+}
+
+/* Befund B.94/95: Faktorpaar (x, y) mit x·y = n, gleiche Parität, am
+   nächsten an √n — Fermat-Suche ab ⌈√n⌉ (erstes a mit a²−n = Quadrat,
+   x = a−b, y = a+b). Beide Faktoren > 1, sonst null. kette sammelt die
+   Fehlversuche für den Rechenweg. */
+function paarNaheWurzel(n) {
+  const a0 = Math.ceil(Math.sqrt(n));
+  const kette = [];
+  for (let a = a0; a <= (n + 1) / 2; a++) {
+    const b2 = a * a - n;
+    const b = Math.round(Math.sqrt(b2));
+    if (b * b === b2) {
+      if (a - b > 1) return { x: a - b, y: a + b, a, b, a0, kette };
+      return null;              /* einziges Paar wäre (1, n) */
+    }
+    kette.push(`${a}²−${n} = ${b2}`);
+  }
+  return null;
+}
+
+/* Generische Teilbarkeits-Aufgabe: ~50 % ja, Regeltext erklärt die Entscheidung */
+function teilbarAufgabe(d, stufe, regel) {
+  const ja = Math.random() < 0.5;
+  const max = stufe <= 1 ? 999 : stufe === 2 ? 9999 : 99999;
+  let n;
+  if (ja) n = d * ri(Math.ceil(60 / d), Math.floor(max / d));
+  else { do { n = ri(20, max); } while (n % d === 0); }
+  return {
+    frage: `Ist ${n} durch ${d} teilbar?`,
+    antwort: ja,
+    format: "bool",
+    weg: regel(n, ja),
+    html: `<p>${regel(n, ja)}</p>
+      <p>Regel, Beispiel und Sonderfälle stehen im Lexikon unter dieser Technik.</p>`,
+  };
+}
+
+KRYPTO_KATS.push({
+  id: "k05",
+  titel: "5. Teilbarkeit und Primfaktoren",
+  techniken: [
+    {
+      nr: 75, titel: "Teilbarkeit durch 2", prio: 3,
+      gen(stufe) {
+        return teilbarAufgabe(2, stufe, (n, ja) =>
+          `Endziffer ${n % 10} ist ${ja ? "gerade" : "ungerade"} → ${ja ? "teilbar" : "nicht teilbar"}`);
+      },
+      html: `<p>Gerade Endziffer (0, 2, 4, 6, 8) ⇒ durch 2 teilbar.</p>
+        <p><b>Beispiel:</b> 346 → ja; 347 → nein.</p>
+        <p><b>Sonderfall:</b> In der Krypto: n gerade ⇔ n mod 2 = 0 — das unterste Bit sagt es (Technik 179).</p>`,
+    },
+    {
+      nr: 76, titel: "Teilbarkeit durch 3 (Quersumme)", prio: 3,
+      gen(stufe) {
+        return teilbarAufgabe(3, stufe, (n, ja) => {
+          const q = quersumme(n);
+          return `Quersumme von ${n} ist ${q} → ${q % 3 === 0 ? "durch 3 teilbar" : `nicht durch 3 (Rest ${q % 3})`}`;
+        });
+      },
+      html: `<p>Quersumme durch 3 teilbar ⇒ Zahl durch 3 teilbar.</p>
+        <p><b>Beispiel:</b> 3465 → 3+4+6+5 = 18 → teilbar.</p>
+        <p><b>Sonderfall:</b> Quersumme dürfen Sie weiter reduzieren: 18 → 9. Grund: 10 ≡ 1 mod 3.</p>`,
+    },
+    {
+      nr: 77, titel: "Teilbarkeit durch 4 (letzte zwei Ziffern)", prio: 3,
+      gen(stufe) {
+        return teilbarAufgabe(4, stufe, (n, ja) => {
+          const z = n % 100;
+          return `Letzte zwei Ziffern: ${String(z).padStart(2, "0")} → ${z % 4 === 0 ? "durch 4 teilbar" : `nicht durch 4 (Rest ${z % 4})`}`;
+        });
+      },
+      html: `<p>Nur die letzten zwei Ziffern prüfen: 100 ist durch 4 teilbar.</p>
+        <p><b>Beispiel:</b> 1312 → 12 → teilbar.</p>
+        <p><b>Sonderfall:</b> Analog durch 8: letzte drei Ziffern (Technik 81), durch 2^k: letzte k Ziffern.</p>`,
+    },
+    {
+      nr: 78, titel: "Teilbarkeit durch 5", prio: 3,
+      gen(stufe) {
+        return teilbarAufgabe(5, stufe, (n, ja) =>
+          `Endziffer ${n % 10}: ${ja ? "0 oder 5 → teilbar" : "weder 0 noch 5 → nicht teilbar"}`);
+      },
+      html: `<p>Endziffer 0 oder 5 ⇒ durch 5 teilbar.</p>
+        <p><b>Beispiel:</b> 375 → ja.</p>
+        <p><b>Sonderfall:</b> Zusammen mit 2: Endziffer 0 ⇒ durch 10 teilbar.</p>`,
+    },
+    {
+      nr: 79, titel: "Teilbarkeit durch 6", prio: 3,
+      gen(stufe) {
+        return teilbarAufgabe(6, stufe, (n, ja) => {
+          const q = quersumme(n);
+          return `Durch 2: ${n % 2 === 0 ? "ja" : "nein"}; durch 3: Quersumme ${q} → ${q % 3 === 0 ? "ja" : "nein"} → ${ja ? "beides ⇒ durch 6 teilbar" : "nicht beides ⇒ nicht durch 6"}`;
+        });
+      },
+      html: `<p>6 = 2·3: beide Teilbarkeitsregeln müssen erfüllt sein.</p>
+        <p><b>Beispiel:</b> 342: gerade, Quersumme 9 → durch 6 teilbar.</p>
+        <p><b>Sonderfall:</b> Allgemeines Muster für n = p·q mit teilerfremden p, q (auch 12 = 3·4, 14 = 2·7).</p>`,
+    },
+    {
+      nr: 80, titel: "Teilbarkeit durch 7", prio: 2,
+      gen(stufe) {
+        return teilbarAufgabe(7, stufe, (n, ja) => {
+          const r = Math.floor(n / 10) - 2 * (n % 10);
+          return `Letzte Ziffer ${n % 10} verdoppeln und abziehen: ${Math.floor(n / 10)} − ${2 * (n % 10)} = ${r} → ${mod(r, 7) === 0 ? "durch 7 teilbar" : `nicht durch 7`}`;
+        });
+      },
+      html: `<p>Letzte Ziffer abtrennen, doppelt abziehen, wiederholen bis erkennbar.</p>
+        <p><b>Beispiel:</b> 343 → 34 − 6 = 28 → 2 − 16 = −14 → teilbar.</p>
+        <p><b>Sonderfall:</b> Grund: 10·a + b ≡ 0 mod 7 ⇔ a − 2b ≡ 0 (denn 10 ≡ 3, und 3·(a−2b) passt).</p>`,
+    },
+    {
+      nr: 81, titel: "Teilbarkeit durch 8 (letzte drei Ziffern)", prio: 2,
+      gen(stufe) {
+        return teilbarAufgabe(8, stufe, (n, ja) => {
+          const z = n % 1000;
+          return `Letzte drei Ziffern: ${z} → ${z % 8 === 0 ? "durch 8 teilbar" : `nicht durch 8 (Rest ${z % 8})`}`;
+        });
+      },
+      html: `<p>1000 ist durch 8 teilbar ⇒ nur die letzten drei Ziffern zählen.</p>
+        <p><b>Beispiel:</b> 5104 → 104 = 8·13 → teilbar.</p>
+        <p><b>Sonderfall:</b> Halbieren dreimal: 104 → 52 → 26 → 13 klappt ohne Rest.</p>`,
+    },
+    {
+      nr: 82, titel: "Teilbarkeit durch 9 (Quersumme)", prio: 3,
+      gen(stufe) {
+        return teilbarAufgabe(9, stufe, (n, ja) => {
+          const q = quersumme(n);
+          return `Quersumme ${q} → ${q % 9 === 0 ? "durch 9 teilbar" : `nicht durch 9 (Rest ${q % 9})`}`;
+        });
+      },
+      html: `<p>Quersumme durch 9 teilbar ⇒ Zahl durch 9 teilbar.</p>
+        <p><b>Beispiel:</b> 8127 → 18 → teilbar.</p>
+        <p><b>Sonderfall:</b> 10 ≡ 1 mod 9 — deshalb ist n mod 9 = Quersumme mod 9 (Casten von Ziffernresten).</p>`,
+    },
+    {
+      nr: 83, titel: "Teilbarkeit durch 11 (alternierende Quersumme)", prio: 2,
+      gen(stufe) {
+        return teilbarAufgabe(11, stufe, (n, ja) => {
+          const a = altQuersumme(n);
+          return `Alternierende Quersumme: ${a} → ${mod(a, 11) === 0 ? "durch 11 teilbar" : `nicht durch 11`}`;
+        });
+      },
+      html: `<p>Quersumme abwechselnd plus/minus; 0 oder Vielfaches von 11 ⇒ teilbar.</p>
+        <p><b>Beispiel:</b> 9183: 9−1+8−3 = 13 → nein. 1089: 1−0+8−9 = 0 → ja.</p>
+        <p><b>Sonderfall:</b> Grund: 10 ≡ −1 mod 11 — Nachbarn ziffern zählen entgegengesetzt.</p>`,
+    },
+    {
+      nr: 84, titel: "Teilbarkeit durch 13", prio: 2,
+      gen(stufe) {
+        return teilbarAufgabe(13, stufe, (n, ja) => {
+          const r = Math.floor(n / 10) + 4 * (n % 10);
+          return `Letzte Ziffer ${n % 10} mal 4 dazu: ${Math.floor(n / 10)} + ${4 * (n % 10)} = ${r} → ${mod(r, 13) === 0 ? "durch 13 teilbar" : "nicht durch 13"}`;
+        });
+      },
+      html: `<p>Letzte Ziffer abtrennen, vervierfachen, zum Rest addieren, wiederholen.</p>
+        <p><b>Beispiel:</b> 195 → 19 + 20 = 39 = 3·13 → teilbar.</p>
+        <p><b>Sonderfall:</b> Grund: 10a + b ≡ 0 mod 13 ⇔ a + 4b ≡ 0 (denn 10·4 ≡ 1 mod 13).</p>`,
+    },
+    {
+      nr: 85, titel: "Teilbarkeit durch 25", prio: 2,
+      gen(stufe) {
+        return teilbarAufgabe(25, stufe, (n, ja) => {
+          const z = n % 100;
+          return `Endung ${String(z).padStart(2, "0")}: ${[0, 25, 50, 75].includes(z) ? "00/25/50/75 → teilbar" : "nicht 00/25/50/75"}`;
+        });
+      },
+      html: `<p>Endung 00, 25, 50 oder 75 ⇒ durch 25 teilbar (Viertel von 100).</p>
+        <p><b>Beispiel:</b> 2375 → ja.</p>
+        <p><b>Sonderfall:</b> Auch für 2^k·5^m-Teiler: die letzten m Stellen entscheiden (50, 125 umgekehrt).</p>`,
+    },
+    {
+      nr: 86, titel: "Primfaktorzerlegung", prio: 3,
+      gen(stufe) {
+        const menge = stufe <= 1 ? [2, 3, 5, 7, 11, 13] : [2, 3, 5, 7, 11, 13, 17, 19, 23, 29];
+        const k = stufe <= 1 ? 2 : stufe === 2 ? ri(2, 3) : 3;
+        let n = 1;
+        const faktoren = [];
+        for (let i = 0; i < k; i++) {
+          const p = wahle(menge);
+          faktoren.push(p);
+          n *= p;
+        }
+        faktoren.sort((a, b) => a - b);
+        return {
+          frage: `${n} in Primfaktoren`,
+          antwort: faktoren,
+          format: "faktoren",
+          weg: `${n} = ${faktoren.join("×")}`,
+          html: `<p>Teile durch die kleinsten Primfaktoren: ${n} →
+            ${faktoren.map((p) => p).join(" × ")}.
+            Erst 2er abräumen, dann 3er, dann 5er …</p>
+            <p><b>Sonderfall:</b> Wiederholte Faktoren mitschreiben: 12 = 2×2×3 (nicht 2×6 — 6 ist nicht prim).</p>`,
+        };
+      },
+      html: `<p>Zahl schrittweise durch die kleinsten Primzahlen teilen.</p>
+        <p><b>Beispiel:</b> 195 = 3 × 5 × 13.</p>
+        <p><b>Sonderfall:</b> Basis fürs Kürzen (Technik 43), ggT/kgV und φ(n) (Technik 148).</p>`,
+    },
+    {
+      nr: 87, titel: "Zweierpotenzen ausklammern", prio: 3,
+      gen(stufe) {
+        const k = ri(1, stufe <= 1 ? 3 : stufe === 2 ? 5 : 7);
+        const odd = ri(1, 31) * 2 + 1;
+        const n = 2 ** k * odd;
+        return {
+          frage: `Größte Zweierpotenz, die ${n} teilt`,
+          antwort: 2 ** k,
+          format: "int",
+          weg: `${n} = 2^${k} × ${odd} → ${2 ** k}`,
+          html: `<p>Halbiere ${n}, solange es glatt geht: ${k}-mal —
+            übrig bleibt der ungerade Kern ${odd}. Größte Zweierpotenz: 2^${k} = ${2 ** k}.</p>
+            <p><b>Sonderfall:</b> In der Krypto: der 2-Anteil (v₂(n)) steckt in φ(p^k) (Technik 149) und überall, wo mit Zweierpotenzen skaliert wird.</p>`,
+        };
+      },
+      html: `<p>Den 2-Anteil einer Zahl abtrennen: wiederholt halbieren bis ungerade.</p>
+        <p><b>Beispiel:</b> 96 = 2^5 × 3 → größte Zweierpotenz 32.</p>
+        <p><b>Sonderfall:</b> Anzahl der Nullen am Ende = min(v₂, v₅) — z. B. 100: v₂ = 2, v₅ = 2.</p>`,
+    },
+    {
+      nr: 88, titel: "Primzahltest bis zur Wurzel", prio: 3,
+      gen(stufe) {
+        const ja = Math.random() < 0.5;
+        let n;
+        if (ja) {
+          n = wahle(stufe <= 2 ? PRIM_BIS_100 : [101, 103, 107, 109, 113, 127, 131, 137, 139, 149, 151, 157, 163, 167, 173, 179, 181, 191, 193, 197, 199]);
+        } else {
+          const a = ri(2, 9), b = ri(11, stufe <= 2 ? 20 : 31);
+          n = a * b;
+        }
+        let teiler = null;
+        for (let i = 2; i * i <= n; i++) if (n % i === 0) { teiler = i; break; }
+        return {
+          frage: `Ist ${n} prim?`,
+          antwort: ja,
+          format: "bool",
+          weg: ja
+            ? `Kein Teiler bis √${n} ≈ ${Math.floor(Math.sqrt(n))} → prim`
+            : `${n} = ${teiler} × ${n / teiler} → nicht prim`,
+          html: ja
+            ? `<p>Probiere 2, 3, 5, 7 … bis √${n} ≈ ${Math.floor(Math.sqrt(n))}: kein Teiler — ${n} ist prim.</p>`
+            : `<p>Ein Teiler genügt: ${n} = ${teiler} × ${n / teiler}. Nicht prim.</p>
+               <p><b>Sonderfall:</b> Warum nur bis √n: wäre n = a·b mit a, b > √n, dann wäre a·b > n.</p>`,
+        };
+      },
+      html: `<p>Teiler nur bis √n testen — ein gefundener Teiler beendet den Test.</p>
+        <p><b>Beispiel:</b> 91: Teiler bis 9 — 7 teilt 91 ⇒ nicht prim.</p>
+        <p><b>Sonderfall:</b> 91, 51, 57 sind die Klassiker, die prim aussehen, aber 7·13, 3·17, 3·19 sind.</p>`,
+    },
+    {
+      nr: 89, titel: "Teiler systematisch auflisten", prio: 3,
+      gen(stufe) {
+        const p1 = wahle([2, 3, 5, 7]);
+        /* Befund C.89: p1 und p2 können gleich sein → verschieden wählen,
+           sonst stimmt die Teilerformel (e1+1)·(e2+1) nicht */
+        let p2 = wahle([3, 5, 7, 11, 13]);
+        while (p2 === p1) p2 = wahle([3, 5, 7, 11, 13]);
+        const e1 = ri(1, stufe <= 1 ? 2 : 3), e2 = ri(1, stufe <= 1 ? 1 : 2);
+        const n = p1 ** e1 * p2 ** e2;
+        const t = teilerAnzahl(n);
+        return {
+          frage: `Wie viele Teiler hat ${n}?`,
+          antwort: t,
+          format: "int",
+          weg: `${n} = ${p1}^${e1} × ${p2}^${e2} → (${e1}+1)·(${e2}+1) = ${e1 + 1}·${e2 + 1} = ${t}`,
+          html: `<p>${n} = ${p1}^${e1} × ${p2}^${e2}. Jeder Teiler wählt pro Primzahl einen Exponenten 0…e.
+            Also (${e1}+1)·(${e2}+1) = ${t} Teiler.</p>
+            <p><b>Sonderfall:</b> Aufzählen in Paaren (d, n/d) bis √n — für kleine Zahlen schneller als die Formel.</p>`,
+        };
+      },
+      html: `<p>Teiler aus der Primfaktorzerlegung ableiten oder bis √n paarweise auflisten.</p>
+        <p><b>Beispiel:</b> 12: 1, 2, 3, 4, 6, 12 — sechs Teiler.</p>
+        <p><b>Sonderfall:</b> Quadratzahlen haben eine ungerade Teileranzahl (√n paart mit sich selbst).</p>`,
+    },
+    {
+      nr: 90, titel: "Teileranzahl-Formel", prio: 2,
+      gen(stufe) {
+        const e1 = ri(1, stufe <= 1 ? 3 : 5), e2 = ri(1, stufe <= 1 ? 2 : 3);
+        const p1 = wahle([2, 3]), p2 = wahle([5, 7, 11]);
+        const t = (e1 + 1) * (e2 + 1);
+        return {
+          frage: `${p1}^${e1} × ${p2}^${e2} — wie viele Teiler?`,
+          antwort: t,
+          format: "int",
+          weg: `(${e1}+1) × (${e2}+1) = ${e1 + 1} × ${e2 + 1} = ${t}`,
+          html: `<p>Exponenten plus 1 multiplizieren: (${e1}+1)·(${e2}+1) = ${t}.
+            Jeder Primfaktor kann mit Exponent 0 bis ${e1} bzw. ${e2} vertreten sein.</p>
+            <p><b>Sonderfall:</b> Für n = p^k: k+1 Teiler (1, p, p², …). Beispiel: 2^3 × 3^2 → 4 × 3 = 12.</p>`,
+        };
+      },
+      html: `<p>n = p^a · q^b ⇒ (a+1)(b+1) Teiler — Exponenten plus eins, multiplizieren.</p>
+        <p><b>Beispiel:</b> 2^3 × 3^2 besitzt 4 × 3 = 12 Teiler.</p>
+        <p><b>Sonderfall:</b> Formel gilt für beliebige Produkte — jeder Exponent spendiert seinen Faktor.</p>`,
+    },
+    {
+      nr: 91, titel: "ggT bestimmen", prio: 3,
+      gen(stufe) {
+        const a = ri(12, stufe <= 1 ? 99 : stufe === 2 ? 299 : 999);
+        const b = ri(12, stufe <= 1 ? 99 : stufe === 2 ? 299 : 999);
+        const g = ggT(a, b);
+        return {
+          frage: `ggT(${a}, ${b})`,
+          antwort: g,
+          format: "int",
+          weg: `Euklid: ggT(${a}, ${b}) = ggT(${b}, ${a % b}) = … = ${g}`,
+          html: `<p>Euklidischer Algorithmus: das Größere modulo das Kleinere, weiter mit dem Rest —
+            der letzte Rest ≠ 0 ist der ggT: ${g}.</p>
+            <p><b>Sonderfall:</b> Schneller Start: erst gemeinsame 2er/5er wegkürzen, dann Euklid.</p>`,
+        };
+      },
+      html: `<p>Euklid: (a, b) → (b, a mod b), bis Rest 0; der letzte Rest ≠ 0 ist der ggT.</p>
+        <p><b>Beispiel:</b> ggT(84, 126): (126, 84) → (84, 42) → (42, 0) → 42.</p>
+        <p><b>Sonderfall:</b> Herzstück der Krypto-Arithmetik: Inverse existieren genau bei ggT = 1 (Technik 116).</p>`,
+    },
+    {
+      nr: 92, titel: "kgV bestimmen", prio: 3,
+      gen(stufe) {
+        const a = ri(6, stufe <= 1 ? 40 : stufe === 2 ? 90 : 199);
+        const b = ri(6, stufe <= 1 ? 40 : stufe === 2 ? 90 : 199);
+        const l = kgV(a, b);
+        return {
+          frage: `kgV(${a}, ${b})`,
+          antwort: l,
+          format: "int",
+          weg: `${a}·${b}/ggT(${a}, ${b}) = ${a * b}/${ggT(a, b)} = ${l}`,
+          html: `<p>kgV = Produkt / ggT: ${a}·${b} = ${a * b}, geteilt durch ggT ${ggT(a, b)} → ${l}.</p>
+            <p><b>Sonderfall:</b> kgV ist der „gemeinsame Nenner“ von Bruchadditionen (Technik 46)
+            und die Periodenlänge kombinierter Zyklen.</p>`,
+        };
+      },
+      html: `<p>kgV(a, b) = a·b / ggT(a, b).</p>
+        <p><b>Beispiel:</b> kgV(12, 18) = 216/6 = 36.</p>
+        <p><b>Sonderfall:</b> Teilerfremde Zahlen: kgV = Produkt (ggT = 1).</p>`,
+    },
+    {
+      nr: 93, titel: "Teilerfremdheit erkennen", prio: 3,
+      gen(stufe) {
+        const ja = Math.random() < 0.5;
+        let a = ri(6, stufe <= 2 ? 99 : 999), b = ri(6, stufe <= 2 ? 99 : 999);
+        if (ja) { while (ggT(a, b) !== 1) b = ri(6, stufe <= 2 ? 99 : 999); }
+        else { const g = wahle([2, 3, 5, 7]); a = g * ri(2, 15); b = g * ri(2, 15); }
+        const g = ggT(a, b);
+        return {
+          frage: `Sind ${a} und ${b} teilerfremd?`,
+          antwort: g === 1,
+          format: "bool",
+          weg: `ggT(${a}, ${b}) = ${g} → ${g === 1 ? "teilerfremd" : `gemeinsamer Teiler ${g}`}`,
+          html: `<p>Teilerfremd heißt ggT = 1. Euklid auf ${a} und ${b} gibt ggT = ${g}
+            — ${g === 1 ? "die Zahlen teilen keinen Primfaktor." : `gemeinsamer Faktor ${g}.`}</p>
+            <p><b>Sonderfall:</b> In der Krypto die Voraussetzung für Inverse mod n (Technik 114): teilerfremd ⇔ invertierbar.</p>`,
+        };
+      },
+      html: `<p>Teilerfremd (koprim): ggT = 1 — per Euklid in Sekunden prüfbar.</p>
+        <p><b>Beispiel:</b> ggT(35, 64) = 1 → teilerfremd.</p>
+        <p><b>Sonderfall:</b> Zwei verschiedene Primzahlen sind immer teilerfremd; n und n+1 auch.</p>`,
+    },
+    {
+      nr: 94, titel: "Differenz zweier Quadrate (Faktorisieren)", prio: 3,
+      gen(stufe) {
+        const m = stufe <= 1 ? ri(7, 15) : stufe === 2 ? ri(16, 40) : ri(41, 99);
+        const d = ri(1, stufe <= 1 ? 4 : stufe === 2 ? 9 : 19);
+        const n = m * m - d * d;
+        /* Befund B.94: gefragt und berechnet wird das Paar am nächsten
+           an √n (beide > 1, gleiche Parität) — nicht das Konstruktionspaar */
+        const p = paarNaheWurzel(n);
+        return {
+          frage: `${n} = ? × ? (Faktorpaar am nächsten an √${n})`,
+          antwort: [p.x, p.y],
+          format: "faktoren",
+          weg: `ab ⌈√${n}⌉ = ${p.a0}${p.kette.length ? `: ${p.kette.join(", ")} — ` : `: `}` +
+            `${p.a}² − ${n} = ${p.a * p.a - n} = ${p.b}² → (${p.x})(${p.y})`,
+          html: `<p>Suche ab ⌈√${n}⌉ = ${p.a0} das erste Quadrat: ${p.a}² − ${n} = ${p.a * p.a - n} = ${p.b}².
+            Also ${n} = (${p.a}−${p.b})(${p.a}+${p.b}) = ${p.x} × ${p.y} — das Paar am nächsten an √${n}.</p>
+            <p><b>Sonderfall:</b> Ungerade Zahlen: n = ((n+1)/2)² − ((n−1)/2)² — jede ungerade Zahl ≥ 9 klappt so auf.</p>`,
+        };
+      },
+      html: `<p>n = a² − b² = (a+b)(a−b) — Faktorisieren über Quadrate in der Nähe.</p>
+        <p><b>Beispiel:</b> 143 = 144 − 1 = 11 × 13.</p>
+        <p><b>Sonderfall:</b> Zahlen ≡ 2 mod 4 (6, 10, 14, …) sind NICHT als Quadratdifferenz darstellbar.</p>`,
+    },
+    {
+      nr: 95, titel: "Fermat-Faktorisierung", prio: 2,
+      gen(stufe) {
+        const m = stufe <= 2 ? ri(7, 30) : ri(31, 60);
+        /* Befund B.95: nie n ≤ 0 → d < m sicherstellen (m−d ≥ 2) */
+        const d = ri(1, Math.min(stufe <= 1 ? 3 : 8, m - 2));
+        const n = (m - d) * (m + d);
+        /* Befund B.95: das Paar am nächsten an √n berechnen — Fermat
+           startet wirklich bei ⌈√n⌉ und zählt hoch */
+        const p = paarNaheWurzel(n);
+        return {
+          frage: `${n} per Fermat faktorisieren: ? × ? (Paar am nächsten an √${n})`,
+          antwort: [p.x, p.y],
+          format: "faktoren",
+          weg: `Start bei ⌈√${n}⌉ = ${p.a0}${p.kette.length ? `: ${p.kette.join(", ")} — ` : `: `}` +
+            `${p.a}² − ${n} = ${p.a * p.a - n} = ${p.b}² → (${p.a} − ${p.b})(${p.a} + ${p.b}) = ${p.x} × ${p.y}`,
+          html: `<p>Fermat: suche a mit a² − n = Quadrat, ab ⌈√${n}⌉ = ${p.a0} hochzählen.
+            ${p.kette.length ? `${p.kette.join(", ")} — ` : ``}bei a = ${p.a}: ${p.a}² − ${n} = ${p.a * p.a - n} = ${p.b}².
+            Faktoren: ${p.a} − ${p.b} = ${p.x} und ${p.a} + ${p.b} = ${p.y}.</p>
+            <p><b>Sonderfall:</b> Am schnellsten, wenn die Faktoren nahe beieinander liegen — RSA mit „schlechten“ Primzahlen fällt genau darauf rein.</p>`,
+        };
+      },
+      html: `<p>a = ⌈√n⌉ hochzählen, bis a² − n ein Quadrat ist; Faktoren = a ± b.</p>
+        <p><b>Beispiel:</b> 91: ⌈√91⌉ = 10, 100 − 91 = 9 = 3² → 7 × 13.</p>
+        <p><b>Sonderfall:</b> Effizient für Faktoren nahe √n — das ist der historische RSA-Killer.</p>`,
+    },
+  ],
+});

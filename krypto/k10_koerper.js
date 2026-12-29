@@ -1,0 +1,446 @@
+"use strict";
+
+/* Kategorie 10: Endliche Körper und Polynome (Techniken 188–205) */
+
+/* Irreduzible Polynome als Bit-Ints (x^3+x+1 = 1011 usw.) */
+const IRRED_3 = [0b1011, 0b1101];
+const IRRED_4 = [0b10011, 0b11001, 0b11111];
+
+/* Polynom als Text: 1011 → "x³+x+1"
+   Befund B/k10: Bit i auslesen mit (a >> i) & 1 — f2bei(i, a) wertet das
+   Polynom an der Stelle i AUS, das ist KEIN Bit-Zugriff! */
+function polyStr(a) {
+  if (a === 0) return "0";
+  const g = f2grad(a);
+  const teile = [];
+  for (let i = g; i >= 0; i--) {
+    if ((a >> i) & 1) {
+      if (i === 0) teile.push("1");
+      else if (i === 1) teile.push("x");
+      else teile.push(`x^${i}`);
+    }
+  }
+  return teile.join("+");
+}
+
+KRYPTO_KATS.push({
+  id: "k10",
+  titel: "10. Endliche Körper und Polynome",
+  techniken: [
+    {
+      nr: 188, titel: "Polynomaddition", prio: 3,
+      gen(stufe) {
+        const grad = stufe <= 1 ? 2 : stufe === 2 ? 3 : 4;
+        const a = ri(2 ** grad, 2 ** (grad + 1) - 1);
+        const b = ri(1, 2 ** grad - 1);
+        const erg = a ^ b;
+        return {
+          frage: `(${polyStr(a)}) + (${polyStr(b)}) über F₂ — als Bitstring`,
+          antwort: erg.toString(2),
+          format: "bin",
+          weg: `koeffizientenweise, 1+1=0: ${a.toString(2)} ⊕ ${b.toString(2)} = ${erg.toString(2)} (${polyStr(erg) || "0"})`,
+          html: `<p>Gleiche Exponenten addieren, 1+1 = 0 (charakteristik 2):
+            ${polyStr(a)} + ${polyStr(b)} = ${polyStr(erg) || "0"}.
+            Als Bits: ${a.toString(2)} ⊕ ${b.toString(2)} = ${erg.toString(2)}.</p>
+            <p><b>Sonderfall:</b> Gleiche Terme heben sich komplett auf — nichts „bleibt 2x“.</p>`,
+        };
+      },
+      html: `<p>Polynome addieren: Koeffizienten gleicher Exponenten; über F₂ ist 1+1 = 0.</p>
+        <p><b>Beispiel:</b> (x²+x+1)+(x+1) = x².</p>
+        <p><b>Sonderfall:</b> Über F₂ ist Addition = XOR (Technik 192); über F₃/F₅ gilt 1+1=2, 2+2=−1 …</p>`,
+    },
+    {
+      nr: 189, titel: "Polynommultiplikation", prio: 3,
+      gen(stufe) {
+        const g1 = stufe <= 1 ? 1 : stufe === 2 ? 2 : ri(2, 3);
+        const g2 = stufe <= 1 ? ri(1, 2) : 2;
+        const a = ri(2 ** g1, 2 ** (g1 + 1) - 1);
+        const b = ri(2 ** g2, 2 ** (g2 + 1) - 1);
+        const erg = f2mul(a, b);
+        return {
+          frage: `(${polyStr(a)}) · (${polyStr(b)}) über F₂ — als Bitstring`,
+          antwort: erg.toString(2),
+          format: "bin",
+          weg: `jeder Term von ${polyStr(a)} mal jeden von ${polyStr(b)}, Exponenten addieren, XOR: ${erg.toString(2)}`,
+          html: `<p>Jeder Term mal jeden: ${polyStr(a)} · ${polyStr(b)} =
+            ${polyStr(erg)} → ${erg.toString(2)}.
+            Exponenten addieren (x^i · x^j = x^(i+j)), dann XOR.</p>
+            <p><b>Sonderfall:</b> „Überträge“ gibt es nicht — gleiche Zwischenterme XOR-en weg (Technik 193).</p>`,
+        };
+      },
+      html: `<p>Term mal Term (Exponenten addieren), Zwischenergebnisse über F₂ zusammen-XOR-en.</p>
+        <p><b>Beispiel:</b> (x²+1)(x+1) = x³+x²+x+1.</p>
+        <p><b>Sonderfall:</b> Ohne Reduktion wächst der Grad auf Summe der Grade (Reduktion: Technik 196/202).</p>`,
+    },
+    {
+      nr: 190, titel: "Polynomdivision", prio: 3,
+      gen(stufe) {
+        const gb = stufe <= 1 ? 1 : 2;
+        const b = ri(2 ** gb, 2 ** (gb + 1) - 1);         // Grad gb, Leitkoeffizient 1
+        const gq = stufe <= 1 ? 1 : stufe === 2 ? 2 : 3;
+        const q = ri(2 ** gq, 2 ** (gq + 1) - 1);
+        const r = ri(0, 2 ** gb - 1);                      // Grad < gb
+        const a = f2mul(q, b) ^ r;
+        return {
+          frage: `${polyStr(a)} geteilt durch ${polyStr(b)} über F₂ — (Quotient, Rest) als Bitfolgen (z. B. 110,10)`,
+          antwort: [Number(q.toString(2)), Number(r.toString(2))],
+          format: "paar",
+          weg: `${polyStr(a)} = ${polyStr(b)}·${polyStr(q)} + ${polyStr(r) || "0"} → Q=${q.toString(2)}, R=${r.toString(2)}`,
+          html: `<p>Divisionsgleichung: ${polyStr(a)} = ${polyStr(b)} · ${polyStr(q)}
+            ${r > 0 ? ` + ${polyStr(r)}` : ``}.
+            Quotient ${q.toString(2)}, Rest ${r.toString(2)} (Grad des Rests < Grad des Divisors).</p>
+            <p><b>Sonderfall:</b> Führende Terme kürzen sich immer (Leitkoeffizienten sind 1) —
+            „dividieren“ heißt hier nur XOR-en und runterstufen.</p>`,
+        };
+      },
+      html: `<p>Polynomdivision: höchste Terme wegheben (XOR), Grad des Divisors unterschreiten = Rest.</p>
+        <p><b>Beispiel:</b> (x³+x) ÷ (x+1): Q = x²+x, R = 0.</p>
+        <p><b>Sonderfall:</b> Teilt der Divisor exakt, ist der Rest 0 — das ist der Irreduzibilitätstest (Technik 198).</p>`,
+    },
+    {
+      nr: 191, titel: "Horner-Schema", prio: 3,
+      gen(stufe) {
+        const stellen = stufe <= 1 ? ri(3, 4) : stufe === 2 ? ri(4, 5) : ri(5, 7);
+        const m = stufe <= 1 ? ri(7, 13) : stufe === 2 ? ri(7, 19) : ri(11, 29);
+        const ziffern = Array.from({ length: stellen }, () => ri(0, 9));
+        if (ziffern[0] === 0) ziffern[0] = ri(1, 9);
+        let r = 0;
+        const schritte = [];
+        for (const z of ziffern) { r = (r * 10 + z) % m; schritte.push(r); }
+        const n = Number(ziffern.join(""));
+        return {
+          frage: `${n} mod ${m} (ziffernweise per Horner)`,
+          antwort: n % m,
+          format: "int",
+          weg: schritte.map((s, i) => `nach ${i + 1}. Ziffer: ${s}`).join(" → ") + ` → ${n % m}`,
+          html: `<p>Links anfangen: r = 0; für jede Ziffer r = (r·10 + Ziffer) mod ${m}.
+            Kette: ${schritte.join(" → ")}. Ergebnis ${n % m}.</p>
+            <p><b>Warum:</b> ${n} = ((…(z₁·10+z₂)·10+z₃)…) — Ziffern sind ein Polynom in 10.</p>`,
+        };
+      },
+      html: `<p>Ziffernweise reduzieren: r = (r·B + Ziffer) mod m — Basis B (hier 10), nie große Zwischenwerte.</p>
+        <p><b>Beispiel:</b> 1234 mod 7: 1 → 12→5 → 53→4 → 44→2.</p>
+        <p><b>Sonderfall:</b> Basis 2 für Bits (Technik 109) — Hashing und Seriennummern-Checks laufen so.</p>`,
+    },
+    {
+      nr: 192, titel: "Polynomaddition über F₂ als XOR", prio: 3,
+      gen(stufe) {
+        const bits = stufe <= 1 ? 3 : stufe === 2 ? 4 : 5;
+        const a = ri(2 ** (bits - 1), 2 ** bits - 1);
+        const b = ri(1, 2 ** (bits - 1) - 1);
+        const erg = a ^ b;
+        return {
+          frage: `${a.toString(2)} ⊕ ${b.toString(2)} — Polynomaddition über F₂ (binär antworten)`,
+          antwort: erg.toString(2),
+          format: "bin",
+          weg: `1+1=0: ${a.toString(2)} ⊕ ${b.toString(2)} = ${erg.toString(2)}`,
+          html: `<p>Über F₂ ist „plus“ genau XOR: ${a.toString(2)} ⊕ ${b.toString(2)} = ${erg.toString(2)}.
+            (${polyStr(a)} + ${polyStr(b)} = ${polyStr(erg) || "0"}.)</p>
+            <p><b>Sonderfall:</b> Deshalb sind F₂-Polynome ints: XOR ist die Addition, Bit i der Koeffizient von x^i.</p>`,
+        };
+      },
+      html: `<p>F₂-Addition = XOR: gleiche Bits löschen sich, verschiedene bleiben.</p>
+        <p><b>Beispiel:</b> 111 XOR 011 = 100 (x²+x+1 plus x+1 gleich x²).</p>
+        <p><b>Sonderfall:</b> In Hardware ist XOR ein Gatter — F₂-Arithmetik ist „gratis“.</p>`,
+    },
+    {
+      nr: 193, titel: "Polynommultiplikation über F₂ ohne Übertrag", prio: 3,
+      gen(stufe) {
+        const g1 = stufe <= 1 ? 2 : 3;
+        const g2 = stufe <= 1 ? 1 : 2;
+        const a = ri(2 ** g1, 2 ** (g1 + 1) - 1);
+        const b = ri(2 ** g2, 2 ** (g2 + 1) - 1);
+        const erg = f2mul(a, b);
+        return {
+          frage: `${a.toString(2)} · ${b.toString(2)} über F₂, ohne Überträge (binär antworten)`,
+          antwort: erg.toString(2),
+          format: "bin",
+          weg: `versetzte Kopien von ${a.toString(2)} (für jede 1 in ${b.toString(2)}), dann XOR: ${erg.toString(2)}`,
+          html: `<p>Für jede 1 in ${b.toString(2)}: ${a.toString(2)} versetzt kopieren; alle Kopien XOR-en:
+            Ergebnis ${erg.toString(2)}. Kein Übertrag — 1+1 = 0.</p>
+            <p><b>Sonderfall:</b> Genau die Carryless-Multiplication (Technik 187) — hier in Polynom-Sprache.</p>`,
+        };
+      },
+      html: `<p>Schriftlich multiplizieren, aber Zeilen XOR-en statt addieren.</p>
+        <p><b>Beispiel:</b> 101 · 11: 101 ⊕ 1010 = 1111.</p>
+        <p><b>Sonderfall:</b> Grad des Produkts = Grad a + Grad b (solange nicht reduziert wird).</p>`,
+    },
+    {
+      nr: 194, titel: "Polynom → Bitstring", prio: 3,
+      gen(stufe) {
+        const grad = stufe <= 1 ? ri(2, 3) : stufe === 2 ? ri(3, 4) : ri(4, 6);
+        let a = 2 ** grad;                                  // Leitterm x^grad
+        for (let i = 0; i < grad; i++) if (Math.random() < 0.4) a += 2 ** i;
+        if (a === 2 ** grad && grad >= 1) a += 1;           // reines x^grad vermeiden
+        return {
+          frage: `${polyStr(a)} als Bitstring`,
+          antwort: a.toString(2),
+          format: "bin",
+          weg: `Koeffizienten von x^${grad} bis x^0: ${a.toString(2)}`,
+          html: `<p>Exponenten abdecken: ${polyStr(a)} setzt Bits bei ${Array.from({ length: grad + 1 }, (_, i) => i)
+            .filter((i) => ((a >> i) & 1) === 1).map((i) => `x^${i}`).join(", ")}.
+            Bitstring (höchster Exponent zuerst): ${a.toString(2)}.</p>
+            <p><b>Sonderfall:</b> Fehlende Terme = 0-Bits — x³+x+1 ist 1011, NICHT 1111.</p>`,
+        };
+      },
+      html: `<p>Koeffizient von x^i = Bit i (von rechts gezählt); höchster Exponent links.</p>
+        <p><b>Beispiel:</b> x³+x+1 ↔ 1011.</p>
+        <p><b>Sonderfall:</b> Bitlinks = Leitkoeffizient 1 — führende Nullen existieren nicht.</p>`,
+    },
+    {
+      nr: 195, titel: "Bitstring → Polynom", prio: 3,
+      gen(stufe) {
+        const grad = stufe <= 1 ? ri(3, 4) : stufe === 2 ? ri(4, 5) : ri(5, 6);
+        let luecke = ri(1, grad - 1);
+        const a = 2 ** grad + 2 ** luecke;
+        return {
+          frage: `${a.toString(2)} = x^${grad} + x^? — fehlender Exponent?`,
+          antwort: luecke,
+          format: "int",
+          weg: `Bits: ${a.toString(2)} — gesetzt sind x^${grad} und x^${luecke}`,
+          html: `<p>Bitfolge von rechts nummerieren (0, 1, 2, …): ${a.toString(2)} hat Einsen bei
+            x^${grad} und x^${luecke}. Also Polynom x^${grad} + x^${luecke}.</p>
+            <p><b>Sonderfall:</b> Bit 0 ist der konstante Term (…+1); z. B. 1001 = x³+1.</p>`,
+        };
+      },
+      html: `<p>Bit i (von rechts) = Koeffizient von x^i; Bitstring rückwärts als Exponenten lesen.</p>
+        <p><b>Beispiel:</b> 1101 ↔ x³+x²+1.</p>
+        <p><b>Sonderfall:</b> Nullen überspringen — 10001 ist x⁴+1, ohne x³/x²/x-Terme.</p>`,
+    },
+    {
+      nr: 196, titel: "Polynom modulo Polynom reduzieren", prio: 3,
+      gen(stufe) {
+        const gm = stufe <= 1 ? 2 : 3;
+        const m = ri(2 ** gm, 2 ** (gm + 1) - 1);
+        const ga = stufe <= 1 ? ri(gm, gm + 1) : stufe === 2 ? ri(gm + 1, gm + 2) : ri(gm + 1, gm + 3);
+        let a = ri(2 ** ga, 2 ** (ga + 1) - 1);
+        const erg = f2mod(a, m);
+        return {
+          frage: `${polyStr(a)} mod ${polyStr(m)} über F₂ — als Bitstring`,
+          antwort: erg.toString(2),
+          format: "bin",
+          weg: `höchsten Term mit ${polyStr(m)} wegheben, wiederholen: Rest ${erg.toString(2)} (${polyStr(erg) || "0"})`,
+          html: `<p>Divisions-Rest: solange Grad(${polyStr(a)}) ≥ Grad(${polyStr(m)}), höchstes Bit mit
+            ${m.toString(2)} versetzt XOR-en. Rest: ${erg.toString(2)}.</p>
+            <p><b>Sonderfall:</b> Der Rest hat immer Grad < ${gm} — die „Ziffern“ des Körpers GF(2^${gm}).</p>`,
+        };
+      },
+      html: `<p>Polynom-Rest wie Schuldivision: höchste Terme weg-XOR-en bis Grad < Divisorgrad.</p>
+        <p><b>Beispiel:</b> x³ mod (x²+1) = x (denn x³ = x·(x²+1) + x).</p>
+        <p><b>Sonderfall:</b> In GF(2^m) hält genau diese Reduktion alle Werte unter 2^m.</p>`,
+    },
+    {
+      nr: 197, titel: "Quadrieren in Charakteristik 2", prio: 3,
+      gen(stufe) {
+        const grad = stufe <= 1 ? ri(2, 3) : stufe === 2 ? 3 : 4;
+        const a = ri(2 ** grad, 2 ** (grad + 1) - 1);
+        const erg = f2mul(a, a);
+        return {
+          frage: `(${polyStr(a)})² über F₂ — als Bitstring`,
+          antwort: erg.toString(2),
+          format: "bin",
+          weg: `(a+b)² = a²+b²: jedes Bit rückt von Position i auf 2i: ${a.toString(2)} → ${erg.toString(2)}`,
+          html: `<p>Charakteristik 2: (a+b)² = a²+b² (kein Mischterm!).
+            Jedes Bit verdoppelt seine Position: ${a.toString(2)} → ${erg.toString(2)}
+            (${polyStr(a)} quadrat = ${polyStr(erg)}).</p>
+            <p><b>Sonderfall:</b> Quadrieren ist NUR Spreizen — im Sekundenbruchteil; Grundlage des Frobenius (Technik 205).</p>`,
+        };
+      },
+      html: `<p>(a+b)² = a²+b² über F₂ — Quadrieren spreizt Bits: Position i → 2i.</p>
+        <p><b>Beispiel:</b> (x²+x+1)² = x⁴+x²+1 (111 → 10101).</p>
+        <p><b>Sonderfall:</b> Keine Überträge, keine Mischterme — 2ab fällt weg (2 = 0).</p>`,
+    },
+    {
+      nr: 198, titel: "Irreduzibilität kleiner Polynome prüfen", prio: 3,
+      gen(stufe) {
+        const irre = stufe <= 2
+          ? wahle([0b1011, 0b1101, 0b111, 0b10011])
+          : wahle([...IRRED_3, ...IRRED_4, 0b111]);
+        const reduzibel = stufe <= 1
+          ? wahle([0b111, 0b1101 ^ 1, f2mul(0b11, 0b11), f2mul(0b11, 0b101)])
+          : (() => {
+            const p = wahle([0b11, 0b101, 0b111, 0b1011]);
+            const q = wahle([0b11, 0b101, 0b111]);
+            return f2mul(p, q);
+          })();
+        const f = Math.random() < 0.5 ? irre : reduzibel;
+        const istIrred = f2irreduzibel(f);
+        return {
+          frage: `Ist ${polyStr(f)} (${f.toString(2)}) irreduzibel über F₂?`,
+          antwort: istIrred,
+          format: "bool",
+          weg: `Teiler bis Grad ${Math.floor(f2grad(f) / 2)} testen: x (${f & 1}), x+1 (${f2mod(f, 3)}), x²+x+1 (${f2mod(f, 7)}) — ` +
+            `${istIrred ? "kein Teiler → irreduzibel" : "Teiler gefunden → reduzibel"}`,
+          html: `<p>Teiler bis Grad ${Math.floor(f2grad(f) / 2)} durchprobieren:
+            x teilt? (${(f & 1) === 0 ? "ja" : "nein"}) · x+1 teilt? (Rest mod 11₂ = ${f2mod(f, 3)})
+            · x²+x+1 teilt? (Rest mod 111₂ = ${f2mod(f, 7)}).
+            ${istIrred ? `Nichts teilt → ${polyStr(f)} ist irreduzibel.` : `Ein Teiler gefunden → reduzibel.`}</p>
+            <p><b>Sonderfall:</b> Warum halbe Gradgrenze: wie bei Primzahlen √n (Technik 88), nur in Grad.</p>`,
+        };
+      },
+      html: `<p>Irreduzibel = keine echten Teiler: Teste x, x+1, x²+x+1 … bis halber Grad.</p>
+        <p><b>Beispiel:</b> x³+x+1 (1011) ist irreduzibel — x³+x²+1 auch; x³+x²+x+1 = (x+1)(x²+1) nicht.</p>
+        <p><b>Sonderfall:</b> Grad-2-Polynome: einzig x²+x+1 ist irreduzibel (die anderen haben x oder x+1 als Teiler).</p>`,
+    },
+    {
+      nr: 199, titel: "Euklidischer Algorithmus für Polynome", prio: 3,
+      gen(stufe) {
+        const ga = stufe <= 1 ? ri(2, 3) : stufe === 2 ? ri(3, 4) : ri(4, 5);
+        const gb = stufe <= 1 ? ri(1, 2) : ri(2, 3);
+        let a = ri(2 ** ga, 2 ** (ga + 1) - 1);
+        let b = ri(2 ** gb, 2 ** (gb + 1) - 1);
+        const kette = [];
+        let x = a, y = b;
+        while (y > 0) { kette.push(`${x.toString(2)} mod ${y.toString(2)} = ${f2mod(x, y).toString(2)}`); const r = f2mod(x, y); x = y; y = r; }
+        const g = f2gcd(a, b);
+        return {
+          frage: `ggT(${polyStr(a)}, ${polyStr(b)}) über F₂ — als Bitstring`,
+          antwort: g.toString(2),
+          format: "bin",
+          weg: kette.slice(0, 3).join("; ") + (kette.length > 3 ? "; …" : "") + ` → ggT ${g.toString(2)}`,
+          html: `<p>Euklid mit Resten: ${kette.slice(0, 3).join("; ")}${kette.length > 3 ? "; …" : ""}.
+            Letzter Rest ≠ 0: ${g.toString(2)} (${polyStr(g) || "1"}).</p>
+            <p><b>Sonderfall:</b> ggT = 1 (Bitstring „1“) ⇒ teilerfremd ⇒ Inverse existieren (Technik 200).</p>`,
+        };
+      },
+      html: `<p>Polynom-ggT: (a, b) → (b, a mod b) — derselbe Euklid, nur mit Polynomresten.</p>
+        <p><b>Beispiel:</b> ggT(x³+x, x²+1) = x²+1.</p>
+        <p><b>Sonderfall:</b> Genau so prüft man Irreduzibilitäts- und Inversen-Fragen in GF(2^m).</p>`,
+    },
+    {
+      nr: 200, titel: "Erweiterter Euklid für Polynome", prio: 3,
+      html: `<p>Wie Euklid (Technik 199), aber jede Zeile rückwärts als Kombination a·u + b·v schreiben —
+            am Ende steht das Inverse: u ≡ a⁻¹ mod b, wenn ggT = 1.</p>
+        <p><b>Beispiel:</b> In GF(2³) mod 1011 ist 110 · 011 = 1, also 110⁻¹ = 011.</p>
+        <p><b>Sonderfall:</b> Praktisch wichtig für AES-ähnliche Körper (S-Box-Inverse); zum Üben reicht Technik 199 — deshalb nur Theorie.</p>`,
+    },
+    {
+      nr: 201, titel: "Primkörper Fₚ", prio: 3,
+      gen(stufe) {
+        const ja = Math.random() < 0.5;
+        const n = ja
+          ? (stufe <= 1 ? wahle([5, 7, 11, 13]) : stufe === 2 ? wahle([17, 19, 23, 29]) : primZufall(31, 97))
+          : wahle(stufe <= 1 ? [8, 9, 10, 15] : stufe === 2 ? [21, 25, 27, 33] : [35, 49, 51, 65, 91]);
+        return {
+          frage: `Ist Z/${n} (Restklasse mit Multiplikation) ein Körper?`,
+          antwort: ja,
+          format: "bool",
+          weg: ja
+            ? `${n} ist prim → alle 1…${n - 1} invertierbar → Körper`
+            : `${n} = ${primfaktoren(n).join("×")} → Nullteiler (${primfaktoren(n)[0]}·${n / primfaktoren(n)[0]} ≡ 0) → kein Körper`,
+          html: ja
+            ? `<p>${n} ist prim: kein Produkt zweier Nicht-Null-Werte ist 0 —
+              jedes Element ≠ 0 hat ein Inverses. Z/${n} ist der Körper F_${n}.</p>`
+            : `<p>${n} ist nicht prim: ${primfaktoren(n).join("×")} —
+              ${primfaktoren(n)[0]} · ${n / primfaktoren(n)[0]} = ${n} ≡ 0 ohne dass ein Faktor 0 ist
+              (Nullteiler!). Kein Inverses möglich ⇒ kein Körper.</p>
+              <p><b>Sonderfall:</b> Nullteiler sind der Todesstoß für Inverse — deshalb sind Körper fast immer Restklassen mod PRIMZAHL.</p>`,
+        };
+      },
+      html: `<p>Z/n ist Körper gdw n prim: Nullteiler verhindern Inverse.</p>
+        <p><b>Beispiel:</b> Z/7: jedes Element invertierbar (F₇). Z/8: 2·4 = 0 — kein Körper.</p>
+        <p><b>Sonderfall:</b> Der Grund, warum Krypto mod Primzahlen (oder 2^m-Polynome) rechnet.</p>`,
+    },
+    {
+      nr: 202, titel: "Erweiterungskörper F₂ᵐ", prio: 3,
+      gen(stufe) {
+        const grad = stufe <= 1 ? 3 : 4;
+        const m = wahle(grad === 3 ? IRRED_3 : IRRED_4);
+        const a = ri(1, 2 ** grad - 1), b = ri(1, 2 ** grad - 1);
+        const erg = f2mod(f2mul(a, b), m);
+        return {
+          frage: `${a.toString(2)} · ${b.toString(2)} in GF(2^${grad}) mod ${m.toString(2)} (binär antworten)`,
+          antwort: erg.toString(2),
+          format: "bin",
+          weg: `carryless: ${f2mul(a, b).toString(2)}, dann mod ${m.toString(2)}: ${erg.toString(2)}`,
+          html: `<p>Zwei Schritte: 1) multiplizieren ohne Überträge:
+            ${a.toString(2)} ⊗ ${b.toString(2)} = ${f2mul(a, b).toString(2)}.
+            2) mod ${m.toString(2)} reduzieren: ${erg.toString(2)}.</p>
+            <p><b>Sonderfall:</b> Das ist die AES-Feldarithmetik (GF(2⁸) mod 100011011) im Kleinen.</p>`,
+        };
+      },
+      html: `<p>GF(2^m): multiplizieren wie F₂-Polynome, dann mod irreduziblem Grad-m-Polynom reduzieren.</p>
+        <p><b>Beispiel:</b> GF(2³) mod 1011: 110 · 11 = 1010, mod 1011 = 1.</p>
+        <p><b>Sonderfall:</b> Die 256 Elemente von GF(2⁸) entsprechen den Bytes — jede AES-Operation ist diese Arithmetik.</p>`,
+    },
+    {
+      nr: 203, titel: "Multiplikation mit x", prio: 3,
+      gen(stufe) {
+        const grad = stufe <= 2 ? 3 : 4;
+        const m = wahle(grad === 3 ? IRRED_3 : IRRED_4);
+        const a = ri(1, 2 ** grad - 1);
+        const erg = f2mod(a << 1, m);
+        return {
+          frage: `${a.toString(2)} · x in GF(2^${grad}) mod ${m.toString(2)} (binär antworten)`,
+          antwort: erg.toString(2),
+          format: "bin",
+          weg: a << 1 >= 2 ** grad
+            ? `Shift: ${(a << 1).toString(2)} — Überlauf: x^${grad} ≡ ${(m - 2 ** grad).toString(2)}-Anteil reduzieren → ${erg.toString(2)}`
+            : `Shift: ${(a << 1).toString(2)} — passt ohne Reduktion`,
+          html: `<p>x-malnehmen = Linksshift: ${a.toString(2)} → ${(a << 1).toString(2)}.
+            ${a << 1 >= 2 ** grad
+              ? `Grad-${grad}-Grenze überschritten: mod ${m.toString(2)} reduzieren → ${erg.toString(2)}.`
+              : `Noch unter der Grenze — fertig.`}</p>
+            <p><b>Sonderfall:</b> x^${grad} ≡ ${polyStr(m - 2 ** grad)} (mod ${m.toString(2)}) —
+            das reduzierte x^${grad} ist der einzige Merksatz des Körpers.</p>`,
+        };
+      },
+      html: `<p>·x = Linksshift; bei Grad-Überlauf das reduzierte x^m nachziehen (Rundlauf-Schritt).</p>
+        <p><b>Beispiel:</b> GF(2³) mod 1011: 111·x = 1110 → Überlauf → 1110 ⊕ 1011 = 101.</p>
+        <p><b>Sonderfall:</b> LFSR und AES-MixColumns machen genau diesen Schritt in Hardware.</p>`,
+    },
+    {
+      nr: 204, titel: "Körperordnung", prio: 2,
+      gen(stufe) {
+        const p = stufe <= 1 ? 2 : wahle([2, 3, 5]);
+        const m = stufe <= 1 ? ri(2, 4) : stufe === 2 ? ri(3, 8) : ri(4, 10);
+        return {
+          frage: `Wie viele Elemente hat der Körper F_${p}^${m}?`,
+          antwort: p ** m,
+          format: "int",
+          weg: `${p}^${m} = ${p ** m} (jedes der ${m} „Ziffern“ hat ${p} Werte)`,
+          html: `<p>F_${p}^${m}: Elemente sind Grad-${m}-Tupel mit ${p} Werten pro Stelle —
+            insgesamt ${p}^${m} = ${p ** m}. Für p = 2: alle ${m}-Bit-Muster.</p>
+            <p><b>Sonderfall:</b> F₂⁸ = 256 = die Bytes; F_p = p selbst (m = 1).</p>`,
+        };
+      },
+      html: `<p>|F_p^m| = p^m — Tupel-Denken: m Stellen mit je p Werten.</p>
+        <p><b>Beispiel:</b> F₂⁸ hat 2⁸ = 256 Elemente.</p>
+        <p><b>Sonderfall:</b> Die multiplikative GRUPPE hat p^m − 1 Elemente (ohne die 0).</p>`,
+    },
+    {
+      nr: 205, titel: "Frobenius-Abbildung", prio: 2,
+      gen(stufe) {
+        if (stufe === 3) {
+          const m = wahle(IRRED_3);
+          const a = ri(1, 7);
+          const erg = f2mod(f2mul(a, a), m);
+          return {
+            frage: `Frobenius in GF(2³) mod ${m.toString(2)}: ${a.toString(2)} ↦ ? (quadrieren, binär antworten)`,
+            antwort: erg.toString(2),
+            format: "bin",
+            weg: `in Charakteristik 2 ist Frobenius das Quadrieren: ${a.toString(2)}² → ${erg.toString(2)}`,
+            html: `<p>a ↦ a²: In GF(2^m) ist das Quadrieren (Charakteristik 2).
+              ${a.toString(2)} → ${erg.toString(2)} (nach Reduktion).</p>
+              <p><b>Sonderfall:</b> Frobenius ist F₂-LINEAR — (a+b)² = a²+b² (Technik 197).</p>`,
+          };
+        }
+        const p = stufe <= 1 ? wahle([5, 7, 11]) : primZufall(13, 23);
+        const a = ri(2, p - 1);
+        return {
+          frage: `${a}^${p} mod ${p}`,
+          antwort: a,
+          format: "int",
+          weg: `Frobenius fixiert F_${p}: a^${p} ≡ a (mod ${p}) — hier ${a}`,
+          html: `<p>Frobenius in F_${p}: a ↦ a^${p} = a („freshman's dream“ wird wahr).
+            Also ${a}^${p} ≡ ${a} (mod ${p}) — das ist Fermat in Körper-Sprache
+            (beide Seiten durch a teilen: a^${p - 1} ≡ 1).</p>
+            <p><b>Sonderfall:</b> Die Fixpunkte sind genau die Elemente des Primkörpers — Frobenius „findet“ F_p in Erweiterungen.</p>`,
+        };
+      },
+      html: `<p>Frobenius: a ↦ a^p; in Fₚ fixiert es jedes Element (a^p = a), in F₂ᵐ quadriert es.</p>
+        <p><b>Beispiel:</b> 3⁵ mod 5 = 3.</p>
+        <p><b>Sonderfall:</b> In F_(p^m) ist die m-fache Iteration die Identität — die Spur/Galois-Gruppe steckt darin.</p>`,
+    },
+  ],
+});

@@ -14,18 +14,30 @@
   <header>
     <nav>
       <button data-nav="home" aria-current="true">Üben</button>
-      <button data-nav="tricks" aria-current="false">Tricks</button>
+      <button data-nav="progress" aria-current="false">Fortschritt</button>
+      <button data-nav="lexikon" aria-current="false">Lexikon</button>
+      <button data-nav="einstellungen" aria-current="false">Optionen</button>
     </nav>
   </header>
 
   <main>
-    <!-- Startbildschirm -->
+    <!-- Startbildschirm: Modus-Auswahl -->
     <section id="home" class="screen active">
       <h1>Kopfrechnen</h1>
-      <p class="status">Aktiver Trick: <b id="trickName"></b></p>
-      <p class="hinweis">Eine Runde = 8 Aufgaben · Phase 1: Genauigkeit · kein Zeitdruck</p>
-      <button id="startBtn" class="primary">Runde starten</button>
-      <button data-nav="tricks" class="secondary">Tricks ansehen</button>
+
+      <div class="modus-karte" id="karteCurriculum">
+        <p class="modus-titel">Modus 1 · Curriculum <span id="curriculumStatus"></span></p>
+        <p class="status" id="curriculumInfo"></p>
+        <button id="startCurriculum" class="primary">Runde starten</button>
+      </div>
+
+      <div class="modus-karte" id="karteKrypto">
+        <p class="modus-titel">Modus 2 · Kryptographie</p>
+        <div class="chips" id="kryptoChips"></div>
+        <button id="startKrypto" class="primary">Runde starten</button>
+      </div>
+
+      <p class="hinweis" id="homeHinweis"></p>
     </section>
 
     <!-- Übung -->
@@ -34,6 +46,10 @@
       <div class="aufgabe" id="aufgabe"></div>
       <div class="antwort-anzeige" id="antwortAnzeige">–</div>
       <div class="keypad" id="keypad"></div>
+      <div class="ja-nein" id="jaNein" hidden>
+        <button class="primary" id="jaBtn">Ja</button>
+        <button class="primary" id="neinBtn">Nein</button>
+      </div>
       <div class="feedback" id="feedback" hidden></div>
       <button id="weiterBtn" class="primary" hidden>Weiter</button>
     </section>
@@ -46,14 +62,93 @@
       <button data-nav="home" class="secondary">Zurück</button>
     </section>
 
-    <!-- Trick-Lexikon -->
-    <section id="tricks" class="screen">
-      <h2>Trick-Lexikon</h2>
-      <div id="trickListe"></div>
+    <!-- Fortschritt -->
+    <section id="progress" class="screen">
+      <h2>Fortschritt</h2>
+      <div id="progressKopf"></div>
+      <div id="progressCurriculum"></div>
+      <h3>Krypto-Kategorien</h3>
+      <div id="progressKategorien"></div>
+      <h3>Schwächen</h3>
+      <div id="progressSchwaeche"></div>
+      <h3>Stärken</h3>
+      <div id="progressStaerken"></div>
+    </section>
+
+    <!-- Lexikon -->
+    <section id="lexikon" class="screen">
+      <h2>Lexikon</h2>
+      <input type="search" id="lexikonSuche" placeholder="Technik suchen …">
+      <div class="chips" id="lexikonFilter"></div>
+      <div id="lexikonInhalt"></div>
+    </section>
+
+    <!-- Einstellungen -->
+    <section id="einstellungen" class="screen">
+      <h2>Einstellungen</h2>
+
+      <div class="einstellung">
+        <p><b>Erklärung nach jeder Aufgabe</b></p>
+        <div class="chips" id="einstErklaerung">
+          <button data-wert="kurz">Kurz</button>
+          <button data-wert="ausführlich">Ausführlich</button>
+        </div>
+      </div>
+
+      <div class="einstellung">
+        <p><b>Aufgaben pro Runde</b></p>
+        <div class="chips" id="einstAnzahl">
+          <button data-wert="8">8</button>
+          <button data-wert="10">10</button>
+          <button data-wert="12">12</button>
+        </div>
+      </div>
+
+      <div class="einstellung">
+        <p><b>Adaptive Schwierigkeit</b></p>
+        <div class="chips" id="einstAdaptiv">
+          <button data-wert="an">An (empfohlen)</button>
+          <button data-wert="aus">Aus</button>
+        </div>
+        <div class="chips" id="einstStufe" hidden>
+          <button data-wert="1">Leicht</button>
+          <button data-wert="2">Normal</button>
+          <button data-wert="3">Schwer</button>
+        </div>
+        <p class="hinweis">An: leicht bei Schwächen, schwer bei Sicherheit (ab der nächsten Runde).</p>
+      </div>
+
+      <div class="einstellung">
+        <p><b>Krypto-Runde</b></p>
+        <div class="chips" id="einstNurDrei">
+          <button data-wert="alle">Alle Prioritäten</button>
+          <button data-wert="drei">Nur ★★★</button>
+        </div>
+      </div>
+
+      <div class="einstellung">
+        <p><b>Statistik</b></p>
+        <button id="exportBtn" class="secondary">Exportieren</button>
+        <button id="importBtn" class="secondary">Importieren</button>
+        <button id="resetBtn" class="secondary danger">Zurücksetzen</button>
+        <textarea id="statistikText" rows="4" placeholder="Export/Import …"></textarea>
+      </div>
     </section>
   </main>
 
   <script src="tricks.js"></script>
+  <script src="krypto/helpers.js"></script>
+  <script src="krypto/k01_addition.js"></script>
+  <script src="krypto/k02_multiplikation.js"></script>
+  <script src="krypto/k03_division.js"></script>
+  <script src="krypto/k04_prozent.js"></script>
+  <script src="krypto/k05_teilbarkeit.js"></script>
+  <script src="krypto/k06_modular.js"></script>
+  <script src="krypto/k07_potenzen.js"></script>
+  <script src="krypto/k08_gruppen.js"></script>
+  <script src="krypto/k09_bits.js"></script>
+  <script src="krypto/k10_koerper.js"></script>
+  <script src="stats.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

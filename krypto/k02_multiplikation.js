@@ -1,0 +1,380 @@
+"use strict";
+
+/* Kategorie 2: Multiplikation (Techniken 15–32) */
+
+KRYPTO_KATS.push({
+  id: "k02",
+  titel: "2. Multiplikation",
+  techniken: [
+    {
+      nr: 15, titel: "Distributivgesetz", prio: 3,
+      gen(stufe) {
+        const z = stufe <= 1 ? ri(2, 4) : stufe === 2 ? ri(2, 9) : ri(10, 99);
+        const e = ri(1, 9);
+        const t = z * 10 + e;
+        const m = stufe <= 2 ? ri(3, 9) : ri(11, 25);
+        return {
+          frage: `${t} × ${m}`,
+          antwort: t * m,
+          format: "int",
+          weg: stufe <= 2
+            ? `${t} × ${m} = ${z * 10} × ${m} + ${e} × ${m} = ${z * 10 * m} + ${e * m} = ${t * m}`
+            : `${t} × ${m} = ${z * 10} × ${m} + ${e} × ${m} = ${z * 10 * m} + ${e * m} = ${t * m}`,
+          html: `<p>Zerlege ${t} = ${z * 10} + ${e} und multipliziere beide Teile mit ${m}:
+            ${z * 10 * m} + ${e * m} = ${t * m}.</p>
+            <p><b>Warum:</b> a · (b + c) = a·b + a·c — hier nutzt du es von rechts nach links.</p>`,
+        };
+      },
+      html: `<p>Zweistellige Zahl in Zehner und Einer zerlegen, beide Teile einzeln multiplizieren, addieren.</p>
+        <p><b>Beispiel:</b> 17 × 6 = 10 × 6 + 7 × 6 = 60 + 42 = 102.</p>
+        <p><b>Sonderfall:</b> Das ist die Grundtechnik — fast alle anderen (×9, ×11, Ausgleich) sind Spezialfälle davon.</p>`,
+    },
+    {
+      nr: 16, titel: "Multiplikation durch Ausgleich", prio: 3,
+      gen(stufe) {
+        const d = ri(1, stufe <= 2 ? 3 : 9);
+        const rund = (stufe <= 2 ? ri(2, 9) : ri(11, 49)) * 10;
+        const a = rund - d;
+        const b = stufe <= 1 ? ri(3, 9) : stufe === 2 ? ri(6, 19) : ri(11, 49);
+        return {
+          frage: `${a} × ${b}`,
+          antwort: a * b,
+          format: "int",
+          weg: `${a} × ${b} = ${rund} × ${b} − ${d} × ${b} = ${rund * b} − ${d * b} = ${a * b}`,
+          html: `<p>${a} liegt ${d} unter der ${rund}: ${a} × ${b} = (${rund} − ${d}) × ${b} =
+            ${rund * b} − ${d * b} = ${a * b}.</p>
+            <p><b>Sonderfall:</b> Auch nach oben: 43 × 5 = (40 + 3) × 5 — der Ausgleich geht immer zur nächsten runden Zahl.</p>`,
+        };
+      },
+      html: `<p>Krummen Faktor zur runden Zahl verschieben, zu viel gerechtes abziehen.</p>
+        <p><b>Beispiel:</b> 19 × 5 = 20 × 5 − 1 × 5 = 100 − 5 = 95.</p>
+        <p><b>Sonderfall:</b> Genau Technik 1, nur für Produkte — bei Faktoren nahe 10, 20, 50, 100 besonders wirkungsvoll.</p>`,
+    },
+    {
+      nr: 17, titel: "Verdoppeln", prio: 3,
+      gen(stufe) {
+        const a = stufe <= 1 ? ri(11, 89) : stufe === 2 ? ri(101, 899) : ri(111, 999);
+        const k = stufe <= 2 ? 2 : 4;
+        const mal = k === 2 ? "2" : "4";
+        return {
+          frage: `${a} × ${mal}`,
+          antwort: a * k,
+          format: "int",
+          weg: k === 2
+            ? `${a} × 2 = ${a} + ${a} = ${2 * a}`
+            : `${a} × 4 = doppelt verdoppeln: ${2 * a}, dann ${4 * a}`,
+          html: k === 2
+            ? `<p>Verdoppeln heißt addieren: ${a} + ${a} = ${2 * a}.</p>`
+            : `<p>×4 = zweimal verdoppeln: ${a} → ${2 * a} → ${4 * a}.</p>
+               <p><b>Sonderfall:</b> Jede Zweierpotenz entsteht durch wiederholtes Verdoppeln (Technik 126).</p>`,
+        };
+      },
+      html: `<p>Verdoppeln ist Addieren der Zahl mit sich selbst — die schnellste Multiplikation überhaupt.</p>
+        <p><b>Beispiel:</b> 37 × 2 = 74.</p>
+        <p><b>Sonderfall:</b> ×4, ×8, … durch mehrfaches Verdoppeln — Grundlage von Double-and-Add (Technik 214).</p>`,
+    },
+    {
+      nr: 18, titel: "Halbieren und Verdoppeln", prio: 3,
+      gen(stufe) {
+        const c = stufe <= 2 ? ri(6, 49) : ri(4, 25);
+        const teile = stufe <= 2 ? 2 : 4;
+        const a = c * teile;
+        const b = stufe <= 2 ? ri(5, 45) : ri(3, 25);
+        return {
+          frage: `${a} × ${b}`,
+          antwort: a * b,
+          format: "int",
+          weg: stufe <= 2
+            ? `${a} × ${b} = ${a / 2} × ${2 * b}`
+            : `${a} × ${b} = ${a / 4} × ${4 * b}`,
+          html: `<p>Halbiere ${a}${stufe <= 2 ? ` → ${a / 2}` : ` → ${a / 2} → ${a / 4}`} und verdopple ${b}
+            ${stufe <= 2 ? `→ ${2 * b}` : `→ ${4 * b}`}. Das Produkt bleibt gleich:
+            ${stufe <= 2 ? `${a / 2} × ${2 * b}` : `${a / 4} × ${4 * b}`} = ${a * b}.</p>
+            <p><b>Warum:</b> a·b = (a/2)·(2b) — ein Faktor halbieren ist der andere verdoppeln.</p>`,
+        };
+      },
+      html: `<p>Einen Faktoren halbieren, den anderen verdoppeln — bis eine Seite leicht ist.</p>
+        <p><b>Beispiel:</b> 16 × 35 = 8 × 70 = 560.</p>
+        <p><b>Sonderfall:</b> Funktioniert nur, wenn ein Faktor gerade ist —
+        genau das macht die Bauernmultiplikation systematisch (Technik 31).</p>`,
+    },
+    {
+      nr: 19, titel: "Mit 5 multiplizieren", prio: 3,
+      gen(stufe) {
+        const n = stufe <= 1 ? ri(11, 49) : stufe === 2 ? ri(51, 199) : ri(201, 999);
+        return {
+          frage: `${n} × 5`,
+          antwort: n * 5,
+          format: "int",
+          weg: `${n} × 5 = ${n} × 10 / 2 = ${n * 10} / 2 = ${n * 5}`,
+          html: `<p>Erst ×10 (Anhängen einer Null: ${n * 10}), dann halbieren: ${n * 10}/2 = ${n * 5}.</p>
+            <p><b>Sonderfall:</b> Bei ungeraden ${n} wird das Halbieren erst nach dem ×10 glatt — deshalb immer zuerst die Null anhängen.</p>`,
+        };
+      },
+      html: `<p>×5 = ×10 und dann halbieren.</p>
+        <p><b>Beispiel:</b> 48 × 5 = 480 / 2 = 240.</p>
+        <p><b>Sonderfall:</b> Dieselbe Idee für ×50 (×100/2, Technik 24) und ×15 (×10 + die Hälfte davon, Technik 22).</p>`,
+    },
+    {
+      nr: 20, titel: "Mit 9 multiplizieren", prio: 3,
+      gen(stufe) {
+        const n = stufe <= 1 ? ri(11, 49) : stufe === 2 ? ri(51, 199) : ri(201, 999);
+        return {
+          frage: `${n} × 9`,
+          antwort: n * 9,
+          format: "int",
+          weg: `${n} × 9 = ${n} × 10 − ${n} = ${n * 10} − ${n} = ${n * 9}`,
+          html: `<p>×10 (${n * 10}) und die Zahl selbst wieder abziehen: ${n * 10} − ${n} = ${n * 9}.</p>
+            <p><b>Sonderfall:</b> Verwandt: ×99 (Technik 25), ×11 (plus statt minus, Technik 21) —
+            immer auf die nächste Zehnerpotenz ausweichen.</p>`,
+        };
+      },
+      html: `<p>×9 = ×10 minus die Zahl selbst.</p>
+        <p><b>Beispiel:</b> 37 × 9 = 370 − 37 = 333.</p>
+        <p><b>Sonderfall:</b> Probe über die Quersumme: Ergebnisse von ×9 haben Quersumme 9.</p>`,
+    },
+    {
+      nr: 21, titel: "Mit 11 multiplizieren", prio: 2,
+      gen(stufe) {
+        const n = stufe <= 1 ? ri(12, 89) : stufe === 2 ? ri(91, 499) : ri(501, 9999);
+        return {
+          frage: `${n} × 11`,
+          antwort: n * 11,
+          format: "int",
+          weg: `${n} × 11 = ${n} × 10 + ${n} = ${n * 10} + ${n} = ${n * 11}`,
+          html: `<p>×10 (${n * 10}) plus die Zahl selbst: ${n * 11}.</p>
+            <p><b>Trick für zweistellige ${n}:</b> Ziffern auseinanderziehen und innere Summe einsetzen —
+            bei Übertrag rechts weiterrechnen. ${n} × 11: die Ziffern von ${n * 11} „umrahmen“ die Summe der Ziffern von ${n}.</p>`,
+        };
+      },
+      html: `<p>×11 = ×10 plus die Zahl selbst.</p>
+        <p><b>Beispiel:</b> 43 × 11 = 430 + 43 = 473 — oder: 4 (4+3) 3 = 473.</p>
+        <p><b>Sonderfall:</b> Bei Ziffernsumme ≥ 10 wandert der Übertrag: 87 × 11 = 9(15)7 = 957.</p>`,
+    },
+    {
+      nr: 22, titel: "Mit 15 multiplizieren", prio: 2,
+      gen(stufe) {
+        const n = stufe <= 1 ? ri(12, 49) : stufe === 2 ? ri(51, 99) : ri(101, 499);
+        return {
+          frage: `${n} × 15`,
+          antwort: n * 15,
+          format: "int",
+          weg: `${n} × 15 = ${n} × 10 + ${n} × 5 = ${n * 10} + ${Math.round(n * 10 / 2)} = ${n * 15}`,
+          html: `<p>×15 = ×10 plus Hälfte von ×10: ${n * 10} + ${n * 5} = ${n * 15}.
+            Die Hälfte von ${n * 10} ist ${n * 5} — nur eine Verdopplungs-Halbier-Operation nötig.</p>`,
+        };
+      },
+      html: `<p>×15 = ×10 + ×5 (also plus die Hälfte des ×10-Ergebnisses).</p>
+        <p><b>Beispiel:</b> 36 × 15 = 360 + 180 = 540.</p>
+        <p><b>Sonderfall:</b> Dasselbe Muster: ×25 = ×100/4, ×150 = ×15 mit angehängter Null.</p>`,
+    },
+    {
+      nr: 23, titel: "Mit 25 multiplizieren", prio: 3,
+      gen(stufe) {
+        const n = stufe <= 1 ? ri(4, 49) : stufe === 2 ? ri(51, 199) : ri(201, 999);
+        return {
+          frage: `${n} × 25`,
+          antwort: n * 25,
+          format: "int",
+          weg: `${n} × 25 = ${n} × 100 / 4 = ${n * 100} / 4 = ${n * 25}`,
+          html: `<p>×100 (${n * 100}), dann durch 4 teilen (zweimal halbieren):
+            ${n * 100} → ${n * 50} → ${n * 25}.</p>
+            <p><b>Sonderfall:</b> Division durch 4 ist doppeltes Halbieren — deshalb braucht man die 25er nie „auszurechnen“.</p>`,
+        };
+      },
+      html: `<p>×25 = ×100 und dann durch 4 teilen.</p>
+        <p><b>Beispiel:</b> 48 × 25 = 4800 / 4 = 1200.</p>
+        <p><b>Sonderfall:</b> 25 = 100/4 — deshalb auch: erst durch 4 teilen, dann Nullen anhängen, wenn n durch 4 geht (z. B. 24 × 25 = 6 × 100).</p>`,
+    },
+    {
+      nr: 24, titel: "Mit 50 multiplizieren", prio: 3,
+      gen(stufe) {
+        const n = stufe <= 1 ? ri(4, 49) : stufe === 2 ? ri(51, 199) : ri(201, 999);
+        return {
+          frage: `${n} × 50`,
+          antwort: n * 50,
+          format: "int",
+          weg: `${n} × 50 = ${n} × 100 / 2 = ${n * 100} / 2 = ${n * 50}`,
+          html: `<p>×100 (${n * 100}), dann halbieren: ${n * 50}.</p>
+            <p><b>Sonderfall:</b> Bei geradem n zuerst halbieren, dann Nullen: ${n} → ${n / 2} → ${n / 2} × 100.</p>`,
+        };
+      },
+      html: `<p>×50 = ×100 und halbieren.</p>
+        <p><b>Beispiel:</b> 38 × 50 = 3800 / 2 = 1900.</p>
+        <p><b>Sonderfall:</b> Prozentrechnung: 50 % von n ist genau n × 50 / 100.</p>`,
+    },
+    {
+      nr: 25, titel: "Mit 99 multiplizieren", prio: 2,
+      gen(stufe) {
+        const n = stufe <= 1 ? ri(11, 49) : stufe === 2 ? ri(51, 199) : ri(201, 999);
+        return {
+          frage: `${n} × 99`,
+          antwort: n * 99,
+          format: "int",
+          weg: `${n} × 99 = ${n} × 100 − ${n} = ${n * 100} − ${n} = ${n * 99}`,
+          html: `<p>×100 (${n * 100}), dann ${n} abziehen: ${n * 99}.</p>
+            <p><b>Sonderfall:</b> Gleiches Muster für ×999, ×98 (−2×n) — immer zur nächsten Hunderterpotenz ausweichen.</p>`,
+        };
+      },
+      html: `<p>×99 = ×100 minus die Zahl selbst.</p>
+        <p><b>Beispiel:</b> 27 × 99 = 2700 − 27 = 2673.</p>
+        <p><b>Sonderfall:</b> Zweistelliges n × 99: n − 1 vorne, Komplement von n hinten (27 → 26 | 73).</p>`,
+    },
+    {
+      nr: 26, titel: "Mit 125 multiplizieren", prio: 2,
+      gen(stufe) {
+        const n = stufe <= 1 ? ri(4, 49) : stufe === 2 ? ri(51, 199) : ri(201, 999);
+        return {
+          frage: `${n} × 125`,
+          antwort: n * 125,
+          format: "int",
+          weg: `${n} × 125 = ${n} × 1000 / 8 = ${n * 1000} / 8 = ${n * 125}`,
+          html: `<p>×1000 (${n * 1000}), dann dreimal halbieren: ${n * 500} → ${n * 250} → ${n * 125}.</p>
+            <p><b>Sonderfall:</b> 125 = 1000/8 — der zugehörige Bruch 1/8 = 0,125 (Technik 49).</p>`,
+        };
+      },
+      html: `<p>×125 = ×1000 und durch 8 teilen (dreimal halbieren).</p>
+        <p><b>Beispiel:</b> 32 × 125 = 32000 / 8 = 4000.</p>
+        <p><b>Sonderfall:</b> Ist n durch 8 teilbar, zuerst teilen: 24 × 125 = 3 × 1000.</p>`,
+    },
+    {
+      nr: 27, titel: "Faktoren zerlegen", prio: 3,
+      gen(stufe) {
+        const c = stufe <= 2 ? ri(3, 19) : ri(21, 99);
+        const b = 5 * c;                       // Faktor mit günstiger 5 drin
+        const a = stufe <= 1 ? ri(4, 24) * 2 : ri(13, 49);
+        return {
+          frage: `${a} × ${b}`,
+          antwort: a * b,
+          format: "int",
+          weg: `${a} × ${b} = ${a} × 5 × ${c} = ${a * 5} × ${c} = ${a * b}`,
+          html: `<p>Spalte ${b} in 5 × ${c}: ${a} × ${b} = ${a * 5} × ${c} = ${a * b}.
+            Der Zwischenschritt ${a * 5} ist leicht (×5-Regel, Technik 19).</p>
+            <p><b>Warum:</b> Assoziativgesetz: a·(b·c) = (a·b)·c — du darfst Klammern frei ziehen.</p>`,
+        };
+      },
+      html: `<p>Zerlege einen Faktor in günstige Teile (5, 2, 4, 8 …), bis die andere Seite leicht wird.</p>
+        <p><b>Beispiel:</b> 24 × 35 = 8 × 3 × 35 = 8 × 105 = 840.</p>
+        <p><b>Sonderfall:</b> Immer auf 2-er- und 5-er-Potenzzen achten: Sie machen Zehner (2×5=10).</p>`,
+    },
+    {
+      nr: 28, titel: "Distributiv zerlegen", prio: 3,
+      gen(stufe) {
+        const d = ri(1, stufe <= 1 ? 3 : 9);
+        const z = stufe <= 1 ? ri(2, 4) : stufe === 2 ? ri(4, 9) : ri(10, 19);
+        const b = z * 10 - d;
+        const a = stufe <= 2 ? ri(13, 49) : ri(51, 199);
+        return {
+          frage: `${a} × ${b}`,
+          antwort: a * b,
+          format: "int",
+          weg: `${a} × ${b} = ${a} × (${z * 10} − ${d}) = ${a * z * 10} − ${a * d} = ${a * b}`,
+          html: `<p>${b} = ${z * 10} − ${d}: ${a} × (${z * 10} − ${d}) = ${a * z * 10} − ${a * d} = ${a * b}.</p>
+            <p><b>Warum:</b> a·(b − c) = a·b − a·c — Subtrahend-Zerlegung wie in Technik 2, nur für Produkte.</p>`,
+        };
+      },
+      html: `<p>Den krummen Faktor als Differenz zu einer runden Zahl schreiben.</p>
+        <p><b>Beispiel:</b> 23 × 17 = 23 × (20 − 3) = 460 − 69 = 391.</p>
+        <p><b>Sonderfall:</b> Am stärksten, wenn der andere Faktor groß und die Rundung nah ist (×20, ×50, ×100).</p>`,
+    },
+    {
+      nr: 29, titel: "Differenz zweier Quadrate (Malnehmen)", prio: 3,
+      gen(stufe) {
+        const m = stufe <= 1 ? ri(11, 30) : stufe === 2 ? ri(31, 60) : ri(61, 120);
+        const d = stufe <= 2 ? ri(1, 9) : ri(11, 25);
+        return {
+          frage: `${m - d} × ${m + d}`,
+          antwort: m * m - d * d,
+          format: "int",
+          weg: `(${m} − ${d})(${m} + ${d}) = ${m}² − ${d}² = ${m * m} − ${d * d} = ${m * m - d * d}`,
+          html: `<p>Beide Faktoren liegen ${d} von ${m} entfernt: (${m} − ${d})(${m} + ${d}) =
+            ${m}² − ${d}² = ${m * m} − ${d * d} = ${m * m - d * d}.
+            Du brauchst nur ${m}² = ${m * m} und ${d}² = ${d * d}.</p>
+            <p><b>Warum:</b> (a − d)(a + d) = a² − d² — 3. binomische Formel rückwärts.</p>`,
+        };
+      },
+      html: `<p>Zwei Faktoren gleich weit von einer runden Zahl: Quadrat der Mitte minus Quadrat des Abstands.</p>
+        <p><b>Beispiel:</b> 19 × 21 = 400 − 1 = 399.</p>
+        <p><b>Sonderfall:</b> Klassiker der Krypto: 143 = 144 − 1 = 11 × 13 (Technik 94) —
+        auch umgekehrt zum Faktorisieren nutzbar.</p>`,
+    },
+    {
+      nr: 30, titel: "Multiplikation nahe 100", prio: 2,
+      gen(stufe) {
+        const lo = stufe <= 1 ? 91 : stufe === 2 ? 87 : 83;
+        const a = ri(lo, 99), b = ri(lo, 99);
+        const d1 = 100 - a, d2 = 100 - b;
+        return {
+          frage: `${a} × ${b}`,
+          antwort: a * b,
+          format: "int",
+          weg: `${a} × ${b} = 10000 − ${(d1 + d2) * 100} + ${d1 * d2} = ${a * b}`,
+          html: `<p>Abstände zur 100: ${d1} und ${d2}.
+            100·100 − (${d1}+${d2})·100 + ${d1}·${d2} = 10000 − ${(d1 + d2) * 100} + ${d1 * d2} = ${a * b}.</p>
+            <p><b>Warum:</b> (100 − ${d1})(100 − ${d2}) — distributives Ausmultiplizieren der Klammer.</p>`,
+        };
+      },
+      html: `<p>Zwei Zahlen nahe 100: 10000 minus (Summe der Abstände)·100 plus Produkt der Abstände.</p>
+        <p><b>Beispiel:</b> 97 × 96 = 10000 − 700 + 12 = 9312.</p>
+        <p><b>Sonderfall:</b> Mit negativen Abständen (Zahlen über 100) geht es genauso: 103 × 105 = 10000 + 800 + 15.</p>`,
+    },
+    {
+      nr: 31, titel: "Russische Bauernmultiplikation", prio: 3,
+      gen(stufe) {
+        const a = stufe <= 1 ? ri(3, 15) : stufe === 2 ? ri(15, 45) : ri(45, 127);
+        const b = stufe <= 2 ? ri(3, 19) : ri(21, 49);
+        const paare = [];
+        let x = a, y = b;
+        while (x >= 1) { paare.push([x, y]); x = Math.floor(x / 2); y *= 2; }
+        const treffer = paare.filter((p) => p[0] % 2 === 1);
+        /* Befund C.31: die Zweierpotenzen aufführen, nicht die ungeraden
+           linken Werte (13 = 8 + 4 + 1, nicht 13 + 3 + 1) */
+        const potenzen = paare
+          .map((p, i) => (p[0] % 2 === 1 ? 2 ** i : null))
+          .filter(Boolean)
+          .reverse();
+        return {
+          frage: `${a} × ${b} (Bauernregel)`,
+          antwort: a * b,
+          format: "int",
+          weg: `Paare (${paare.map((p) => `${p[0]}|${p[1]}`).join(", ")}) → rechts addieren, wo links ungerade:
+            ${treffer.map((p) => p[1]).join(" + ")} = ${a * b}`,
+          html: `<p>Bilde die Paare durch Halbieren/Verdoppeln:
+            ${paare.map((p) => `(${p[0]}, ${p[1]})`).join(", ")}.
+            Addiere die rechten Werte bei ungeraden linken:
+            ${treffer.map((p) => p[1]).join(" + ")} = ${a * b}.
+            (${a} = ${potenzen.join(" + ")} in Zweierpotenzen zerlegt.)</p>
+            <p><b>Sonderfall:</b> Genau dieses Muster sind Square-and-Multiply (Technik 141)
+            und Double-and-Add (Technik 214).</p>`,
+        };
+      },
+      html: `<p>Links fortlaufend halbieren, rechts verdoppeln; rechte Werte bei ungeradem linken Wert addieren.</p>
+        <p><b>Beispiel:</b> 13 × 7: (13,7), (6,14), (3,28), (1,56) → 7 + 28 + 56 = 91.</p>
+        <p><b>Sonderfall:</b> Verwandt mit Square-and-Multiply und Double-and-Add —
+        die Binärdarstellung des linken Faktors wählt die Summanden.</p>`,
+    },
+    {
+      nr: 32, titel: "Dezimalstellen getrennt behandeln", prio: 3,
+      gen(stufe) {
+        const k = stufe <= 1 ? 1 : stufe === 2 ? 2 : 3;
+        const d = ri(1, 9);
+        const n = stufe <= 2 ? ri(11, 89) : ri(111, 999);
+        const faktor = d / 10 ** k;
+        const antw = +(d * n / 10 ** k).toFixed(k);
+        return {
+          frage: `${dezi(faktor.toFixed(k))} × ${n}`,
+          antwort: antw,
+          format: "dec",
+          weg: `${dezi(faktor.toFixed(k))} × ${n} = ${d} × ${n} / ${10 ** k} = ${d * n} / ${10 ** k} = ${deziFix(antw, k)}`,
+          html: `<p>Schiebe das Komma weg: ${dezi(faktor.toFixed(k))} = ${d}/${10 ** k}.
+            Also ${d} × ${n} = ${d * n}, dann durch ${10 ** k} (Komma um ${k} Stelle${k > 1 ? "n" : ""} nach links):
+            ${deziFix(antw, k)}.</p>
+            <p><b>Sonderfall:</b> Erst die Ziffern, dann die Kommas — Prozentrechnen (Technik 53–55) lebt von dieser Trennung.</p>`,
+        };
+      },
+      html: `<p>Kommazahl als Bruch über Zehnerpotenz auffassen: Ziffern separat rechnen, Komma am Ende setzen.</p>
+        <p><b>Beispiel:</b> 0,03 × 692 = 3 × 692 / 100 = 20,76.</p>
+        <p><b>Sonderfall:</b> Nie mit Kommazahlen „im Kopf jonglieren“ — die Zehnerpotenz ist nur Buchhaltung.</p>`,
+    },
+  ],
+});

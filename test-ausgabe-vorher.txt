@@ -1,0 +1,54 @@
+Aufgaben pro Generator und Stufe: 2.000
+Generatoren: 188 (Trick-Muster + Krypto-Techniken), nur Theorie: 2
+Aufgaben erzeugt: 1.122.000 von 1.128.000 geplant ΓÇö Dauer 4.6 s
+Unabh├ñngig nachgerechnet: 971.874 ΓÇö nicht pr├╝fbar: 150.126
+Kategorien geladen: k01, k02, k03, k04, k05, k06, k07, k08, k09 ΓÇö FEHLEN: k10
+Ladefehler (Dateien aus index.html): 7
+  - krypto/k10_polynome.js ΓÇö Datei nicht gefunden (wie 404 im Browser)
+  - krypto/k11_kurven.js ΓÇö Datei nicht gefunden (wie 404 im Browser)
+  - krypto/k12_kombinatorik.js ΓÇö Datei nicht gefunden (wie 404 im Browser)
+  - krypto/k13_sicherheit.js ΓÇö Datei nicht gefunden (wie 404 im Browser)
+  - krypto/k14_algebra.js ΓÇö Datei nicht gefunden (wie 404 im Browser)
+  - krypto/k15_mpc.js ΓÇö Datei nicht gefunden (wie 404 im Browser)
+  - krypto/k16_merkwissen.js ΓÇö Datei nicht gefunden (wie 404 im Browser)
+FEHLER: 39
+  [Absturz] Trick 1 Muster a ΓÇö Zehner auff├╝llen / Stufe 1 ΓÇö ReferenceError: a is not defined
+  [Absturz] Trick 1 Muster a ΓÇö Zehner auff├╝llen / Stufe 2 ΓÇö ReferenceError: a is not defined
+  [Absturz] Trick 1 Muster a ΓÇö Zehner auff├╝llen / Stufe 3 ΓÇö ReferenceError: a is not defined
+  [Konstant] k01 Nr. 13 ΓÇö Symmetrische Zahlenpaare / Stufe 1 ΓÇö Antwort ├╝ber alle 2000 Aufgaben konstant: 200
+  [Nachrechnung] k03 Nr. 41 ΓÇö Bekannte Br├╝che ann├ñhern / Stufe 1 ΓÇö nachgerechnet 7, Antwort 6 ΓÇö "9/59 Γëê 1/?" (x1.515)
+  [Nachrechnung] k03 Nr. 41 ΓÇö Bekannte Br├╝che ann├ñhern / Stufe 2 ΓÇö nachgerechnet 4, Antwort 5 ΓÇö "6/21 Γëê 1/?" (x1.517)
+  [Nachrechnung] k03 Nr. 41 ΓÇö Bekannte Br├╝che ann├ñhern / Stufe 3 ΓÇö nachgerechnet 15, Antwort 14 ΓÇö "9/133 Γëê 1/?" (x1.147)
+  [Nachrechnung] k03 Nr. 44 ΓÇö K├╝rzen mittels ggT / Stufe 1 ΓÇö nachgerechnet 27, Antwort 9 ΓÇö "ggT(27, 54)?" (x199)
+  [Nachrechnung] k03 Nr. 44 ΓÇö K├╝rzen mittels ggT / Stufe 2 ΓÇö nachgerechnet 75, Antwort 25 ΓÇö "ggT(225, 150)?" (x198)
+  [Nachrechnung] k03 Nr. 44 ΓÇö K├╝rzen mittels ggT / Stufe 3 ΓÇö nachgerechnet 39, Antwort 13 ΓÇö "ggT(39, 78)?" (x173)
+  [Konstant] k03 Nr. 52 ΓÇö Sch├ñtzfehler erkennen / Stufe 1 ΓÇö Antwort ├╝ber alle 2000 Aufgaben konstant: true
+  [Konstant] k03 Nr. 52 ΓÇö Sch├ñtzfehler erkennen / Stufe 2 ΓÇö Antwort ├╝ber alle 2000 Aufgaben konstant: true
+  [Konstant] k03 Nr. 52 ΓÇö Sch├ñtzfehler erkennen / Stufe 3 ΓÇö Antwort ├╝ber alle 2000 Aufgaben konstant: true
+  [Tastenfeld] k04 Nr. 58 ΓÇö Gegenwahrscheinlichkeit / Stufe 3 ΓÇö Zeichen "-" fehlt im Tastenfeld von dec (L├╢sung "-77") (x2.000)
+  [Nachrechnung] k04 Nr. 59 ΓÇö Relative und absolute ├änderungen / Stufe 1 ΓÇö nachgerechnet 33.33333333333333, Antwort 33.3 ΓÇö "von 15 % auf 20 % ΓÇö relative ├änderung in Prozent?" (x304)
+  [Nachrechnung] k04 Nr. 59 ΓÇö Relative und absolute ├änderungen / Stufe 2 ΓÇö nachgerechnet 33.33333333333333, Antwort 33.3 ΓÇö "von 15 % auf 20 % ΓÇö relative ├änderung in Prozent?" (x312)
+  [Nachrechnung] k04 Nr. 59 ΓÇö Relative und absolute ├änderungen / Stufe 3 ΓÇö nachgerechnet 33.33333333333333, Antwort 33.3 ΓÇö "von 12 % auf 16 % ΓÇö relative ├änderung in Prozent?" (x352)
+  [Konstant] k04 Nr. 72 ΓÇö Birthday Bound / Stufe 3 ΓÇö Antwort ├╝ber alle 2000 Aufgaben konstant: 0
+  [Nachrechnung] k05 Nr. 94 ΓÇö Differenz zweier Quadrate (Faktorisieren) / Stufe 1 ΓÇö nachgerechnet 6├ù8, Antwort [4,12] ΓÇö "48 = ? ├ù ? (Differenz zweier Quadrate)" (x71)
+  [Nachrechnung] k05 Nr. 94 ΓÇö Differenz zweier Quadrate (Faktorisieren) / Stufe 2 ΓÇö nachgerechnet 18├ù20, Antwort [12,30] ΓÇö "360 = ? ├ù ? (Differenz zweier Quadrate)" (x96)
+  [Nachrechnung] k05 Nr. 94 ΓÇö Differenz zweier Quadrate (Faktorisieren) / Stufe 3 ΓÇö nachgerechnet 80├ù80, Antwort [64,100] ΓÇö "6400 = ? ├ù ? (Differenz zweier Quadrate)" (x144)
+  [Nachrechnung] k05 Nr. 95 ΓÇö Fermat-Faktorisierung / Stufe 2 ΓÇö nachgerechnet 16├ù18, Antwort [12,24] ΓÇö "288 per Fermat faktorisieren: ? ├ù ?" (x269)
+  [Tastenfeld] k05 Nr. 95 ΓÇö Fermat-Faktorisierung / Stufe 2 ΓÇö Zeichen "-" fehlt im Tastenfeld von faktoren (L├╢sung "-1├ù15") (x8)
+  [Nachrechnung] k05 Nr. 95 ΓÇö Fermat-Faktorisierung / Stufe 3 ΓÇö nachgerechnet 30├ù32, Antwort [24,40] ΓÇö "960 per Fermat faktorisieren: ? ├ù ?" (x7)
+  [Nachrechnung] k06 Nr. 117 ΓÇö Chinesischer Restsatz (CRT) / Stufe 1 ΓÇö nachgerechnet 39, Antwort 0 ΓÇö "x Γëí 0 (mod 3), x Γëí 0 (mod 13) ΓÇö kleinstes positives x?" (x33)
+  [Nachrechnung] k06 Nr. 117 ΓÇö Chinesischer Restsatz (CRT) / Stufe 2 ΓÇö nachgerechnet 77, Antwort 0 ΓÇö "x Γëí 0 (mod 7), x Γëí 0 (mod 11) ΓÇö kleinstes positives x?" (x32)
+  [Nachrechnung] k06 Nr. 117 ΓÇö Chinesischer Restsatz (CRT) / Stufe 3 ΓÇö nachgerechnet 15, Antwort 0 ΓÇö "x Γëí 0 (mod 3), x Γëí 0 (mod 5) ΓÇö kleinstes positives x?" (x36)
+  [Nachrechnung] k06 Nr. 118 ΓÇö CRT durch Auflisten / Stufe 1 ΓÇö nachgerechnet 21, Antwort 0 ΓÇö "x Γëí 0 (mod 7), x Γëí 0 (mod 3) ΓÇö x? (auflisten)" (x90)
+  [Nachrechnung] k06 Nr. 118 ΓÇö CRT durch Auflisten / Stufe 2 ΓÇö nachgerechnet 21, Antwort 0 ΓÇö "x Γëí 0 (mod 7), x Γëí 0 (mod 3) ΓÇö x? (auflisten)" (x88)
+  [Nachrechnung] k06 Nr. 118 ΓÇö CRT durch Auflisten / Stufe 3 ΓÇö nachgerechnet 35, Antwort 0 ΓÇö "x Γëí 0 (mod 7), x Γëí 0 (mod 5) ΓÇö x? (auflisten)" (x97)
+  [Tastenfeld] k07 Nr. 127 ΓÇö Zehnerpotenzen abrufen / Stufe 3 ΓÇö L├╢sung "100000000000000000" braucht 18 Tasten (> 14) (x899)
+  [Konstant] k08 Nr. 146 ΓÇö Kleiner Satz von Fermat / Stufe 1 ΓÇö Antwort ├╝ber alle 2000 Aufgaben konstant: 1
+  [Konstant] k08 Nr. 146 ΓÇö Kleiner Satz von Fermat / Stufe 2 ΓÇö Antwort ├╝ber alle 2000 Aufgaben konstant: 1
+  [Konstant] k08 Nr. 147 ΓÇö Satz von Euler / Stufe 1 ΓÇö Antwort ├╝ber alle 2000 Aufgaben konstant: 1
+  [Konstant] k08 Nr. 147 ΓÇö Satz von Euler / Stufe 2 ΓÇö Antwort ├╝ber alle 2000 Aufgaben konstant: 1
+  [Konstant] k08 Nr. 147 ΓÇö Satz von Euler / Stufe 3 ΓÇö Antwort ├╝ber alle 2000 Aufgaben konstant: 1
+  [Nachrechnung] k08 Nr. 149 ΓÇö ╧å(p^k) = p^k ΓêÆ p^(kΓêÆ1) / Stufe 1 ΓÇö nachgerechnet 32, Antwort 48 ΓÇö "╧å(4^3) = ╧å(64)" (x477)
+  [Nachrechnung] k08 Nr. 149 ΓÇö ╧å(p^k) = p^k ΓêÆ p^(kΓêÆ1) / Stufe 2 ΓÇö nachgerechnet 72, Antwort 180 ΓÇö "╧å(6^3) = ╧å(216)" (x780)
+  [Nachrechnung] k08 Nr. 149 ΓÇö ╧å(p^k) = p^k ΓêÆ p^(kΓêÆ1) / Stufe 3 ΓÇö nachgerechnet 128, Antwort 192 ΓÇö "╧å(4^4) = ╧å(256)" (x665)
+ERGEBNIS: FEHLGESCHLAGEN

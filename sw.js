@@ -4,16 +4,31 @@
    WICHTIG bei jeder inhaltlichen Änderung: CACHE-Version erhöhen,
    z. B. "kopfrechnen-v1" → "kopfrechnen-v2" (sonst sehen Handys alte Dateien). */
 
-const CACHE = "kopfrechnen-v1";
+/* Befund A.5: Cache-Version für V2; stats.js und alle vorhandenen
+   krypto-Dateien vorab speichern (nur existierende Dateien — addAll
+   scheitert sonst komplett). k11–k16 kommen später dazu. */
+const CACHE = "kopfrechnen-v2";
 const DATEIEN = [
   "./",
   "index.html",
   "styles.css",
   "tricks.js",
+  "stats.js",
   "app.js",
   "manifest.webmanifest",
   "icons/icon-192.png",
   "icons/icon-512.png",
+  "krypto/helpers.js",
+  "krypto/k01_addition.js",
+  "krypto/k02_multiplikation.js",
+  "krypto/k03_division.js",
+  "krypto/k04_prozent.js",
+  "krypto/k05_teilbarkeit.js",
+  "krypto/k06_modular.js",
+  "krypto/k07_potenzen.js",
+  "krypto/k08_gruppen.js",
+  "krypto/k09_bits.js",
+  "krypto/k10_koerper.js",
 ];
 
 /* Installieren: alles vorab speichern */

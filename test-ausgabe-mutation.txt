@@ -1,0 +1,31 @@
+Aufgaben pro Generator und Stufe: 2.000
+Generatoren: 205 (Trick-Muster + Krypto-Techniken), nur Theorie: 3
+Aufgaben erzeugt: 1.230.000 von 1.230.000 geplant ΓÇö Dauer 5.1 s
+Unabh├ñngig nachgerechnet: 1.065.151 ΓÇö nicht pr├╝fbar: 164.849
+Kategorien geladen: k01, k02, k03, k04, k05, k06, k07, k08, k09, k10
+FEHLER: 24
+  [Nachrechnung] k10 Nr. 188 ΓÇö Polynomaddition / Stufe 1 ΓÇö nachgerechnet 0, Antwort 110 ΓÇö "(1) + (1) ├╝ber FΓéé ΓÇö als Bitstring" (x1.020)
+  [Nachrechnung] k10 Nr. 188 ΓÇö Polynomaddition / Stufe 2 ΓÇö nachgerechnet 1111, Antwort 1101 ΓÇö "(x^3+x^2+x) + (1) ├╝ber FΓéé ΓÇö als Bitstring" (x1.059)
+  [Nachrechnung] k10 Nr. 188 ΓÇö Polynomaddition / Stufe 3 ΓÇö nachgerechnet 10001, Antwort 11011 ΓÇö "(x^4+x^3+x^2+x) + (x^3+x^2+x+1) ├╝ber FΓéé ΓÇö als Bitstring" (x1.101)
+  [Nachrechnung] k10 Nr. 189 ΓÇö Polynommultiplikation / Stufe 1 ΓÇö nachgerechnet 10, Antwort 110 ΓÇö "(1) ┬╖ (x) ├╝ber FΓéé ΓÇö als Bitstring" (x1.370)
+  [Nachrechnung] k10 Nr. 189 ΓÇö Polynommultiplikation / Stufe 2 ΓÇö nachgerechnet 10010, Antwort 11100 ΓÇö "(x^2+x+1) ┬╖ (x^2+x) ├╝ber FΓéé ΓÇö als Bitstring" (x991)
+  [Nachrechnung] k10 Nr. 189 ΓÇö Polynommultiplikation / Stufe 3 ΓÇö nachgerechnet 111, Antwort 101101 ΓÇö "(1) ┬╖ (x^2+x+1) ├╝ber FΓéé ΓÇö als Bitstring" (x1.025)
+  [Nachrechnung] k10 Nr. 190 ΓÇö Polynomdivision / Stufe 1 ΓÇö nachgerechnet 11, 0 (Bitfolgen), Antwort [10,0] ΓÇö "x^2+x geteilt durch x ├╝ber FΓéé ΓÇö (Quotient, Rest) als Bitfolgen (z. B. " (x1.271)
+  [Nachrechnung] k10 Nr. 190 ΓÇö Polynomdivision / Stufe 2 ΓÇö nachgerechnet 1, 0 (Bitfolgen), Antwort [100,11] ΓÇö "1 geteilt durch 1 ├╝ber FΓéé ΓÇö (Quotient, Rest) als Bitfolgen (z. B. 110," (x1.054)
+  [Nachrechnung] k10 Nr. 190 ΓÇö Polynomdivision / Stufe 3 ΓÇö nachgerechnet 111110, 0 (Bitfolgen), Antwort [1000,10] ΓÇö "x^5+x^4+x^3+x^2+x geteilt durch 1 ├╝ber FΓéé ΓÇö (Quotient, Rest) als Bitfo" (x1.074)
+  [Nachrechnung] k10 Nr. 194 ΓÇö Polynom ΓåÆ Bitstring / Stufe 1 ΓÇö nachgerechnet 1, Antwort 1001 ΓÇö "1 als Bitstring" (x1.215)
+  [Nachrechnung] k10 Nr. 194 ΓÇö Polynom ΓåÆ Bitstring / Stufe 2 ΓÇö nachgerechnet 1, Antwort 1001 ΓÇö "1 als Bitstring" (x1.297)
+  [Nachrechnung] k10 Nr. 194 ΓÇö Polynom ΓåÆ Bitstring / Stufe 3 ΓÇö nachgerechnet 1, Antwort 101101 ΓÇö "1 als Bitstring" (x1.380)
+  [Nachrechnung] k10 Nr. 196 ΓÇö Polynom modulo Polynom reduzieren / Stufe 1 ΓÇö nachgerechnet 1, Antwort 11 ΓÇö "x^2+x+1 mod x^2+x ├╝ber FΓéé ΓÇö als Bitstring" (x700)
+  [Nachrechnung] k10 Nr. 196 ΓÇö Polynom modulo Polynom reduzieren / Stufe 2 ΓÇö nachgerechnet 11, Antwort 1 ΓÇö "x^5+x^4+x^3+x^2+x+1 mod x^3+x^2+x+1 ├╝ber FΓéé ΓÇö als Bitstring" (x940)
+  [Nachrechnung] k10 Nr. 196 ΓÇö Polynom modulo Polynom reduzieren / Stufe 3 ΓÇö nachgerechnet 0, Antwort 111 ΓÇö "x^4+x^3+x^2+x+1 mod 1 ├╝ber FΓéé ΓÇö als Bitstring" (x958)
+  [Nachrechnung] k10 Nr. 197 ΓÇö Quadrieren in Charakteristik 2 / Stufe 1 ΓÇö nachgerechnet 10100, Antwort 10000 ΓÇö "(x^2+x)┬▓ ├╝ber FΓéé ΓÇö als Bitstring" (x1.126)
+  [Nachrechnung] k10 Nr. 197 ΓÇö Quadrieren in Charakteristik 2 / Stufe 2 ΓÇö nachgerechnet 1010101, Antwort 1000101 ΓÇö "(x^3+x^2+x+1)┬▓ ├╝ber FΓéé ΓÇö als Bitstring" (x1.273)
+  [Nachrechnung] k10 Nr. 197 ΓÇö Quadrieren in Charakteristik 2 / Stufe 3 ΓÇö nachgerechnet 101010101, Antwort 101000001 ΓÇö "(x^4+x^3+x^2+x+1)┬▓ ├╝ber FΓéé ΓÇö als Bitstring" (x1.381)
+  [Nachrechnung] k10 Nr. 198 ΓÇö Irreduzibilit├ñt kleiner Polynome pr├╝fen / Stufe 1 ΓÇö nachgerechnet false, Antwort true ΓÇö "Ist x^3+x^2+x+1 (1101) irreduzibel ├╝ber FΓéé?" (x991)
+  [Nachrechnung] k10 Nr. 198 ΓÇö Irreduzibilit├ñt kleiner Polynome pr├╝fen / Stufe 2 ΓÇö nachgerechnet false, Antwort true ΓÇö "Ist x^3+x^2+x+1 (1011) irreduzibel ├╝ber FΓéé?" (x1.419)
+  [Nachrechnung] k10 Nr. 198 ΓÇö Irreduzibilit├ñt kleiner Polynome pr├╝fen / Stufe 3 ΓÇö nachgerechnet true, Antwort false ΓÇö "Ist 1 (1111) irreduzibel ├╝ber FΓéé?" (x1.230)
+  [Nachrechnung] k10 Nr. 199 ΓÇö Euklidischer Algorithmus f├╝r Polynome / Stufe 1 ΓÇö nachgerechnet 111, Antwort 1 ΓÇö "ggT(x^3+x^2+x, x^2+x+1) ├╝ber FΓéé ΓÇö als Bitstring" (x294)
+  [Nachrechnung] k10 Nr. 199 ΓÇö Euklidischer Algorithmus f├╝r Polynome / Stufe 2 ΓÇö nachgerechnet 1, Antwort 11 ΓÇö "ggT(1, 1) ├╝ber FΓéé ΓÇö als Bitstring" (x401)
+  [Nachrechnung] k10 Nr. 199 ΓÇö Euklidischer Algorithmus f├╝r Polynome / Stufe 3 ΓÇö nachgerechnet 111, Antwort 1 ΓÇö "ggT(x^5+x^4+x^3+x^2+x+1, x^3+x^2+x) ├╝ber FΓéé ΓÇö als Bitstring" (x404)
+ERGEBNIS: FEHLGESCHLAGEN

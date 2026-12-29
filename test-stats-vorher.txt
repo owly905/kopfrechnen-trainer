@@ -1,0 +1,11 @@
+Aufgaben pro Generator und Stufe: 2.000
+Generatoren: 205 (Trick-Muster + Krypto-Techniken), nur Theorie: 3
+Aufgaben erzeugt: 1.230.000 von 1.230.000 geplant ΓÇö Dauer 4.9 s
+Unabh├ñngig nachgerechnet: 1.079.904 ΓÇö nicht pr├╝fbar: 150.096
+Kategorien geladen: k01, k02, k03, k04, k05, k06, k07, k08, k09, k10
+FEHLER: 0
+ERGEBNIS: BESTANDEN
+  [Statistik] Import am selben Tag: Serie bleibt, ΓÇ₧heuteΓÇ£ steigt um 1 ΓÇö Serie nach Import + Aufgabe am selben Tag: ist 1, erwartet 5
+  [Statistik] Import von gestern: ΓÇ₧heuteΓÇ£ = 0, erste Aufgabe erh├╢ht die Serie ΓÇö heute nach Import eines Gestern-Exports: ist 3, erwartet 0
+Statistik-Tests (stats.js): 6 ΓÇö FEHLER: 2
+GESAMT (Aufgaben + Statistik): FEHLGESCHLAGEN

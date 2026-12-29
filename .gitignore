@@ -6,3 +6,6 @@ desktop.ini
 # Editor-Reste
 *.swp
 *~
+
+# JetBrains-IDE (WebStorm/PyCharm & Co.) — Projektmetadaten gehören nicht ins Repo
+.idea/

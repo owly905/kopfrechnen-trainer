@@ -1,0 +1,156 @@
+"use strict";
+
+/* Node-Testlauf fuer den Kopfrechnen-Trainer (Befund F).
+   Laedt die Dateien exakt in der Reihenfolge, die index.html vorgibt
+   (die <script src>-Liste wird aus index.html gelesen — fehlende Dateien
+   zaehlen wie im Browser als Ladefehler/404), legt Mini-Shims fuer
+   document/localStorage/navigator an und fuehrt dann die gemeinsame
+   Prueflogik (test-pruefungen.js) aus.
+
+   Aufruf:   node tools/test.js [Anzahl Aufgaben pro Generator und Stufe]
+   Standard: 2000
+   Exit-Code 0 = bestanden, 1 = Fehler. */
+
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+
+const ROOT = path.resolve(__dirname, "..");
+const INDEX = path.join(ROOT, "index.html");
+
+/* ---------- Shims (minimal, nur was app.js/stats.js beim Laden anfassen) ---------- */
+
+function elementStub() {
+  return {
+    hidden: false,
+    textContent: "",
+    innerHTML: "",
+    value: "",
+    className: "",
+    dataset: {},
+    style: {},
+    classList: {
+      _s: new Set(),
+      add(...x) { x.forEach((c) => this._s.add(c)); },
+      remove(...x) { x.forEach((c) => this._s.delete(c)); },
+      toggle(c, f) {
+        if (f === undefined) { if (this._s.has(c)) this._s.delete(c); else this._s.add(c); }
+        else if (f) this._s.add(c); else this._s.delete(c);
+      },
+      contains(c) { return this._s.has(c); },
+    },
+    addEventListener() {},
+    removeEventListener() {},
+    appendChild(c) { return c; },
+    removeChild() {},
+    setAttribute() {},
+    getAttribute() { return null; },
+    removeAttribute() {},
+    querySelectorAll() { return []; },
+    querySelector() { return null; },
+    focus() {},
+    click() {},
+  };
+}
+
+const elCache = new Map();
+globalThis.document = {
+  documentElement: elementStub(),
+  body: elementStub(),
+  head: elementStub(),
+  getElementById(id) {
+    if (!elCache.has(id)) elCache.set(id, elementStub());
+    return elCache.get(id);
+  },
+  querySelector() { return null; },
+  querySelectorAll() { return []; },
+  createElement() { return elementStub(); },
+  createTextNode() { return { textContent: "" }; },
+  addEventListener() {},
+  removeEventListener() {},
+};
+
+class LocalStorageShim {
+  constructor() { this._m = new Map(); }
+  getItem(k) { return this._m.has(k) ? this._m.get(k) : null; }
+  setItem(k, v) { this._m.set(String(k), String(v)); }
+  removeItem(k) { this._m.delete(k); }
+  clear() { this._m.clear(); }
+  key(i) { return [...this._m.keys()][i] ?? null; }
+  get length() { return this._m.size; }
+}
+globalThis.localStorage = new LocalStorageShim();
+globalThis.alert = () => {};
+globalThis.confirm = () => true;
+/* Node hat seit v21 ein eigenes navigator-Objekt (ohne serviceWorker) —
+   dann reicht das: Die SW-Registrierung in app.js wird uebersprungen. */
+if (!globalThis.navigator) {
+  globalThis.navigator = { onLine: true, userAgent: "node-test", language: "de" };
+}
+if (!globalThis.location) {
+  globalThis.location = {
+    protocol: "http:",
+    host: "localhost",
+    hostname: "localhost",
+    origin: "http://localhost",
+    href: "http://localhost/",
+    search: "",
+    hash: "",
+  };
+}
+
+/* ---------- Skript-Liste aus index.html (Reihenfolge wie im Browser) ---------- */
+
+const html = fs.readFileSync(INDEX, "utf8");
+const srcs = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
+if (srcs.length === 0) {
+  console.error("Keine <script src=...> in index.html gefunden — Abbruch.");
+  process.exit(1);
+}
+
+const ladefehler = [];
+function lade(rel) {
+  const datei = path.join(ROOT, rel);
+  if (!fs.existsSync(datei)) {
+    ladefehler.push(`${rel} — Datei nicht gefunden (wie 404 im Browser)`);
+    return false;
+  }
+  const code = fs.readFileSync(datei, "utf8");
+  vm.runInThisContext(code, { filename: rel });   /* jede Datei als eigenes Skript: "use strict" gilt pro Datei */
+  return true;
+}
+
+for (const src of srcs) lade(src);
+lade("test-nachrechner.js");
+lade("test-pruefungen.js");
+
+if (!globalThis.PRUEF || !globalThis.NACHRECHNE) {
+  console.error("Prueflogik wurde nicht geladen (app.js oder Test-Datei abgestuerzt?). Abbruch.");
+  ladefehler.forEach((x) => console.error("  - " + x));
+  process.exit(1);
+}
+
+/* ---------- Pruefung ausfuehren ---------- */
+
+const anzahl = Number(process.argv[2]) || 2000;
+let rep = null;
+try {
+  rep = PRUEF.start({ anzahl, ladefehler });
+} catch (e) {
+  console.error("Pruefung abgestuerzt: " + (e && e.stack ? e.stack : e));
+  process.exit(1);
+}
+
+console.log(PRUEF.text(rep));
+
+/* ---------- Statistik-Tests (stats.js): Import, Serie, Reset ----------
+   Nur Node — test.html laedt sie nicht, im Browser wuerden sie das echte
+   localStorage und damit die Fortschritte des Nutzers zuruecksetzen. */
+const statsRep = require("./test-stats.js").start(ROOT);
+statsRep.fehler.forEach((x) => console.log("  " + x));
+console.log(`Statistik-Tests (stats.js): ${statsRep.anzahl} — FEHLER: ${statsRep.fehler.length}`);
+
+const bestanden =
+  rep.fehler.length === 0 && rep.ladefehler.length === 0 && statsRep.fehler.length === 0;
+console.log(`GESAMT (Aufgaben + Statistik): ${bestanden ? "BESTANDEN" : "FEHLGESCHLAGEN"}`);
+process.exit(bestanden ? 0 : 1);

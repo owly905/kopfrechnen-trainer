@@ -1,0 +1,7 @@
+Aufgaben pro Generator und Stufe: 2.000
+Generatoren: 205 (Trick-Muster + Krypto-Techniken), nur Theorie: 3
+Aufgaben erzeugt: 1.230.000 von 1.230.000 geplant ΓÇö Dauer 5 s
+Unabh├ñngig nachgerechnet: 1.079.882 ΓÇö nicht pr├╝fbar: 150.118
+Kategorien geladen: k01, k02, k03, k04, k05, k06, k07, k08, k09, k10
+FEHLER: 0
+ERGEBNIS: BESTANDEN

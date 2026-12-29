@@ -1,72 +1,93 @@
 "use strict";
 
-/* Trick-Datenbank: Erklärungen + Aufgabengeneratoren.
-   Einen neuen Trick hinzufügen → siehe DOKU.md, Abschnitt "Erweitern". */
+/* Trick-Datenbank des Curriculum (Kopfrechnen.md): Erklärungen + Muster-Generatoren.
+   Einen neuen Trick aktivieren → siehe DOKU.md, Abschnitt "Erweitern".
+   Helfer (ri, wahle, mischen) kommen aus krypto/helpers.js (bei Aufruf geladen).
+   Jeder Generator nimmt eine Stufe: 1 leicht, 2 normal, 3 schwer. */
 
-/* ---------- Helfer ---------- */
-const ri = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
-
-function mischen(arr) {
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-  return arr;
-}
-
-/* ---------- Generatoren für Trick 1 (Zahlen zerlegen) ----------
-   Jeder Generator liefert: { frage, antwort, weg } */
+/* ---------- Muster-Generatoren Trick 1 (Zahlen zerlegen) ----------
+   Rückgabe je Aufgabe: { frage, antwort, format, weg, html } */
 
 /* a) Zum nächsten Zehner auffüllen, z. B. 48 + 37 = 48 + 2 + 35 = 85 */
-function genAuffuellen() {
-  const a  = ri(2, 8) * 10 + ri(5, 9);   // Einer 5–9, "will" zum Zehner
-  const f  = 10 - (a % 10);              // Füllbetrag zum nächsten Zehner
-  const b  = ri(1, 9) * 10 + f + ri(0, 9 - f); // Einer von b ≥ f
+function genAuffuellen(stufe) {
+  let a;
+  if (stufe <= 1) { a = ri(2, 8) * 10 + ri(5, 9); }
+  else if (stufe === 2) { a = ri(10, 49) * 10 + ri(5, 9); }
+  else { a = ri(10, 99) * 10 + ri(5, 9); }
+  const f = 10 - (a % 10);                       // Füllbetrag zum nächsten Zehner
+  const b = ri(1, 9) * 10 + ri(f, 9);            // Einer von b ≥ Füllbetrag
   const rest = b - f;
   return {
     frage: `${a} + ${b}`,
     antwort: a + b,
+    format: "int",
     weg: `${a} + ${b} = ${a} + ${f} + ${rest} = ${a + f} + ${rest} = ${a + b}`,
+    html: `<p><b>Schritt für Schritt:</b> Die ${a % 10} im Einer-Feld „will“ zum nächsten Zehner:
+      Gib ihr die ${f} aus der ${b}. Übrig bleibt ${rest} — also ${a} + ${f} = ${a + f},
+      dann ${a + f} + ${rest} = ${a + b}.</p>
+      <p><b>Warum:</b> Zehner sind leichter zu addieren als krumme Einer.
+      Du tauschst eine schwer zu merkende Rechnung gegen zwei leichte.</p>`,
   };
 }
 
 /* b) Faktoren zerlegen, z. B. 7 × 26 = 7 × 20 + 7 × 6 = 182 */
-function genFaktoren() {
-  const m = ri(6, 9);            // einstelliger Faktor
-  const z = ri(2, 4);             // Zehner
-  const e = ri(1, 9);             // Einer
-  const t = z * 10 + e;           // zweistelliger Faktor (20–49)
+function genFaktoren(stufe) {
+  let m, z;
+  if (stufe <= 1) { m = ri(6, 9); z = ri(2, 4); }
+  else if (stufe === 2) { m = ri(6, 9); z = ri(5, 9); }
+  else { m = ri(11, 19); z = ri(2, 9); }
+  const e = ri(1, 9);
+  const t = z * 10 + e;
+  const weg = stufe >= 3
+    ? `${m} × ${t} = (${10} + ${m - 10}) × ${t} = ${10 * t} + ${(m - 10) * t} = ${m * t}`
+    : `${m} × ${t} = ${m} × ${z * 10} + ${m} × ${e} = ${m * z * 10} + ${m * e} = ${m * t}`;
   return {
     frage: `${m} × ${t}`,
     antwort: m * t,
-    weg: `${m} × ${t} = ${m} × ${z * 10} + ${m} × ${e} = ${m * z * 10} + ${m * e} = ${m * t}`,
+    format: "int",
+    weg,
+    html: `<p><b>Schritt für Schritt:</b> Zerlege ${stufe >= 3 ? `den ersten Faktor: ${m} = ${10} + ${m - 10},` : `den zweiten Faktor: ${t} = ${z * 10} + ${e},`}
+      multipliziere beide Teile einzeln und addiere: ${weg}.</p>
+      <p><b>Warum:</b> Distributivgesetz a · (b + c) = a·b + a·c — als Kopfrecher nutzt du es rückwärts:
+      Statt einer schweren Rechnung zwei leichte.</p>`,
   };
 }
 
 /* c) Günstige Paare suchen, z. B. 125 + 47 + 75 = 200 + 47 = 247 */
-function genPaare() {
-  const summe = ri(0, 1) === 0 ? 100 : 200;
-  const nice =
-    summe === 100
-      ? [15, 25, 35, 45, 55, 65, 75, 85]
-      : [105, 115, 125, 135, 145, 155, 175];
-  const a = nice[ri(0, nice.length - 1)];
-  const c = summe - a;            // ergänzt a zur runden Summe
-  const b = ri(16, 89);           // Mittelteil
+function paar(summe) {
+  const a = ri(1, summe / 10 - 1) * 10 + 5;      // endet auf 5, Partner endet auf 5
+  return [a, summe - a];
+}
+
+function genPaare(stufe) {
+  if (stufe >= 3) {
+    /* zwei Paare, vier Summanden */
+    const s1 = ri(1, 2) * 100, s2 = ri(1, 2) * 100;
+    const [a1, b1] = paar(s1), [a2, b2] = paar(s2);
+    return {
+      frage: mischen([a1, b1, a2, b2]).join(" + "),
+      antwort: s1 + s2,
+      format: "int",
+      weg: `${a1} + ${b1} = ${s1}, ${a2} + ${b2} = ${s2}, zusammen ${s1} + ${s2} = ${s1 + s2}`,
+      html: `<p><b>Schritt für Schritt:</b> Such zuerst die Paare, die runde Werte ergeben:
+        ${a1} + ${b1} = ${s1} und ${a2} + ${b2} = ${s2}. Dann ${s1} + ${s2} = ${s1 + s2}.</p>
+        <p><b>Warum:</b> Die Reihenfolge ist dir frei (Kommutativgesetz) —
+        greif dir zuerst die runden Werte, die die Zahlen dir anbieten.</p>`,
+    };
+  }
+  const summe = ri(1, stufe === 1 ? 2 : 4) * 100;
+  const [a, c] = paar(summe);
+  const b = ri(16, 89);
   return {
     frage: mischen([a, b, c]).join(" + "),
     antwort: summe + b,
+    format: "int",
     weg: `${a} + ${c} = ${summe}, dann ${summe} + ${b} = ${summe + b}`,
+    html: `<p><b>Schritt für Schritt:</b> ${a} und ${c} ergeben zusammen ${summe}.
+      Dann ${summe} + ${b} = ${summe + b}.</p>
+      <p><b>Warum:</b> Erst Paare suchen, die zusammen einen runden Wert ergeben,
+      dann den Rest dazugeben — Reihenfolge frei wählbar (Kommutativgesetz).</p>`,
   };
-}
-
-/* Eine Runde = 8 Aufgaben: 3 × auffüllen, 3 × Faktoren, 2 × Paare, gemischt */
-function rundeTrick1() {
-  return mischen([
-    genAuffuellen(), genAuffuellen(), genAuffuellen(),
-    genFaktoren(), genFaktoren(), genFaktoren(),
-    genPaare(), genPaare(),
-  ]);
 }
 
 /* ---------- Die 6 Tricks des Curriculum (aus Kopfrechnen.md) ---------- */
@@ -75,7 +96,11 @@ const TRICKS = [
     id: 1,
     titel: "Zahlen zerlegen",
     status: "aktiv",
-    runde: rundeTrick1,
+    muster: [
+      { key: "a", name: "Zehner auffüllen", gen: genAuffuellen },
+      { key: "b", name: "Faktoren zerlegen", gen: genFaktoren },
+      { key: "c", name: "Günstige Paare", gen: genPaare },
+    ],
     html: `
       <p><b>Idee:</b> Du zerlegst eine Zahl in bequemere Stücke — am besten so,
       dass Zehner, Hunderter oder günstige Faktoren entstehen. Drei Richtungen:</p>
