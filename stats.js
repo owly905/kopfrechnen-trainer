@@ -11,6 +11,7 @@ const EINST = Object.assign(
     adaptiv: true,               /* Schwierigkeit automatisch */
     stufe: 2,                    /* feste Stufe, wenn adaptiv aus: 1|2|3 */
     nurDrei: false,              /* Krypto-Runde: nur ★★★-Techniken */
+    freiesUeben: false,          /* Lernpfad aus: alle Techniken frei */
   },
   JSON.parse(localStorage.getItem("kr.settings") || "{}")
 );
@@ -33,7 +34,20 @@ const STATS = (() => {
   function speichern() { localStorage.setItem(KEY, JSON.stringify(daten)); }
 
   function eintrag(k) {
-    return daten.t[k] || (daten.t[k] = { n: 0, r: 0, ema: null, zeiten: [], letzte: null });
+    return daten.t[k] || (daten.t[k] = { n: 0, r: 0, ema: null, zeiten: [], letzte: null, stufe: 1, folge: 0 });
+  }
+
+  /* Lernpfad: alte Einträge (ohne stufe/folge) übernehmen — Stufe aus der
+     bisherigen Klassifikation ableiten, Folge bei 0 starten. */
+  function normalisieren() {
+    Object.keys(daten.t).forEach((k) => {
+      const e = daten.t[k];
+      if (!Number.isInteger(e.stufe) || e.stufe < 1 || e.stufe > 3) {
+        const kl = klassifikation(k);
+        e.stufe = e.n === 0 ? 1 : kl === "sicher" ? 3 : kl === "schwach" ? 1 : 2;
+      }
+      e.folge = Number.isInteger(e.folge) ? e.folge : 0;
+    });
   }
 
   /* Tageswechsel nachtragen: „heute" auf 0 setzen, wenn seit der letzten
@@ -58,6 +72,14 @@ const STATS = (() => {
     if (ok) e.r++;
     /* EMA: letzte Antworten zählen stärker (α = 0,25) */
     e.ema = e.ema === null ? (ok ? 1 : 0) : e.ema + 0.25 * ((ok ? 1 : 0) - e.ema);
+    /* Lernpfad (nur Krypto-Techniken, adaptiv): 3 Richtige in Folge = Stufe
+       hoch, 2 Falsche in Folge = Stufe runter. Curriculum (t…) behält
+       seine klassifikationsbasierte Stufe. */
+    if (EINST.adaptiv && /^k\d\d:/.test(k)) {
+      e.folge = ok ? (e.folge > 0 ? e.folge + 1 : 1) : (e.folge < 0 ? e.folge - 1 : -1);
+      if (e.folge >= 3) { e.stufe = Math.min(3, e.stufe + 1); e.folge = 0; }
+      else if (e.folge <= -2) { e.stufe = Math.max(1, e.stufe - 1); e.folge = 0; }
+    }
     if (zeitSek != null) {
       e.zeiten.push(Math.round(zeitSek * 10) / 10);
       if (e.zeiten.length > 10) e.zeiten.shift();
@@ -76,14 +98,26 @@ const STATS = (() => {
     return "sicher";
   }
 
-  /* Stufe 1 leicht / 2 normal / 3 schwer – adaptiv nach Beherrschung */
+  /* Stufe 1 leicht / 2 normal / 3 schwer.
+     Krypto-Techniken (Lernpfad): gespeicherte Stufe pro Technik, neue
+     Techniken starten auf 1 (leicht). Curriculum: adaptiv nach Klassifikation. */
   function stufe(k) {
     if (!EINST.adaptiv) return EINST.stufe;
+    if (/^k\d\d:/.test(k)) {
+      const e = daten.t[k];
+      return e && Number.isInteger(e.stufe) ? e.stufe : 1;
+    }
     switch (klassifikation(k)) {
       case "schwach": return 1;
       case "sicher": return 3;
       default: return 2;
     }
+  }
+
+  /* Lernpfad-Freischaltung: beherrscht ab 5 Aufgaben und EMA >= 75 % */
+  function beherrscht(k) {
+    const e = daten.t[k];
+    return !!e && e.n >= 5 && e.ema != null && e.ema >= 0.75;
   }
 
   /* Auswahlgewicht: Schwächen öfter (× Faktor), mal Prioritäts-Basis */
@@ -101,7 +135,15 @@ const STATS = (() => {
     return e && e.n > 0 ? e.ema : null;
   }
 
-  function exportieren() { return JSON.stringify(daten); }
+  function exportieren() {
+    /* Der Export enthält auch den Lernpfad-Zustand (kr.lernpfad). In
+       vm-Kontexten ohne lernpfad.js (Statistik-Tests) entfällt das Feld. */
+    const roh = Object.assign({}, daten);
+    if (typeof LERNPFAD !== "undefined" && LERNPFAD && LERNPFAD.exportieren) {
+      roh.lernpfad = LERNPFAD.exportieren();
+    }
+    return JSON.stringify(roh);
+  }
 
   function importieren(json) {
     const neu = JSON.parse(json);
@@ -114,6 +156,7 @@ const STATS = (() => {
       e.ema = typeof e.ema === "number" ? e.ema : null;
       e.zeiten = Array.isArray(e.zeiten) ? e.zeiten : [];
       e.letzte = typeof e.letzte === "string" ? e.letzte : null;
+      /* stufe/folge fehlen in alten Exporten — werden gleich abgeleitet */
     });
     /* Nacharbeit 1: Quelle ist neu.serie.letzter — die zwei Zugriffe auf
        "letzte" lasen undefined, wodurch nach jedem Import das Serien-Datum
@@ -124,11 +167,19 @@ const STATS = (() => {
     };
     neu.heute = Number(neu.heute) || 0;
     neu.gesamt = Number(neu.gesamt) || 0;
+    const lp = neu.lernpfad;
+    delete neu.lernpfad;
     daten = neu;
+    normalisieren();
     speichern();
     /* Nacharbeit 1: Tageswechsel nachtragen — bei einem Export von gestern
        muss "heute" sofort 0 zeigen, nicht erst nach der ersten Aufgabe. */
     tagPruefen();
+    /* Lernpfad mit übernehmen (neue Exporte). Alte Exporte ohne das Feld
+       lassen den vorhandenen Lernpfad unangetastet. */
+    if (lp && typeof LERNPFAD !== "undefined" && LERNPFAD && LERNPFAD.importieren) {
+      LERNPFAD.importieren(lp);
+    }
   }
 
   function zuruecksetzen() {
@@ -137,10 +188,11 @@ const STATS = (() => {
   }
 
   tagPruefen();   /* App-Start: Tageswechsel nachtragen (nur „heute" zurücksetzen) */
+  normalisieren();   /* alte Einträge: stufe/folge ableiten */
 
   return {
     get daten() { return daten; },   /* Befund A.7: immer das aktuelle Objekt */
-    aktualisieren, klassifikation, stufe, gewicht, beherrschung,
+    aktualisieren, klassifikation, stufe, gewicht, beherrschung, beherrscht,
     exportieren, importieren, zuruecksetzen,
   };
 })();

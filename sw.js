@@ -6,13 +6,15 @@
 
 /* Befund A.5: Cache-Version für V2; stats.js und alle vorhandenen
    krypto-Dateien vorab speichern (nur existierende Dateien — addAll
-   scheitert sonst komplett). k11–k16 kommen später dazu. */
-const CACHE = "kopfrechnen-v2";
+   scheitert sonst komplett). k11–k16 kommen später dazu.
+   Lernpfad (V3): lernpfad.js dazugekommen, CACHE einmalig erhöht. */
+const CACHE = "kopfrechnen-v3";
 const DATEIEN = [
   "./",
   "index.html",
   "styles.css",
   "tricks.js",
+  "lernpfad.js",
   "stats.js",
   "app.js",
   "manifest.webmanifest",

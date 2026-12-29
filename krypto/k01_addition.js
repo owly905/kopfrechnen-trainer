@@ -2,6 +2,14 @@
 
 /* Kategorie 1: Addition und Subtraktion (Techniken 1–14 aus Kopfrechnen_Kryptographie.md) */
 
+/* ---------- Schritte für Station 1 (Etappe 2) ----------
+   Jeder Schritt nennt genau eine kleine Rechnung mit Zwischenergebnis.
+   Die Helfer schrittUebertragAdd / schrittLehnSub (helpers.js) schreiben
+   Überträge und geliehene Zehner mit Stellennamen aus. Gleichungen
+   verketten nur EINEN Operatortyp, damit der Test sie unabhängig
+   nachrechnen kann. nr nennt die Technik, die der Schritt benutzt —
+   nur frühere Lernpfad-Techniken oder die eigene. */
+
 KRYPTO_KATS.push({
   id: "k01",
   titel: "1. Addition und Subtraktion",
@@ -9,10 +17,18 @@ KRYPTO_KATS.push({
     {
       nr: 1, titel: "Addition durch Ausgleich", prio: 3,
       gen(stufe) {
-        const d = stufe >= 3 ? ri(1, 9) : ri(1, 4);
+        /* Passung: es fehlen nur 1–4 (nie 9 wie „421 → 430"), und a ist
+           die Zahl, die näher an der nächsten runden Zahl liegt — sonst
+           wäre b die zu füllende Zahl (b glatt ausgeschlossen, Abstand 0). */
+        const d = ri(1, 4);
         const runder = (stufe <= 2 ? ri(2, 9) : ri(11, 60)) * 10;
         const a = runder - d;
-        const b = stufe === 1 ? ri(11, 89) : ri(11, 89) * (stufe === 2 ? 10 : 1) + (stufe === 2 ? ri(0, 9) : 0);
+        let b;
+        do {
+          b = stufe === 1 ? ri(11, 89)
+            : stufe === 2 ? ri(11, 89) * 10 + ri(0, 9)
+            : ri(11, 89);
+        } while ((10 - b % 10) % 10 < d);
         const gross = runder + b;
         return {
           frage: `${a} + ${b}`,
@@ -23,6 +39,12 @@ KRYPTO_KATS.push({
             (${a} → ${runder}), rechne ${runder} + ${b} = ${gross} und nimm die ${d} am Ende wieder weg.</p>
             <p><b>Warum:</b> Runde Zwischenwerte sind im Kopf viel leichter zu halten —
             der Ausgleich ist nur Buchhaltung mit ±${d}.</p>`,
+          schritte: [
+            { text: `${a} ist nah an ${runder}. Es fehlen ${d}.`, nr: 1 },
+            schrittUebertragAdd({ text: `${runder} + ${b} = ${gross}` }, runder, b),
+            schrittLehnSub({ text: `${d} waren zu viel: ${gross} − ${d} = ${a + b}` }, gross, d),
+            { text: `Ergebnis: ${a + b}` },
+          ],
         };
       },
       html: `<p>Einen Summanden zur nächsten runden Zahl auffüllen, den Betrag am Ende abziehen.</p>
@@ -33,10 +55,10 @@ KRYPTO_KATS.push({
     {
       nr: 2, titel: "Subtraktion durch Ausgleich", prio: 3,
       gen(stufe) {
-        const a = stufe <= 1 ? ri(21, 99) : ri(110, 999);
         if (stufe >= 3) {
+          const a = ri(110, 999);
           const z = ri(1, 9) * 10, d = ri(1, 9);
-          const b = z + d / 10;                 // z. B. 70 + 0,3 = 70,3
+          const b = z - d / 10;                 // z. B. 70 − 0,3 = 69,7
           return {
             frage: `${a} − ${dezi(b)}`,
             antwort: +(a - b).toFixed(1),
@@ -47,11 +69,22 @@ KRYPTO_KATS.push({
               ${a - z} + ${dezi(d / 10)} = ${deziFix(a - b, 1)}.</p>
               <p><b>Warum:</b> Statt „krummer“ Subtrahender lieber eine runde Zahl abziehen
               und den Unterschied korrigieren.</p>`,
+            schritte: [
+              { text: `${dezi(b)} ist nah an ${z}. Rechne mit ${z}.`, nr: 2 },
+              schrittLehnSub({ text: `${a} − ${z} = ${a - z}` }, a, z),
+              { text: `${dezi(d / 10)} zurückgeben: ${a - z} + ${dezi(d / 10)} = ${deziFix(a - b, 1)}` },
+              { text: `Ergebnis: ${deziFix(a - b, 1)}` },
+            ],
           };
         }
+        /* Passung: Subtrahend b liegt d ≤ 4 unter der runden Zahl; a über
+           der runden Zahl, damit a − rund (Zwischenschritt) und a − b
+           (Ergebnis) nie negativ sind — negative Zahlen kommen erst mit
+           Technik 12. */
         const d = ri(1, 4);
         const rund = ri(2, 9) * 10;
         const b = rund - d;                     // z. B. 68 = 70 − 2
+        const a = stufe <= 1 ? ri(rund + 1, 99) : ri(rund + 1, 999);
         return {
           frage: `${a} − ${b}`,
           antwort: a - b,
@@ -60,6 +93,12 @@ KRYPTO_KATS.push({
           html: `<p>Die ${b} liegt ${d} unter der runden ${rund}: Zieh stattdessen ${rund} ab
             (${a} − ${rund} = ${a - rund}) und gib die ${d} zurück: ${a - rund} + ${d} = ${a - b}.</p>
             <p><b>Warum:</b> Subtrahieren von runden Zahlen ist schnell — der Ausgleich ist einfache Addition.</p>`,
+          schritte: [
+            { text: `${b} ist nah an ${rund}. Rechne mit ${rund} — das sind ${d} zu viel.`, nr: 2 },
+            schrittLehnSub({ text: `${a} − ${rund} = ${a - rund}` }, a, rund),
+            schrittUebertragAdd({ text: `${d} zurückgeben: ${a - rund} + ${d} = ${a - b}` }, a - rund, d),
+            { text: `Ergebnis: ${a - b}` },
+          ],
         };
       },
       html: `<p>Den Subtrahenden zur nächsten runden Zahl aufrunden, den Unterschied wieder dazugeben.</p>
@@ -72,19 +111,42 @@ KRYPTO_KATS.push({
       gen(stufe) {
         const z = stufe === 1 ? 2 : 3;         // Stellen
         const a = ri(10 ** (z - 1) + 1, 10 ** z - 1);
-        const b = ri(10 ** (z - 1) + 1, 10 ** z - 1);
-        const h = Math.floor(b / 100) * 100, z0 = Math.floor(b / 10) % 10 * 10, e = b % 10;
-        const teile = b === h + z0 + e ? [h, z0, e].filter((x) => x > 0) : [b];
+        /* b zerlegen — ist b ein einzelner runder Block (z. B. 70), zerlege
+           stattdessen a: 79 + 70 wäre sonst EIN Schritt mit großem Übertrag,
+           so wird es 70 + 70 = 140, dann 140 + 9 = 149. */
+        const bloecke = (x) => [Math.floor(x / 100) * 100, Math.floor(x / 10) % 10 * 10, x % 10]
+          .filter((v) => v > 0);
+        let b;
+        do { b = ri(10 ** (z - 1) + 1, 10 ** z - 1); }
+        while (bloecke(b).length === 1 && bloecke(a).length === 1);   /* 40 + 50 vermeiden */
+        const teileB = bloecke(b), teileA = bloecke(a);
+        const nutzeA = teileB.length === 1 && teileA.length > 1;
+        const teile = nutzeA ? teileA : teileB;
+        const basis = nutzeA ? b : a;
+        const schritte = [];
+        if (teile.length > 1) schritte.push({ text: `${nutzeA ? a : b} zerlegen: ${teile.join(" + ")}.`, nr: 3 });
+        let aktuell = basis;
+        teile.forEach((teil) => {
+          schritte.push(schrittUebertragAdd({ text: `${aktuell} + ${teil} = ${aktuell + teil}` }, aktuell, teil));
+          aktuell += teil;
+        });
+        schritte.push({ text: `Ergebnis: ${a + b}` });
+        const kette = `${basis} + ${teile[0]} = ${basis + teile[0]}` +
+          teile.slice(1).map((t, i) => `, + ${t} = ${basis + teile.slice(0, i + 2).reduce((x, y) => x + y, 0)}`).join("");
         return {
           frage: `${a} + ${b}`,
           antwort: a + b,
           format: "int",
-          weg: `${a} + ${b} = ${a} + ${teile.join(" + ")} = ${a + teile.reduce((x, y) => x + y, 0)}` +
-            (teile.length > 1 ? ` — schrittweise: ${teile.map((t, i) => a + teile.slice(0, i + 1).reduce((x, y) => x + y, 0)).join(" → ")}` : ""),
-          html: `<p>Zerlege ${b} in ${teile.join(" + ")} und addiere von links nach rechts:
-            ${teile.map((t, i) => `${a + teile.slice(0, i + 1).reduce((x, y) => x + y, 0)}`).join(" → ")}</p>
+          weg: `${a} + ${b} = ${basis} + ${teile.join(" + ")} = ${a + b}` +
+            (teile.length > 1 ? ` — schrittweise: ${kette}` : ""),
+          html: nutzeA
+            ? `<p>${a} zerlegen in ${teile.join(" + ")} und stufenweise zu ${b} addieren: ${kette}.</p>
+            <p><b>Warum:</b> Stelle für Stelle bleibt der Zwischenwert klein —
+            nichts muss gleichzeitig im Kopf gehalten werden.</p>`
+            : `<p>Zerlege ${b} in ${teile.join(" + ")} und addiere von links nach rechts: ${kette}.</p>
             <p><b>Warum:</b> Stelle für Stelle bleibt der Zwischenwert klein —
             nichts muss gleichzeitig im Kopf gehalten werden.</p>`,
+          schritte,
         };
       },
       html: `<p>Die zweite Zahl in Hunderter, Zehner und Einer zerlegen und stufenweise addieren.</p>
@@ -99,6 +161,14 @@ KRYPTO_KATS.push({
         let b = ri(10 ** (z - 1), a - 1);
         const h = Math.floor(b / 100) * 100, z0 = Math.floor(b / 10) % 10 * 10, e = b % 10;
         const teile = [h, z0, e].filter((x) => x > 0);
+        const schritte = [];
+        if (teile.length > 1) schritte.push({ text: `${b} zerlegen: ${teile.join(" + ")}.`, nr: 4 });
+        let aktuell = a;
+        teile.forEach((teil) => {
+          schritte.push(schrittLehnSub({ text: `${aktuell} − ${teil} = ${aktuell - teil}` }, aktuell, teil));
+          aktuell -= teil;
+        });
+        schritte.push({ text: `Ergebnis: ${a - b}` });
         return {
           frage: `${a} − ${b}`,
           antwort: a - b,
@@ -108,6 +178,7 @@ KRYPTO_KATS.push({
             ${teile.map((t, i) => `${a - teile.slice(0, i + 1).reduce((x, y) => x + y, 0)}`).join(" → ")}</p>
             <p><b>Sonderfall:</b> Wenn ein Schritt die Einer „durchbricht“ (z. B. 4 − 6),
             zuerst die Zehner abziehen und die Einer zuletzt.</p>`,
+          schritte,
         };
       },
       html: `<p>Die zweite Zahl blockweise abziehen: erst Hunderter, dann Zehner, dann Einer.</p>
@@ -117,10 +188,29 @@ KRYPTO_KATS.push({
     {
       nr: 5, titel: "Ergänzung zur nächsten Zehnerzahl", prio: 3,
       gen(stufe) {
-        let a, ziel;
-        if (stufe <= 1) { a = ri(11, 89); ziel = 100; }
-        else if (stufe === 2) { a = ri(101, 899); ziel = 1000; }
-        else { a = ri(101, 989); ziel = Math.floor(a / 100) * 100 + 100; }
+        /* Passung: a nicht glatt — bei 40 + ? = 100 wäre der erste
+           Ergänzungs-Sprung 0 und der Weg degeneriert (40 + 60 = 100 sieht
+           man direkt, braucht die Technik nicht). */
+        let a;
+        do {
+          a = stufe <= 1 ? ri(11, 89) : stufe === 2 ? ri(101, 899) : ri(101, 989);
+        } while (a % 10 === 0);
+        const ziel = stufe <= 1 ? 100 : stufe === 2 ? 1000 : Math.floor(a / 100) * 100 + 100;
+        const schritte = [{ text: `Gesucht: was fehlt von ${a} bis ${ziel}?`, nr: 5 }];
+        const f = (10 - (a % 10)) % 10;         /* Sprung zum nächsten Zehner */
+        let aktuell = a;
+        schritte.push(schrittUebertragAdd({ text: `${a} + ${f} = ${a + f}` }, a, f));
+        aktuell += f;
+        const sprung = (100 - (aktuell % 100)) % 100;   /* Sprung zum nächsten Hunderter */
+        if (sprung) {
+          schritte.push(schrittUebertragAdd({ text: `${aktuell} + ${sprung} = ${aktuell + sprung}` }, aktuell, sprung));
+          aktuell += sprung;
+        }
+        const rest = ziel - aktuell;            /* Rest ist ein Vielfaches von 100 */
+        if (rest > 0) {
+          schritte.push(schrittUebertragAdd({ text: `${aktuell} + ${rest} = ${ziel}` }, aktuell, rest));
+        }
+        schritte.push({ text: `Ergebnis: ${ziel - a}` });
         return {
           frage: `${a} + ? = ${ziel}`,
           antwort: ziel - a,
@@ -130,6 +220,7 @@ KRYPTO_KATS.push({
             Schneller Weg: erst auf den nächsten Zehner (${Math.ceil(a / 10) * 10}, also ${10 - (a % 10)} dazugeben),
             dann in Hunderter-Schritten bis ${ziel} — hier insgesamt ${ziel - a}.</p>
             <p><b>Warum:</b> Ergänzen („was fehlt?“) ist im Kopf oft schneller als Abziehen.</p>`,
+          schritte,
         };
       },
       html: `<p>Was fehlt bis zur nächsten runden Zahl? Ergänzen statt abziehen.</p>
@@ -145,6 +236,15 @@ KRYPTO_KATS.push({
         const zehner = stufe <= 2 ? ri(1, 9) * 10 : ri(1, 89);
         const rest = ri(1, 9);
         const a = b + f + zehner + rest;
+        const schritte = [
+          { text: `${b} + ${f} = ${b + f} (nächster Zehner, von ${b} hochgezählt)`, nr: 6 },
+        ];
+        let aktuell = b + f;
+        schritte.push(schrittUebertragAdd({ text: `${aktuell} + ${zehner} = ${aktuell + zehner}` }, aktuell, zehner));
+        aktuell += zehner;
+        schritte.push(schrittUebertragAdd({ text: `${aktuell} + ${rest} = ${aktuell + rest}` }, aktuell, rest));
+        schritte.push({ text: `Zusammen: ${f} + ${zehner} + ${rest} = ${f + zehner + rest}` });
+        schritte.push({ text: `Ergebnis: ${a - b}` });
         return {
           frage: `${a} − ${b}`,
           antwort: a - b,
@@ -154,6 +254,7 @@ KRYPTO_KATS.push({
             +${zehner} auf ${b + f + zehner}, +${rest} auf ${a}.
             Die Differenz ist ${f} + ${zehner} + ${rest} = ${f + zehner + rest}.</p>
             <p><b>Warum:</b> Hochzählen in runden Schritten vermeidet das Abziehen mit Übertrag.</p>`,
+          schritte,
         };
       },
       html: `<p>Vom Subtrahenden in bequemen Schritten zum Minuenden hochzählen — die Schritte ergeben die Differenz.</p>
@@ -176,6 +277,11 @@ KRYPTO_KATS.push({
             Dann nur noch ${s} + ${b} = ${s + b}.</p>
             <p><b>Warum:</b> Die Reihenfolge der Addition ist frei (Kommutativ- und Assoziativgesetz) —
             nutze sie, um zuerst runde Werte zu bilden.</p>`,
+          schritte: [
+            { text: `Paar suchen: ${a} + ${c} = ${s}.`, nr: 7 },
+            schrittUebertragAdd({ text: `${s} + ${b} = ${s + b}` }, s, b),
+            { text: `Ergebnis: ${s + b}` },
+          ],
         };
       },
       html: `<p>Bei Summen zuerst Paare suchen, die zusammen einen runden Wert ergeben.</p>
@@ -189,6 +295,13 @@ KRYPTO_KATS.push({
         const k = stufe <= 1 ? 2 : stufe === 2 ? 3 : 4;
         const n = 10 ** k - 1;
         const b = ri(10 ** (k - 1), n - 1);
+        const ziffern = String(b).split("").map(Number);
+        const stellenNamen = ["Einer", "Zehner", "Hunderter", "Tausender"];
+        const schritte = [{ text: `Jede Ziffer von 9 abziehen:`, nr: 8 }];
+        ziffern.forEach((z, i) => {
+          schritte.push({ text: `${stellenNamen[k - 1 - i]}: 9 − ${z} = ${9 - z}` });
+        });
+        schritte.push({ text: `Ergebnis: ${n - b}` });
         return {
           frage: `${n} − ${b}`,
           antwort: n - b,
@@ -197,6 +310,7 @@ KRYPTO_KATS.push({
           html: `<p>Bei ${n} − ${b} ziehst du jede Ziffer einzeln von 9 ab:
             ${String(b).split("").map((z) => `9−${z}=${9 - z}`).join(", ")} — Ergebnis ${n - b}, ganz ohne Übertrag.</p>
             <p><b>Warum:</b> 9 minus eine Ziffer erzeugt nie einen Übertrag — deshalb funktioniert das Ziffer für Ziffer.</p>`,
+          schritte,
         };
       },
       html: `<p>Zahl aus lauter Neunen minus eine kleinere Zahl: jede Ziffer einzeln von 9 abziehen.</p>
@@ -209,6 +323,21 @@ KRYPTO_KATS.push({
         const k = stufe <= 1 ? 2 : stufe === 2 ? 3 : 4;
         const n = 10 ** k;
         const b = ri(10 ** (k - 1), n - 1);
+        const stellenNamen = ["Einer", "Zehner", "Hunderter", "Tausender"];
+        const ziffern = String(b).split("").map(Number);
+        const nk = n - 1 - b;
+        /* Bekannte Technik (8) ausschreiben, der Name bleibt am ersten
+           Schritt; die Ziffern kommen einzeln — 100 − 77 → 99 − 77,
+           Zehner 2, Einer 2, zusammen 22, dann +1. */
+        const schritte = [
+          { text: `Erst das Neunerkomplement: ${n - 1} − ${b}, jede Ziffer von 9 abziehen.`, nr: 8 },
+        ];
+        ziffern.forEach((z, i) => {
+          schritte.push({ text: `${stellenNamen[k - 1 - i]}: 9 − ${z} = ${9 - z}` });
+        });
+        schritte.push({ text: `Zusammen: ${nk}` });
+        schritte.push({ text: `Dann 1 dazu: ${nk} + 1 = ${n - b}` });
+        schritte.push({ text: `Ergebnis: ${n - b}` });
         return {
           frage: `${n} − ${b}`,
           antwort: n - b,
@@ -217,6 +346,7 @@ KRYPTO_KATS.push({
           html: `<p>Erst Neunerkomplement: ${n - 1} − ${b} = ${n - 1 - b}
             (jede Ziffer von 9 abziehen). Dann +1: ${n - 1 - b} + 1 = ${n - b}.</p>
             <p><b>Warum:</b> 10^k − b = (10^k − 1 − b) + 1 — die Eins wandert als letzter Schritt.</p>`,
+          schritte,
         };
       },
       html: `<p>Zehnerpotenz minus Zahl = Neunerkomplement plus 1.</p>
@@ -254,9 +384,19 @@ KRYPTO_KATS.push({
       nr: 11, titel: "Konstante Differenz", prio: 3,
       gen(stufe) {
         const z = stufe <= 1 ? 2 : 3;
-        let b = ri(10 ** (z - 1) + 1, 10 ** z - 11);
+        /* Passung: b nicht schon glatt — 79 − 50 braucht die Technik nicht.
+           b endet also auf 1–9, f = 10 − (b % 10) ist 1–9. */
+        let b;
+        do { b = ri(10 ** (z - 1) + 1, 10 ** z - 11); } while (b % 10 === 0);
         const f = 10 - (b % 10);                 // b auf glatten Zehner schieben
-        let a = ri(b + 11, 10 ** z + f - 1);
+        const a = ri(b + 11, 10 ** z + f - 1);
+        const schritte = [
+          { text: `Beide Zahlen um ${f} erhöhen — die Differenz bleibt gleich.`, nr: 11 },
+          schrittUebertragAdd({ text: `${a} + ${f} = ${a + f}` }, a, f),
+          schrittUebertragAdd({ text: `${b} + ${f} = ${b + f}` }, b, f),
+          schrittLehnSub({ text: `${a + f} − ${b + f} = ${a - b}` }, a + f, b + f),
+          { text: `Ergebnis: ${a - b}` },
+        ];
         return {
           frage: `${a} − ${b}`,
           antwort: a - b,
@@ -266,6 +406,7 @@ KRYPTO_KATS.push({
             Die Differenz bleibt gleich, aber ${b + f} ist ein glatter Zehner:
             ${a + f} − ${b + f} = ${a - b}.</p>
             <p><b>Warum:</b> (a + f) − (b + f) = a − b — Verschiebung ändert die Differenz nicht.</p>`,
+          schritte,
         };
       },
       html: `<p>Auf beiden Seiten dieselbe Zahl addieren, bis der Subtrahend glatt ist.</p>
@@ -280,6 +421,7 @@ KRYPTO_KATS.push({
         const b = ri(2, stufe <= 2 ? 30 : 90);
         if (m === 1) {
           const gross = Math.max(a, b), klein = Math.min(a, b);
+          const gleich = gross === klein;
           return {
             frage: `−${klein} + ${gross}`,
             antwort: gross - klein,
@@ -288,16 +430,29 @@ KRYPTO_KATS.push({
             html: `<p>„Minus ${klein}“ und „plus ${gross}“: Es bleibt ${gross} − ${klein} = ${gross - klein} übrig.
               Vorzeichenregeln: gleiche Vorzeichen addieren, verschiedene subtrahieren,
               Vorzeichen des Betragsgrößeren behalten.</p>`,
+            schritte: [
+              { text: gleich
+                ? `−${klein} + ${gross}: die Beträge sind gleich — es bleibt 0.`
+                : `−${klein} + ${gross}: verschiedene Beträge — ${gross} ist der größere, das Ergebnis ist positiv.`, nr: 12 },
+              schrittLehnSub({ text: `${gross} − ${klein} = ${gross - klein}` }, gross, klein),
+              { text: `Ergebnis: ${gross - klein}` },
+            ],
           };
         }
         if (m === 2) {
+          const klein = Math.min(a, b), gross = klein === Math.max(a, b) ? klein + 1 : Math.max(a, b);
           return {
-            frage: `${Math.min(a, b)} − ${Math.max(a, b)}`,
-            antwort: Math.min(a, b) - Math.max(a, b),
+            frage: `${klein} − ${gross}`,
+            antwort: klein - gross,
             format: "int",
-            weg: `${Math.min(a, b)} − ${Math.max(a, b)} = −(${Math.max(a, b) - Math.min(a, b)}) = ${Math.min(a, b) - Math.max(a, b)}`,
-            html: `<p>Kleinere minus größere Zahl: das Ergebnis ist negativ, Betrag ${Math.max(a, b) - Math.min(a, b)}.
+            weg: `${klein} − ${gross} = −(${gross} − ${klein}) = ${klein - gross}`,
+            html: `<p>Kleinere minus größere Zahl: das Ergebnis ist negativ, Betrag ${gross - klein}.
               Minuszahl eintippen mit der Taste „−“.</p>`,
+            schritte: [
+              { text: `${klein} − ${gross}: die größere Zahl wird abgezogen — das Ergebnis ist negativ.`, nr: 12 },
+              schrittLehnSub({ text: `Beträge: ${gross} − ${klein} = ${gross - klein}` }, gross, klein),
+              { text: `Ergebnis: −${gross - klein}` },
+            ],
           };
         }
         return {
@@ -307,6 +462,11 @@ KRYPTO_KATS.push({
           weg: `−${a} − ${b} = −(${a} + ${b}) = ${-(a + b)}`,
           html: `<p>Beide Summanden negativ: Beträge addieren (${a} + ${b} = ${a + b}),
             Vorzeichen minus behalten: ${-(a + b)}.</p>`,
+          schritte: [
+            { text: `−${a} − ${b}: beides minus — Beträge addieren, das minus bleibt.`, nr: 12 },
+            schrittUebertragAdd({ text: `${a} + ${b} = ${a + b}` }, a, b),
+            { text: `Ergebnis: −${a + b}` },
+          ],
         };
       },
       html: `<p>Gleiche Vorzeichen: Beträge addieren. Verschiedene: Beträge subtrahieren, Vorzeichen des größeren Betrags.</p>
@@ -328,6 +488,11 @@ KRYPTO_KATS.push({
           html: `<p>Die beiden Zahlen liegen symmetrisch um ${base} (${base - d} und ${base + d}).
             Differenzen heben sich auf: 2 × ${base} = ${2 * base}.</p>
             <p><b>Warum:</b> (m − d) + (m + d) = 2m — Abweichungen nach oben und unten kompensieren sich.</p>`,
+          schritte: [
+            { text: `${base - d} und ${base + d} liegen symmetrisch um ${base} — beide ${d} daneben, einmal minus, einmal plus.`, nr: 13 },
+            schrittUebertragAdd({ text: `Die Abweichungen heben sich auf: ${base} + ${base} = ${2 * base}` }, base, base),
+            { text: `Ergebnis: ${2 * base}` },
+          ],
         };
       },
       html: `<p>Zwei Zahlen symmetrisch um eine runde Zahl: doppelter Mittelwert.</p>
@@ -353,6 +518,11 @@ KRYPTO_KATS.push({
             Das ist die unscharfe Antwort — für die Größenordnung, nicht fürs Ergebnis.</p>
             <p><b>Sonderfall:</b> Rundest du beide nach oben, liegt der Überschlag über dem wahren Wert
             (${a + b} exakt) — für Abschätzungen in der Krypto (Technik 255) genau das richtige Werkzeug.</p>`,
+          schritte: [
+            { text: `Erst runden (auf ${rundeAuf === 10 ? "Zehner" : "Hunderter"}): ${a} ≈ ${ra}, ${b} ≈ ${rb}.`, nr: 14 },
+            schrittUebertragAdd({ text: `${ra} + ${rb} = ${ra + rb}` }, ra, rb),
+            { text: `Ergebnis: ${ra + rb}` },
+          ],
         };
       },
       html: `<p>Vor jeder Rechnung die Größenordnung kennen: beide Zahlen runden, dann grob rechnen.</p>

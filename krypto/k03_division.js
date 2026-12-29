@@ -29,6 +29,11 @@ KRYPTO_KATS.push({
             „${t} mal was ergibt ${t * m}?“ — ${t} × ${m} = ${t * m}, also ist das Ergebnis ${m}.</p>
             <p><b>Warum:</b> Division ist die Umkehrung der Multiplikation —
             die Multiplikationstabelle kennt die Antwort oft direkt.</p>`,
+          schritte: [
+            { text: `Umkehrfrage: ${t} × ? = ${t * m}?`, nr: 33 },
+            { text: `${t} × ${m} = ${t * m}` },
+            { text: `Ergebnis: ${m}` },
+          ],
         };
       },
       html: `<p>Division als Multiplikation rückwärts lesen: a/b heißt „b mal was ist a?“.</p>
@@ -51,6 +56,13 @@ KRYPTO_KATS.push({
           html: `<p>Spalte ${n} in ${t * 10 * k} + ${t * e} — beide Teile glatt durch ${t} teilbar:
             ${10 * k} + ${e} = ${m}.</p>
             <p><b>Warum:</b> (a + b)/c = a/c + b/c — dividieren gliedern statt auf einmal.</p>`,
+          schritte: [
+            { text: `${n} zerlegen in ${t * 10 * k} + ${t * e} — beide glatt durch ${t} teilbar.`, nr: 34 },
+            { text: `${t * 10 * k} / ${t} = ${10 * k}` },
+            { text: `${t * e} / ${t} = ${e}` },
+            { text: `${10 * k} + ${e} = ${m}` },
+            { text: `Ergebnis: ${m}` },
+          ],
         };
       },
       html: `<p>Dividend in durch den Teiler glatt teilbare Stücke zerlegen.</p>
@@ -70,6 +82,12 @@ KRYPTO_KATS.push({
             weg: `${n} / 5 = ${2 * n} / 10 = ${m}`,
             html: `<p>Verdopple ${n} → ${2 * n}, dann Komma um eine Stelle: ${m}.
             Division durch 5 ist Verdoppeln plus Zehnerpotenz.</p>`,
+            schritte: [
+              { text: `÷5 = verdoppeln, dann durch 10.`, nr: 35 },
+              { text: `${n} × 2 = ${2 * n}` },
+              { text: `${2 * n} / 10 = ${m}` },
+              { text: `Ergebnis: ${m}` },
+            ],
           };
         }
         const n = ri(11, 499);
@@ -80,6 +98,12 @@ KRYPTO_KATS.push({
           weg: `${n} / 5 = ${2 * n} / 10 = ${deziFix(n / 5, 1)}`,
           html: `<p>Verdopple ${n} → ${2 * n}, dann eine Nachkommastelle: ${deziFix(n / 5, 1)}.
             Der Rest zeigt sich als ,5 — kein Restdenken nötig.</p>`,
+          schritte: [
+            { text: `÷5 = verdoppeln, dann durch 10.`, nr: 35 },
+            { text: `${n} × 2 = ${2 * n}` },
+            { text: `${2 * n} / 10 = ${dezi(n / 5)}` },
+            { text: `Ergebnis: ${dezi(n / 5)}` },
+          ],
         };
       },
       html: `<p>Durch 5 teilen = verdoppeln und durch 10 teilen.</p>
@@ -98,6 +122,12 @@ KRYPTO_KATS.push({
             format: "int",
             weg: `${n} / 25 = ${4 * n} / 100 = ${m}`,
             html: `<p>Vervierfache ${n} → ${4 * n}, dann zwei Stellen Komma: ${m}.</p>`,
+            schritte: [
+              { text: `÷25 = vervierfachen, dann durch 100.`, nr: 36 },
+              { text: `${n} × 4 = ${4 * n}` },
+              { text: `${4 * n} / 100 = ${m}` },
+              { text: `Ergebnis: ${m}` },
+            ],
           };
         }
         const n = ri(25, 999);
@@ -107,6 +137,12 @@ KRYPTO_KATS.push({
           format: "dec",
           weg: `${n} / 25 = ${4 * n} / 100 = ${deziFix(n / 25, 2)}`,
           html: `<p>Vervierfache ${n} → ${4 * n}, dann zwei Stellen: ${deziFix(n / 25, 2)}.</p>`,
+          schritte: [
+            { text: `÷25 = vervierfachen, dann durch 100.`, nr: 36 },
+            { text: `${n} × 4 = ${4 * n}` },
+            { text: `${4 * n} / 100 = ${dezi(n / 25)}` },
+            { text: `Ergebnis: ${dezi(n / 25)}` },
+          ],
         };
       },
       html: `<p>Durch 25 teilen = mal 4 nehmen und durch 100 teilen.</p>
@@ -121,6 +157,13 @@ KRYPTO_KATS.push({
         const n = 2 ** k * m;
         let weg = `${n}`;
         for (let i = 0; i < k; i++) weg += ` → ${n / 2 ** (i + 1)}`;
+        const schritte = [{ text: `Teiler ${2 ** k} heißt: ${k} Halbierrunden.`, nr: 37 }];
+        let aktuell = n;
+        for (let i = 0; i < k; i++) {
+          schritte.push({ text: `${aktuell} / 2 = ${aktuell / 2}` });
+          aktuell /= 2;
+        }
+        schritte.push({ text: `Ergebnis: ${m}` });
         return {
           frage: `${n} / ${2 ** k}`,
           antwort: m,
@@ -129,6 +172,7 @@ KRYPTO_KATS.push({
           html: `<p>Halbiere ${k}-mal: ${weg.replace(/→/g, "→")} — Ergebnis ${m}.
             Jede Zweierpotenz im Teiler ist eine Halbierrunde.</p>
             <p><b>Sonderfall:</b> Genau umgekehrt zur Verdopplungs-Kette bei ×2, ×4, ×8 (Technik 17).</p>`,
+          schritte,
         };
       },
       html: `<p>Durch 2, 4, 8, 16 … teilen = wiederholt halbieren.</p>
@@ -152,6 +196,11 @@ KRYPTO_KATS.push({
             Antwort: ${q} R ${r} (eintippen als „${q} R ${r}“).</p>
             <p><b>Sonderfall:</b> Der Rest ist genau das, was mod berechnet (Technik 96) —
             hier schreibst du die Divisionsgleichung hin.</p>`,
+          schritte: [
+            { text: `Wie oft passt ${t} in ${n}? ${t} × ${q} = ${t * q}.`, nr: 38 },
+            schrittLehnSub({ text: `${n} − ${t * q} = ${r}` }, n, t * q),
+            { text: `Ergebnis: ${q} R ${r}` },
+          ],
         };
       },
       html: `<p>Divisionsgleichung n = t·q + r aufschreiben: Quotient und Rest getrennt bestimmen.</p>

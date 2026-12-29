@@ -23,6 +23,13 @@ KRYPTO_KATS.push({
           html: `<p>Zerlege ${t} = ${z * 10} + ${e} und multipliziere beide Teile mit ${m}:
             ${z * 10 * m} + ${e * m} = ${t * m}.</p>
             <p><b>Warum:</b> a · (b + c) = a·b + a·c — hier nutzt du es von rechts nach links.</p>`,
+          schritte: [
+            { text: `${t} zerlegen: ${z * 10} + ${e}.`, nr: 15 },
+            { text: `${z * 10} × ${m} = ${z * 10 * m}` },
+            { text: `${e} × ${m} = ${e * m}` },
+            schrittUebertragAdd({ text: `${z * 10 * m} + ${e * m} = ${t * m}` }, z * 10 * m, e * m),
+            { text: `Ergebnis: ${t * m}` },
+          ],
         };
       },
       html: `<p>Zweistellige Zahl in Zehner und Einer zerlegen, beide Teile einzeln multiplizieren, addieren.</p>
@@ -44,6 +51,13 @@ KRYPTO_KATS.push({
           html: `<p>${a} liegt ${d} unter der ${rund}: ${a} × ${b} = (${rund} − ${d}) × ${b} =
             ${rund * b} − ${d * b} = ${a * b}.</p>
             <p><b>Sonderfall:</b> Auch nach oben: 43 × 5 = (40 + 3) × 5 — der Ausgleich geht immer zur nächsten runden Zahl.</p>`,
+          schritte: [
+            { text: `${a} ist nah an ${rund}: rechne mit ${rund}, das sind ${d} zu viel.`, nr: 16 },
+            { text: `${rund} × ${b} = ${rund * b}` },
+            { text: `${d} × ${b} = ${d * b}` },
+            schrittLehnSub({ text: `${rund * b} − ${d * b} = ${a * b}` }, rund * b, d * b),
+            { text: `Ergebnis: ${a * b}` },
+          ],
         };
       },
       html: `<p>Krummen Faktor zur runden Zahl verschieben, zu viel gerechtes abziehen.</p>
@@ -67,6 +81,16 @@ KRYPTO_KATS.push({
             ? `<p>Verdoppeln heißt addieren: ${a} + ${a} = ${2 * a}.</p>`
             : `<p>×4 = zweimal verdoppeln: ${a} → ${2 * a} → ${4 * a}.</p>
                <p><b>Sonderfall:</b> Jede Zweierpotenz entsteht durch wiederholtes Verdoppeln (Technik 126).</p>`,
+          schritte: k === 2 ? [
+            { text: `Verdoppeln ist Addieren: ${a} + ${a}.`, nr: 17 },
+            schrittUebertragAdd({ text: `${a} + ${a} = ${2 * a}` }, a, a),
+            { text: `Ergebnis: ${2 * a}` },
+          ] : [
+            { text: `×4 = zweimal verdoppeln.`, nr: 17 },
+            schrittUebertragAdd({ text: `Erst: ${a} × 2 = ${2 * a}` }, a, a),
+            schrittUebertragAdd({ text: `Dann: ${2 * a} × 2 = ${4 * a}` }, 2 * a, 2 * a),
+            { text: `Ergebnis: ${4 * a}` },
+          ],
         };
       },
       html: `<p>Verdoppeln ist Addieren der Zahl mit sich selbst — die schnellste Multiplikation überhaupt.</p>
@@ -91,6 +115,18 @@ KRYPTO_KATS.push({
             ${stufe <= 2 ? `→ ${2 * b}` : `→ ${4 * b}`}. Das Produkt bleibt gleich:
             ${stufe <= 2 ? `${a / 2} × ${2 * b}` : `${a / 4} × ${4 * b}`} = ${a * b}.</p>
             <p><b>Warum:</b> a·b = (a/2)·(2b) — ein Faktor halbieren ist der andere verdoppeln.</p>`,
+          schritte: stufe <= 2 ? [
+            { text: `Das Produkt bleibt gleich: ${a} halbieren, ${b} verdoppeln.`, nr: 18 },
+            { text: `${a} / 2 = ${a / 2} — ${b} × 2 = ${2 * b}` },
+            { text: `${a / 2} × ${2 * b} = ${a * b}` },
+            { text: `Ergebnis: ${a * b}` },
+          ] : [
+            { text: `Das Produkt bleibt gleich: ${a} zweimal halbieren, ${b} zweimal verdoppeln.`, nr: 18 },
+            { text: `${a} / 2 = ${a / 2} — ${b} × 2 = ${2 * b}` },
+            { text: `${a / 2} / 2 = ${a / 4} — ${2 * b} × 2 = ${4 * b}` },
+            { text: `${a / 4} × ${4 * b} = ${a * b}` },
+            { text: `Ergebnis: ${a * b}` },
+          ],
         };
       },
       html: `<p>Einen Faktoren halbieren, den anderen verdoppeln — bis eine Seite leicht ist.</p>
@@ -109,6 +145,12 @@ KRYPTO_KATS.push({
           weg: `${n} × 5 = ${n} × 10 / 2 = ${n * 10} / 2 = ${n * 5}`,
           html: `<p>Erst ×10 (Anhängen einer Null: ${n * 10}), dann halbieren: ${n * 10}/2 = ${n * 5}.</p>
             <p><b>Sonderfall:</b> Bei ungeraden ${n} wird das Halbieren erst nach dem ×10 glatt — deshalb immer zuerst die Null anhängen.</p>`,
+          schritte: [
+            { text: `×5 = erst ×10, dann halbieren.`, nr: 19 },
+            { text: `${n} × 10 = ${n * 10}` },
+            { text: `${n * 10} / 2 = ${n * 5}` },
+            { text: `Ergebnis: ${n * 5}` },
+          ],
         };
       },
       html: `<p>×5 = ×10 und dann halbieren.</p>
@@ -127,6 +169,12 @@ KRYPTO_KATS.push({
           html: `<p>×10 (${n * 10}) und die Zahl selbst wieder abziehen: ${n * 10} − ${n} = ${n * 9}.</p>
             <p><b>Sonderfall:</b> Verwandt: ×99 (Technik 25), ×11 (plus statt minus, Technik 21) —
             immer auf die nächste Zehnerpotenz ausweichen.</p>`,
+          schritte: [
+            { text: `×9 = ×10 minus die Zahl selbst.`, nr: 20 },
+            { text: `${n} × 10 = ${n * 10}` },
+            schrittLehnSub({ text: `${n * 10} − ${n} = ${n * 9}` }, n * 10, n),
+            { text: `Ergebnis: ${n * 9}` },
+          ],
         };
       },
       html: `<p>×9 = ×10 minus die Zahl selbst.</p>
@@ -145,6 +193,12 @@ KRYPTO_KATS.push({
           html: `<p>×10 (${n * 10}) plus die Zahl selbst: ${n * 11}.</p>
             <p><b>Trick für zweistellige ${n}:</b> Ziffern auseinanderziehen und innere Summe einsetzen —
             bei Übertrag rechts weiterrechnen. ${n} × 11: die Ziffern von ${n * 11} „umrahmen“ die Summe der Ziffern von ${n}.</p>`,
+          schritte: [
+            { text: `×11 = ×10 plus die Zahl selbst.`, nr: 21 },
+            { text: `${n} × 10 = ${n * 10}` },
+            schrittUebertragAdd({ text: `${n * 10} + ${n} = ${n * 11}` }, n * 10, n),
+            { text: `Ergebnis: ${n * 11}` },
+          ],
         };
       },
       html: `<p>×11 = ×10 plus die Zahl selbst.</p>
@@ -162,6 +216,13 @@ KRYPTO_KATS.push({
           weg: `${n} × 15 = ${n} × 10 + ${n} × 5 = ${n * 10} + ${Math.round(n * 10 / 2)} = ${n * 15}`,
           html: `<p>×15 = ×10 plus Hälfte von ×10: ${n * 10} + ${n * 5} = ${n * 15}.
             Die Hälfte von ${n * 10} ist ${n * 5} — nur eine Verdopplungs-Halbier-Operation nötig.</p>`,
+          schritte: [
+            { text: `×15 = ×10 plus die Hälfte des ×10-Ergebnisses.`, nr: 22 },
+            { text: `${n} × 10 = ${n * 10}` },
+            { text: `${n * 10} / 2 = ${n * 5}` },
+            schrittUebertragAdd({ text: `${n * 10} + ${n * 5} = ${n * 15}` }, n * 10, n * 5),
+            { text: `Ergebnis: ${n * 15}` },
+          ],
         };
       },
       html: `<p>×15 = ×10 + ×5 (also plus die Hälfte des ×10-Ergebnisses).</p>
@@ -180,6 +241,13 @@ KRYPTO_KATS.push({
           html: `<p>×100 (${n * 100}), dann durch 4 teilen (zweimal halbieren):
             ${n * 100} → ${n * 50} → ${n * 25}.</p>
             <p><b>Sonderfall:</b> Division durch 4 ist doppeltes Halbieren — deshalb braucht man die 25er nie „auszurechnen“.</p>`,
+          schritte: [
+            { text: `×25 = ×100, dann zweimal halbieren.`, nr: 23 },
+            { text: `${n} × 100 = ${n * 100}` },
+            { text: `${n * 100} / 2 = ${n * 50}` },
+            { text: `${n * 50} / 2 = ${n * 25}` },
+            { text: `Ergebnis: ${n * 25}` },
+          ],
         };
       },
       html: `<p>×25 = ×100 und dann durch 4 teilen.</p>
@@ -197,6 +265,12 @@ KRYPTO_KATS.push({
           weg: `${n} × 50 = ${n} × 100 / 2 = ${n * 100} / 2 = ${n * 50}`,
           html: `<p>×100 (${n * 100}), dann halbieren: ${n * 50}.</p>
             <p><b>Sonderfall:</b> Bei geradem n zuerst halbieren, dann Nullen: ${n} → ${n / 2} → ${n / 2} × 100.</p>`,
+          schritte: [
+            { text: `×50 = ×100, dann halbieren.`, nr: 24 },
+            { text: `${n} × 100 = ${n * 100}` },
+            { text: `${n * 100} / 2 = ${n * 50}` },
+            { text: `Ergebnis: ${n * 50}` },
+          ],
         };
       },
       html: `<p>×50 = ×100 und halbieren.</p>
@@ -214,6 +288,12 @@ KRYPTO_KATS.push({
           weg: `${n} × 99 = ${n} × 100 − ${n} = ${n * 100} − ${n} = ${n * 99}`,
           html: `<p>×100 (${n * 100}), dann ${n} abziehen: ${n * 99}.</p>
             <p><b>Sonderfall:</b> Gleiches Muster für ×999, ×98 (−2×n) — immer zur nächsten Hunderterpotenz ausweichen.</p>`,
+          schritte: [
+            { text: `×99 = ×100 minus die Zahl selbst.`, nr: 25 },
+            { text: `${n} × 100 = ${n * 100}` },
+            schrittLehnSub({ text: `${n * 100} − ${n} = ${n * 99}` }, n * 100, n),
+            { text: `Ergebnis: ${n * 99}` },
+          ],
         };
       },
       html: `<p>×99 = ×100 minus die Zahl selbst.</p>
@@ -231,6 +311,14 @@ KRYPTO_KATS.push({
           weg: `${n} × 125 = ${n} × 1000 / 8 = ${n * 1000} / 8 = ${n * 125}`,
           html: `<p>×1000 (${n * 1000}), dann dreimal halbieren: ${n * 500} → ${n * 250} → ${n * 125}.</p>
             <p><b>Sonderfall:</b> 125 = 1000/8 — der zugehörige Bruch 1/8 = 0,125 (Technik 49).</p>`,
+          schritte: [
+            { text: `×125 = ×1000, dann dreimal halbieren.`, nr: 26 },
+            { text: `${n} × 1000 = ${n * 1000}` },
+            { text: `${n * 1000} / 2 = ${n * 500}` },
+            { text: `${n * 500} / 2 = ${n * 250}` },
+            { text: `${n * 250} / 2 = ${n * 125}` },
+            { text: `Ergebnis: ${n * 125}` },
+          ],
         };
       },
       html: `<p>×125 = ×1000 und durch 8 teilen (dreimal halbieren).</p>
@@ -251,6 +339,12 @@ KRYPTO_KATS.push({
           html: `<p>Spalte ${b} in 5 × ${c}: ${a} × ${b} = ${a * 5} × ${c} = ${a * b}.
             Der Zwischenschritt ${a * 5} ist leicht (×5-Regel, Technik 19).</p>
             <p><b>Warum:</b> Assoziativgesetz: a·(b·c) = (a·b)·c — du darfst Klammern frei ziehen.</p>`,
+          schritte: [
+            { text: `${b} zerlegen: 5 × ${c}.`, nr: 27 },
+            { text: `${a} × 5 = ${a * 5}` },
+            { text: `${a * 5} × ${c} = ${a * b}` },
+            { text: `Ergebnis: ${a * b}` },
+          ],
         };
       },
       html: `<p>Zerlege einen Faktor in günstige Teile (5, 2, 4, 8 …), bis die andere Seite leicht wird.</p>
@@ -271,6 +365,13 @@ KRYPTO_KATS.push({
           weg: `${a} × ${b} = ${a} × (${z * 10} − ${d}) = ${a * z * 10} − ${a * d} = ${a * b}`,
           html: `<p>${b} = ${z * 10} − ${d}: ${a} × (${z * 10} − ${d}) = ${a * z * 10} − ${a * d} = ${a * b}.</p>
             <p><b>Warum:</b> a·(b − c) = a·b − a·c — Subtrahend-Zerlegung wie in Technik 2, nur für Produkte.</p>`,
+          schritte: [
+            { text: `${b} ist ${d} unter der runden ${z * 10}: rechne mit ${z * 10}, das sind ${d} zu viel.`, nr: 28 },
+            { text: `${a} × ${z * 10} = ${a * z * 10}` },
+            { text: `${a} × ${d} = ${a * d}` },
+            schrittLehnSub({ text: `${a * z * 10} − ${a * d} = ${a * b}` }, a * z * 10, a * d),
+            { text: `Ergebnis: ${a * b}` },
+          ],
         };
       },
       html: `<p>Den krummen Faktor als Differenz zu einer runden Zahl schreiben.</p>
@@ -312,6 +413,15 @@ KRYPTO_KATS.push({
           html: `<p>Abstände zur 100: ${d1} und ${d2}.
             100·100 − (${d1}+${d2})·100 + ${d1}·${d2} = 10000 − ${(d1 + d2) * 100} + ${d1 * d2} = ${a * b}.</p>
             <p><b>Warum:</b> (100 − ${d1})(100 − ${d2}) — distributives Ausmultiplizieren der Klammer.</p>`,
+          schritte: [
+            { text: `Abstände zur 100: ${a} fehlen ${d1}, ${b} fehlen ${d2}.`, nr: 30 },
+            { text: `${d1} + ${d2} = ${d1 + d2}` },
+            { text: `${d1 + d2} × 100 = ${(d1 + d2) * 100}` },
+            { text: `${d1} × ${d2} = ${d1 * d2}` },
+            { text: `10000 − ${(d1 + d2) * 100} = ${10000 - (d1 + d2) * 100}` },
+            { text: `${10000 - (d1 + d2) * 100} + ${d1 * d2} = ${a * b}` },
+            { text: `Ergebnis: ${a * b}` },
+          ],
         };
       },
       html: `<p>Zwei Zahlen nahe 100: 10000 minus (Summe der Abstände)·100 plus Produkt der Abstände.</p>
@@ -333,6 +443,19 @@ KRYPTO_KATS.push({
           .map((p, i) => (p[0] % 2 === 1 ? 2 ** i : null))
           .filter(Boolean)
           .reverse();
+        const schritte = [];
+        paare.forEach((p, i) => {
+          schritte.push(i === 0
+            ? { text: `Startpaar (${p[0]}, ${p[1]}): links halbieren (abrunden), rechts verdoppeln.`, nr: 31 }
+            : { text: `${paare[i - 1][0]} halbiert (abrunden) → ${p[0]} — ${paare[i - 1][1]} verdoppelt → ${p[1]}` });
+        });
+        const rechte = treffer.map((p) => p[1]);
+        if (rechte.length > 1) {
+          schritte.push({ text: `Rechts addieren, wo links ungerade: ${rechte.join(" + ")} = ${a * b}` });
+        } else {
+          schritte.push({ text: `Nur bei (${treffer[0][0]}, ${rechte[0]}) ist links ungerade — nur dieser Wert zählt.` });
+        }
+        schritte.push({ text: `Ergebnis: ${a * b}` });
         return {
           frage: `${a} × ${b} (Bauernregel)`,
           antwort: a * b,
@@ -346,6 +469,7 @@ KRYPTO_KATS.push({
             (${a} = ${potenzen.join(" + ")} in Zweierpotenzen zerlegt.)</p>
             <p><b>Sonderfall:</b> Genau dieses Muster sind Square-and-Multiply (Technik 141)
             und Double-and-Add (Technik 214).</p>`,
+          schritte,
         };
       },
       html: `<p>Links fortlaufend halbieren, rechts verdoppeln; rechte Werte bei ungeradem linken Wert addieren.</p>

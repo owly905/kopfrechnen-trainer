@@ -6,6 +6,64 @@
 
 const KRYPTO_KATS = [];
 
+/* ---------- Schritt-Helfer für schritte-Felder (Etappe 2) ----------
+   Jeder Schritt nennt genau eine kleine Rechnung mit Zwischenergebnis.
+   Überträge und geliehene Zehner werden mit Stellennamen ausgeschrieben
+   („7 Zehner + 7 Zehner = 14 Zehner", „15 Einer − 7 Einer = 8 Einer
+   (1 Zehner geliehen)") und als bild mitgeliefert: die Rechnung des
+   Schritts untereinander ({ op, a, b, erg }), die die App rechtsbündig
+   in Festbreite neben den Text setzt. Glatte Zwischenergebnisse, die man
+   direkt sieht (40 + 60 = 100, 36 + 4 = 40), bekommen weder Hinweis
+   noch bild. Beim Leihen wird das Umpacken benannt („35 = 20 + 15"). */
+
+const STELLNAMEN = { 1: "Einer", 10: "Zehner", 100: "Hunderter", 1000: "Tausender" };
+
+/* Übertrag: hängt den Hinweis an s.text und setzt s.bild; op ist die
+   Hauptoperation des Schritts ("+" oder "×" beim Verdoppeln). */
+function schrittUebertragAdd(s, x, y, bild) {
+  if ((x + y) % 10 === 0) return s;   /* glatte Zahl sieht man direkt */
+  for (let p = 1; p <= y; p *= 10) {
+    const dy = Math.floor(y / p) % 10;
+    if (!dy) continue;
+    const dx = Math.floor(x / p) % 10;
+    if (dx + dy >= 10) {
+      const name = STELLNAMEN[p] || "Stelle";
+      const rest = dx + dy - 10;
+      s.text += ` — ${dx} ${name} + ${dy} ${name} = ${dx + dy} ${name}, ` +
+        `also 1 ${STELLNAMEN[p * 10] || "Stelle"}` + (rest ? ` + ${rest} ${name}` : "");
+      s.bild = bild || { op: "+", a: x, b: y, erg: x + y };
+      return s;
+    }
+  }
+  return s;
+}
+
+/* Leihen: Hinweis nennt immer das Umpacken („35 = 20 + 15"), dann die
+   Differenz in der Stelle, dann die geliehene Einheit. */
+function schrittLehnSub(s, x, y) {
+  if (x < y) return s;   /* negatives Ergebnis: Lehn-Geschichte passt nicht */
+  for (let p = 1; p <= y; p *= 10) {
+    const dy = Math.floor(y / p) % 10;
+    if (!dy) continue;
+    const dx = Math.floor(x / p) % 10;
+    if (dx < dy) {
+      const name = STELLNAMEN[p] || "Stelle";
+      const geliehen = STELLNAMEN[p * 10] || "Stelle";
+      const u = Math.floor(x / p);
+      const vorn = u - 10;
+      const umpacken = vorn > 0
+        ? (p === 1
+          ? `${x} = ${x - dx - 10} + ${dx + 10}`
+          : `${u} ${name} = ${vorn} ${name} + 10 ${name}`)
+        : `1 ${geliehen} auspacken (${dx + 10} ${name})`;
+      s.text += ` — ${umpacken}, dann ${dx + 10} ${name} − ${dy} ${name} = ${dx + 10 - dy} ${name} (1 ${geliehen} geliehen)`;
+      s.bild = { op: "−", a: x, b: y, erg: x - y };
+      return s;
+    }
+  }
+  return s;
+}
+
 /* ---------- Zufall ---------- */
 const ri = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
 const wahle = (arr) => arr[ri(0, arr.length - 1)];

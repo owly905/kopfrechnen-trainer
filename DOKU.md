@@ -12,6 +12,8 @@ Offline nutzbare Web-App (PWA) fürs Handy (Google Pixel 10 Pro) mit zwei Modi:
 - **Modus 2 – Krypto** (`krypto/`): 205 Techniken in 10 Kategorien
   (k01 Addition … k10 Endliche Körper) zum mentalen Krypto-Kopfrechnen —
   Plus, Multiplikation, Reste, φ, Fermat, Bits, GF(2^m).
+  Mit **Lernpfad**: 12 Stationen, Voraussetzungen, Freischaltung,
+  Lernkarten, Einstufungstests (siehe „Der Lernpfad").
 
 Dazu: Fortschritts-Tracking (EMA pro Technik), adaptive Schwierigkeit
 (Stufe 1–3), Tages-Serie, Lexikon, Einstellungen, Import/Export.
@@ -29,13 +31,15 @@ Live: `https://owly905.github.io/kopfrechnen-trainer/`
 | `krypto/helpers.js` | Geteilte Helfer (Zufall, Zahlentheorie, Bits, F₂-Polynome) + `KRYPTO_KATS`-Registry |
 | `krypto/k01_addition.js` … `krypto/k10_koerper.js` | Krypto-Techniken 1–205 (Modus 2); jede Datei macht nur `KRYPTO_KATS.push({id, titel, techniken: [...]})` |
 | `app.js` | Ablauf: Bildschirme, Runden, Tastenfeld, `bewerte()`, Feedback |
-| `stats.js` | Einstellungen (localStorage) + Statistik: EMA, Klassifikation, Stufenwahl, Tages-Serie, Export/Import |
-| `sw.js` | Service Worker: Offline-Cache (Version `kopfrechnen-v2`) |
+| `lernpfad.js` | Lernpfad (Modus 2): 12 Stationen (80 %-Regel), Voraussetzungen, Freischaltung, Stufen-Sperren, Rundenbau (Bremsen, Festigungs-Viertel), Lernkarten, Einstufungstest |
+| `stats.js` | Einstellungen (localStorage) + Statistik: EMA, Klassifikation, Stufenwahl, Tages-Serie, Export/Import (inkl. `kr.lernpfad`) |
+| `sw.js` | Service Worker: Offline-Cache (Version `kopfrechnen-v3`) |
 | `manifest.webmanifest` | Macht die Seite zur „App" (Name, Icon, Vollbild-Modus) |
 | `icons/` | App-Icons (192/512 px), erzeugt von `tools\make-icons.ps1` |
 | `test.html` | Test im Browser (2.000 Aufgaben pro Generator und Stufe) |
-| `tools/test.js` | Derselbe Test in Node (ohne Browser): `node tools/test.js` |
-| `test-pruefungen.js` | Prüflogik: Abstürze, NaN/undefined, bewerte-Roundtrip, Tippbarkeit, Konstantheit |
+| `tools/test.js` | Derselbe Test in Node (ohne Browser): `node tools/test.js` — inkl. Statistik- und Lernpfad-Tests |
+| `tools/test-k11.js` | k11-Stresstest (nur Node): jeder Generator je Stufe 5.000-mal, zählt Abstürze/leere Aufgaben |
+| `test-pruefungen.js` | Prüflogik: Abstürze, NaN/undefined, bewerte-Roundtrip, Tippbarkeit, Konstantheit; Schritte-Gleichungen unabhängig nachgerechnet (Stationen 1–3) |
 | `test-nachrechner.js` | Unabhängige Nachrechnung (Mathe, Polynome, Regex-Formate) |
 | `AUFGABE-V2-FIXES.md` | Übergabe: Review-Befunde der V2 und ihre Fixes |
 | `TODO.md` | Offene Schritte |
@@ -45,17 +49,96 @@ Live: `https://owly905.github.io/kopfrechnen-trainer/`
 - Reiter **Üben** (Modus 1) oder **Krypto** (Modus 2) → Runde starten →
   8/10/12 Aufgaben → Antwort eintippen (Tastenfeld am Bildschirm, echte
   Tastatur am PC; Ja/Nein-Buttons bei Ja/Nein-Fragen) → **OK**.
-- Nach jeder Antwort: richtig/falsch plus Rechenweg → „Weiter".
-- Reiter **Lexikon**: alle Tricks und Techniken; Kategorie-Chips filtern.
+- Nach jeder Antwort: richtig/falsch mit Lösung → klappbare Schritte →
+  Rechenweg → Erklärung → „Weiter" (oder Enter). Tastenfeld und
+  Ja/Nein-Buttons sind dann ausgeblendet und erscheinen bei der
+  nächsten Aufgabe wieder.
+- Reiter **Lexikon**: alle Tricks und Techniken; Kategorie-Chips filtern;
+  gesperrte Techniken zeigen 🔒 und welche Voraussetzungen fehlen.
 - Reiter **Einstellungen**: Erklärstil, Aufgaben pro Runde, adaptiv/feste
-  Stufe, nur ★★★, Statistik (Beherrschung, Serie), Export/Import, Reset.
+  Stufe, nur ★★★, Freies Üben, Statistik (Beherrschung, Serie),
+  Export/Import, Reset.
+
+## Der Lernpfad (Modus 2)
+
+Krypto-Chip **„Lernpfad"** (Standard für neue Nutzer; gespeicherte Auswahl
+bleibt): die 202 übbaren Techniken liegen in 12 Stationen (leicht → schwer).
+Die Startseite zeigt `Station 3 von 12 · 6/17 beherrscht`.
+
+**Freischaltung:**
+
+- **Beherrscht** = mindestens 5 Aufgaben gelöst und Beherrschungswert
+  (EMA) ≥ 75 % — oder im Einstufungstest vollständig richtig gelöst.
+- **Geschafft** = einmal beherrscht gewesen (wird nach jeder Antwort
+  geprüft) oder eingestuft — bleibt **dauerhaft**, auch wenn der Wert
+  später sinkt. Der aktuelle Wert bleibt maßgeblich für Fortschritts-
+  anzeige, Schwächen-Auswahl und Wiederholungs-Rotation; **geschafft**
+  zählt für Stationen, Voraussetzungen, Stufen-Sperren, Lexikon-Hinweise
+  und die Neue-Technik-Grenze. So blockt eine gerutschte Technik später
+  nichts mehr.
+- **Stationen:** Station 1 ist offen; Station n öffnet, wenn Station n−1
+  offen ist und dort mindestens 80 % der Techniken geschafft sind.
+  Einmal offen bleibt offen (gespeichert).
+- Eine Technik ist **frei**, wenn ihre Station offen ist und alle ihre
+  Voraussetzungen geschafft sind. Einmal frei bleibt frei (dauerhaft
+  gespeichert), auch wenn der Wert später sinkt. Schon geübte Techniken
+  zählen sofort als frei — alte Statistik bleibt also nutzbar.
+- **„Kann ich schon?"** (Startseite und Fortschritt): Einstufungstest je
+  Station — eine Aufgabe pro noch nicht beherrschter Technik (auch
+  gesperrte); **Ja/Nein-Techniken bekommen drei Aufgaben, alle drei
+  müssen richtig sein** (Formaterkennung an der erzeugten Aufgabe,
+  mischt eine Technik Formate, gilt die strengere Regel). Bestandene
+  Techniken gelten dauerhaft als beherrscht; die Antworten fließen
+  nicht in die normale Statistik. **Abbruch** (Reiterwechsel) übernimmt
+  bereits vollständig bestandene Techniken.
+- **Freies Üben** (Optionen, Standard aus): schaltet alle Techniken frei
+  und umgeht die Sperren — auch „Alle gemischt", Kategorien und
+  „Schwachstellen" nutzen sonst nur freie Techniken.
+
+**Runden im Lernpfad:** höchstens **2 neue Techniken** pro Runde (je 2
+Aufgaben, davor einmalig eine **Lernkarte** mit Idee und vorgerechnetem
+Beispiel — „Verstanden" startet die Aufgabe) — aber nur, solange
+**weniger als 6 geübte Techniken noch nie geschafft** sind; sonst
+kommen erst Wiederholungen dran (Ausnahme: die Runde wird sonst nicht
+voll, z. B. am Anfang). Etwa ein **Viertel jeder Runde** (2 von 8, 3 von
+10 und 12) wiederholt **beherrschte** Techniken — am längsten nicht
+dran zuerst, Rotation über einen gespeicherten Runden-Zähler (das
+Tagesdatum allein würde Gleichstände nicht trennen); nur eingestufte,
+nie geübte Techniken rücken gelegentlich in diese Wiederholung. Der
+Rest ist Wiederholung aus freien, geübten Techniken — Schwächen und
+lange nicht Geübte zuerst. **Reicht die Wiederholung nicht** (z. B.
+nach kompletter Einstufung einer Station), wird **zuerst mit
+eingestuften, nie geübten Techniken aufgefüllt** (jede höchstens 2×
+pro Runde, Kennzeichnung „auffuellen") und **erst danach mit weiteren
+neuen**. Ganz am Anfang (Pool leer) wird mit weiteren neuen Techniken
+aufgefüllt.
+
+**Schwierigkeit (adaptiv):** neue Techniken starten auf **leicht**;
+3 Richtige in Folge → eine Stufe höher, 2 Falsche in Folge → eine Stufe
+tiefer. Die Stufe wird pro Technik gespeichert. Manche Stufen brauchen
+späteres Material (Technik 2, 35, 36 auf „schwer" brauchen Dezimalzahlen =
+Technik 10): die effektive Stufe bleibt so lange gekappt, bis das
+freigeschaltet ist. Curriculum (Modus 1) behält seine alte,
+klassifikationsbasierte Stufenlogik.
+
+**Daten:** Lernpfad-Fortschritt liegt in `kr.lernpfad` (frei, eingestuft,
+gesehene Lernkarten, offene Stationen, Wiederholungs-Zähler, geschafft)
+— getrennt von `kr.stats`. Der **Export enthält `kr.lernpfad` mit**; der
+Import stellt es auf einem leeren Gerät wieder her. **Ältere Exporte
+ohne das Feld** importieren unverändert und lassen den vorhandenen
+Lernpfad unangetastet; fehlende Stufen werden aus der bisherigen
+Klassifikation abgeleitet (sicher → 3, ok → 2, schwach → 1). **Fehlt
+`geschafft`** (Bestände von vor Etappe 2), wird es einmalig aus dem
+aktuellen Stand abgeleitet (beherrscht oder eingestuft) — beim Import
+sofort, sonst beim App-Start. **„Statistik zurücksetzen" löscht
+Statistik UND Lernpfad.**
 
 ## Der Generator-Vertrag
 
 Jede Technik hat `gen(stufe)` mit `stufe` ∈ 1–3 und liefert:
 
 ```js
-{ frage, antwort, format, weg, html, toleranz? }
+{ frage, antwort, format, weg, html, toleranz?, schritte? }
 ```
 
 Formate: `int` (exakt), `dec` (Toleranz), `frac`, `paar` („x, y"),
@@ -63,18 +146,67 @@ Formate: `int` (exakt), `dec` (Toleranz), `frac`, `paar` („x, y"),
 Techniken ohne `gen` sind nur Theorie (nur im Lexikon, z. B. 158, 162, 200).
 Antworten müssen eindeutig sein (bei mehreren Lösungen die kleinste verlangen).
 
+**`schritte` (Etappe 2, Stationen 1–3):** optionale Liste
+`[{ text, nr? }]` mit dem Schritt-für-Schritt-Rechenweg in den echten
+Zahlen der Aufgabe — alle Station-1–3-Techniken (1–9, 11–14, 15–28,
+30, 31, 33–38, 75–85) liefern sie, alle anderen dürfen keine haben.
+Die Anzeige erscheint nur bei Erklärung **„ausführlich"** als klappbare
+Box „Schritte anzeigen": nach einer **falschen** Antwort offen, nach
+einer **richtigen** zugeklappt; darunter Schneller Weg und allgemeine
+Erklärung. Nach der Antwort sind Tastenfeld bzw. Ja/Nein ausgeblendet
+(„Weiter" oder Enter führt zur nächsten Aufgabe).
+Regeln für die Schritte: genau eine kleine Rechnung pro Schritt mit
+Zwischenergebnis, nichts überspringen, so viele Schritte wie die
+Aufgabe braucht (keine Füllschritte). Überträge und geliehene Zehner
+werden mit Stellennamen ausgeschrieben („7 Zehner + 7 Zehner =
+14 Zehner", „15 Einer − 7 Einer = 8 Einer (1 Zehner geliehen)") —
+Helfer `schrittUebertragAdd`/`schrittLehnSub` in `helpers.js`; der
+Hinweis entfällt, wenn eine glatte Zahl direkt sichtbar ist
+(40 + 60 = 100). Der letzte Schritt nennt das Ergebnis so, wie man es
+eintippt (Komma, „−", „q R r", bei Ja/Nein das Wort mit Grund). `nr`
+verweist nur auf die eigene Technik oder eine frühere aus dem Lernpfad
+(z. B. Technik 9 nutzt das Neunerkomplement, Technik 8). Der Test
+(test-pruefungen.js) rechnet jede Gleichung unabhängig nach (linke und
+rechte Seite je als Kette — Umpacken „35 = 20 + 15" muss stimmen),
+liest Stellennamen als Stellenwerte („7 Zehner" → 7) und prüft den
+letzten Schritt gegen die getippte Antwort; dazu Passungs-Checks für
+die Techniken 1, 2 und 11.
+
+**`bild` (Etappe 3, Schrittobjekte):** jeder Schritt darf zusätzlich
+`bild: { op, a, b, erg }` tragen — die Rechnung des Schritts als
+Schriftrechnung untereinander (z. B. `{ op: "+", a: 1357, b: 90,
+erg: 1447 }`). Die App zeigt sie zweispaltig: links Festbreite,
+Zahlen rechtsbündig, Strich über dem Ergebnis; rechts der Text. Auf
+schmalen Bildschirmen steht der Text unter dem Bild. Pflicht für
+Schritte mit Übertrags-/Leih-Hinweis (Helfer setzen es automatisch),
+verboten bei glatten direkt sichtbaren Zahlen — genau wie der
+Hinweis selbst. Der Test rechnet `bild` unabhängig nach (`a op b =
+erg`) und verlangt bild bei Hinweis-Schritten. `op` ist `"+"` oder
+`"−"` (U+2212, wie im Text).
+
 ## Erweitern
 
 **Neue Technik in einer bestehenden Kategorie (Beispiel k11 später):**
 
 1. Datei `krypto/kNN_thema.js` anlegen; am Anfang NUR `KRYPTO_KATS.push(...)`
    mit `{id, titel, techniken: [{nr, titel, prio, gen, html}]}`.
-2. `<script>`-Tag in `index.html` EINFÜGEN (vor `stats.js`) und die Datei
+2. **Lernpfad pflegen (Pflicht!):** in `lernpfad.js` die neue Technik in
+   genau **eine Station** von `LERNPFAD_STATIONEN` einordnen (leicht nach
+   schwer) und in `LERNPFAD_VORAUS` ihre **direkten Voraussetzungen**
+   eintragen (0–3, immer aus derselben oder einer früheren Position des
+   Lernpfads; reine Theorie nie als Voraussetzung). Ohne Eintrag ist die
+   Technik nie gesperrt, gehört aber auch zu keinem Station-Fortschritt.
+   Feld `schritte` (Schritt-für-Schritt-Rechnung mit den Zahlen der
+   Aufgabe) liefern zurzeit alle Station-1–3-Techniken (1–9, 11–14,
+   15–28, 30, 31, 33–38, 75–85) — für neue Stationen später genauso
+   ergänzen; Schritte mit Übertrag/Leihe bekommen `bild` (siehe oben).
+3. `<script>`-Tag in `index.html` EINFÜGEN (vor `stats.js`) und die Datei
    in `sw.js` bei `DATEIEN` aufnehmen (nur existierende Dateien — sonst
    scheitert `addAll` komplett!).
-3. `CACHE`-Version in `sw.js` erhöhen (aktuell `kopfrechnen-v2` → `-v3`).
-4. Test laufen lassen: `node tools/test.js` (Exit 0 = bestanden) — für
-   neue Formate einen Zweig im `test-nachrechner.js` ergänzen.
+4. `CACHE`-Version in `sw.js` erhöhen (aktuell `kopfrechnen-v3`).
+5. Test laufen lassen: `node tools/test.js` (Exit 0 = bestanden) — prüft
+   auch Stationen und Voraussetzungen; für neue Formate einen Zweig im
+   `test-nachrechner.js` ergänzen.
 
 **Neuer Trick (Modus 1):** in `tricks.js` `muster: [{key, name, gen}]`
 füllen und `status: "aktiv"` setzen (alter Trick → `"spaeter"`).
@@ -125,6 +257,15 @@ sich geändert, und zeigt dauerhaft die alte Version.
 - Krypto-Modus (Modus 2) mit k01–k10 (Techniken 1–205), EMA-Tracking,
   adaptiver Schwierigkeit (schwach → Stufe 1, sicher → Stufe 3),
   Schwachstellen-Runde, „nur ★★★"-Filter.
+- **Lernpfad (V3):** 12 Stationen mit Voraussetzungen und 80 %-Regel
+  (Station n öffnet, wenn n−1 ≥ 80 % beherrscht; einmal offen bleibt
+  offen), Freischaltung (5 Aufgaben, EMA ≥ 75 %), Lernkarten für neue
+  Techniken, Einstufungstest („Kann ich schon?") mit 3-Aufgaben-Regel
+  für Ja/Nein-Techniken und Abbruch-Übernahme, Runden mit max. 2 neuen
+  (Bremsen: nur unter 6 offenen Techniken) und beherrschtem
+  Wiederholungs-Viertel, adaptive Stufen pro Krypto-Technik (3 Richtige
+  hoch / 2 Falsche runter, Start leicht), Stufen-Sperren für
+  Kommazahlen-Techniken, „Freies Üben"-Option, 🔒 im Lexikon.
 - Automatisierter Test (F) deckt Abstürze, Anzeige, Bewertung, Tippbarkeit,
   Konstantheit und rechnet die Aufgaben unabhängig nach.
 - **Offen (später):** Kategorien k11–k16 (Techniken 206–304) schreiben;

@@ -9,6 +9,27 @@ function altQuersumme(n) {
   return z.reduce((a, c, i) => a + (i % 2 === 0 ? c : -c), 0);
 }
 
+/* Regel-Kette für Teilbarkeit durch 7 (a − 2b) und 13 (a + 4b):
+   letzte Ziffer abtrennen, bearbeiten, wiederholen, bis der Wert klein
+   genug ist, um die Entscheidung direkt zu sehen. Die Divisibilität
+   bleibt erhalten (3 bzw. 10 sind mod 7 bzw. 13 invertierbar). */
+function stellenKette(n, faktor) {
+  const texte = [];
+  const grenze = faktor < 0 ? 42 : 60;
+  let x = n;
+  while (Math.abs(x) > grenze) {
+    const b = ((x % 10) + 10) % 10;
+    const a = (x - b) / 10;
+    const neu = a + faktor * b;
+    texte.push(`${MINUS(a)} ${faktor < 0 ? "−" : "+"} ${Math.abs(faktor) * b} = ${MINUS(neu)}`);
+    x = neu;
+  }
+  return { texte, ende: x };
+}
+
+/* Minus als typografisches Zeichen anzeigen (wie überall in der App) */
+function MINUS(x) { return String(x).replace("-", "−"); }
+
 /* Befund B.94/95: Faktorpaar (x, y) mit x·y = n, gleiche Parität, am
    nächsten an √n — Fermat-Suche ab ⌈√n⌉ (erstes a mit a²−n = Quadrat,
    x = a−b, y = a+b). Beide Faktoren > 1, sonst null. kette sammelt die
@@ -28,14 +49,15 @@ function paarNaheWurzel(n) {
   return null;
 }
 
-/* Generische Teilbarkeits-Aufgabe: ~50 % ja, Regeltext erklärt die Entscheidung */
-function teilbarAufgabe(d, stufe, regel) {
+/* Generische Teilbarkeits-Aufgabe: ~50 % ja, Regeltext erklärt die Entscheidung.
+   schrittFn(n, ja) liefert optional die Schritte (letzter Schritt: Ja/Nein mit Grund). */
+function teilbarAufgabe(d, stufe, regel, schrittFn) {
   const ja = Math.random() < 0.5;
   const max = stufe <= 1 ? 999 : stufe === 2 ? 9999 : 99999;
   let n;
   if (ja) n = d * ri(Math.ceil(60 / d), Math.floor(max / d));
   else { do { n = ri(20, max); } while (n % d === 0); }
-  return {
+  const aufgabe = {
     frage: `Ist ${n} durch ${d} teilbar?`,
     antwort: ja,
     format: "bool",
@@ -43,6 +65,8 @@ function teilbarAufgabe(d, stufe, regel) {
     html: `<p>${regel(n, ja)}</p>
       <p>Regel, Beispiel und Sonderfälle stehen im Lexikon unter dieser Technik.</p>`,
   };
+  if (schrittFn) aufgabe.schritte = schrittFn(n, ja);
+  return aufgabe;
 }
 
 KRYPTO_KATS.push({
@@ -53,7 +77,13 @@ KRYPTO_KATS.push({
       nr: 75, titel: "Teilbarkeit durch 2", prio: 3,
       gen(stufe) {
         return teilbarAufgabe(2, stufe, (n, ja) =>
-          `Endziffer ${n % 10} ist ${ja ? "gerade" : "ungerade"} → ${ja ? "teilbar" : "nicht teilbar"}`);
+          `Endziffer ${n % 10} ist ${ja ? "gerade" : "ungerade"} → ${ja ? "teilbar" : "nicht teilbar"}`,
+          (n, ja) => [
+            { text: `Endziffer von ${n} ansehen: ${n % 10}.`, nr: 75 },
+            ja
+              ? { text: `Ja — Endziffer ${n % 10} ist gerade, also durch 2 teilbar.` }
+              : { text: `Nein — Endziffer ${n % 10} ist ungerade, also nicht durch 2 teilbar.` },
+          ]);
       },
       html: `<p>Gerade Endziffer (0, 2, 4, 6, 8) ⇒ durch 2 teilbar.</p>
         <p><b>Beispiel:</b> 346 → ja; 347 → nein.</p>
@@ -65,6 +95,15 @@ KRYPTO_KATS.push({
         return teilbarAufgabe(3, stufe, (n, ja) => {
           const q = quersumme(n);
           return `Quersumme von ${n} ist ${q} → ${q % 3 === 0 ? "durch 3 teilbar" : `nicht durch 3 (Rest ${q % 3})`}`;
+        }, (n, ja) => {
+          const z = String(n).split("").map(Number);
+          const q = quersumme(n);
+          return [
+            { text: `Quersumme bilden: ${z.join(" + ")} = ${q}.`, nr: 76 },
+            ja
+              ? { text: `Ja — Quersumme ${q} ist durch 3 teilbar (${q} / 3 = ${q / 3}), also auch ${n}.` }
+              : { text: `Nein — Quersumme ${q} lässt bei 3 den Rest ${q % 3}, also nicht teilbar.` },
+          ];
         });
       },
       html: `<p>Quersumme durch 3 teilbar ⇒ Zahl durch 3 teilbar.</p>
@@ -77,6 +116,14 @@ KRYPTO_KATS.push({
         return teilbarAufgabe(4, stufe, (n, ja) => {
           const z = n % 100;
           return `Letzte zwei Ziffern: ${String(z).padStart(2, "0")} → ${z % 4 === 0 ? "durch 4 teilbar" : `nicht durch 4 (Rest ${z % 4})`}`;
+        }, (n, ja) => {
+          const z = n % 100;
+          return [
+            { text: `Letzte zwei Ziffern von ${n}: ${String(z).padStart(2, "0")}.`, nr: 77 },
+            ja
+              ? { text: `Ja — ${z} ist durch 4 teilbar (${z} / 4 = ${z / 4}), 100 auch, also ${n}.` }
+              : { text: `Nein — ${z} lässt bei 4 den Rest ${z % 4}, also nicht teilbar.` },
+          ];
         });
       },
       html: `<p>Nur die letzten zwei Ziffern prüfen: 100 ist durch 4 teilbar.</p>
@@ -87,7 +134,13 @@ KRYPTO_KATS.push({
       nr: 78, titel: "Teilbarkeit durch 5", prio: 3,
       gen(stufe) {
         return teilbarAufgabe(5, stufe, (n, ja) =>
-          `Endziffer ${n % 10}: ${ja ? "0 oder 5 → teilbar" : "weder 0 noch 5 → nicht teilbar"}`);
+          `Endziffer ${n % 10}: ${ja ? "0 oder 5 → teilbar" : "weder 0 noch 5 → nicht teilbar"}`,
+          (n, ja) => [
+            { text: `Endziffer von ${n} ansehen: ${n % 10}.`, nr: 78 },
+            ja
+              ? { text: `Ja — Endziffer ${n % 10} passt zur Regel (0 oder 5), also durch 5 teilbar.` }
+              : { text: `Nein — Endziffer ${n % 10} ist weder 0 noch 5, also nicht durch 5 teilbar.` },
+          ]);
       },
       html: `<p>Endziffer 0 oder 5 ⇒ durch 5 teilbar.</p>
         <p><b>Beispiel:</b> 375 → ja.</p>
@@ -99,6 +152,20 @@ KRYPTO_KATS.push({
         return teilbarAufgabe(6, stufe, (n, ja) => {
           const q = quersumme(n);
           return `Durch 2: ${n % 2 === 0 ? "ja" : "nein"}; durch 3: Quersumme ${q} → ${q % 3 === 0 ? "ja" : "nein"} → ${ja ? "beides ⇒ durch 6 teilbar" : "nicht beides ⇒ nicht durch 6"}`;
+        }, (n, ja) => {
+          const z = String(n).split("").map(Number);
+          const q = quersumme(n);
+          const g2 = n % 2 === 0, g3 = q % 3 === 0;
+          const fehlt = [];
+          if (!g2) fehlt.push(`Endziffer ${n % 10} ist ungerade`);
+          if (!g3) fehlt.push(`Quersumme ${q} ist nicht durch 3`);
+          return [
+            { text: `Erste Probe — durch 2: Endziffer ${n % 10} ist ${g2 ? "gerade" : "ungerade"}.`, nr: 79 },
+            { text: `Zweite Probe — durch 3: Quersumme ${z.join(" + ")} = ${q}, ${g3 ? "durch 3 teilbar" : `nicht durch 3 (Rest ${q % 3})`}.` },
+            ja
+              ? { text: `Ja — beide Proben erfüllt, also durch 6 teilbar.` }
+              : { text: `Nein — ${fehlt.join(" und ")}, also nicht durch 6 teilbar.` },
+          ];
         });
       },
       html: `<p>6 = 2·3: beide Teilbarkeitsregeln müssen erfüllt sein.</p>
@@ -109,8 +176,16 @@ KRYPTO_KATS.push({
       nr: 80, titel: "Teilbarkeit durch 7", prio: 2,
       gen(stufe) {
         return teilbarAufgabe(7, stufe, (n, ja) => {
-          const r = Math.floor(n / 10) - 2 * (n % 10);
-          return `Letzte Ziffer ${n % 10} verdoppeln und abziehen: ${Math.floor(n / 10)} − ${2 * (n % 10)} = ${r} → ${mod(r, 7) === 0 ? "durch 7 teilbar" : `nicht durch 7`}`;
+          const k = stellenKette(n, -2);
+          return `Letzte Ziffer verdoppeln und abziehen, bis erkennbar: ${k.texte.join(" → ")} → ${MINUS(k.ende)} → ${ja ? "durch 7 teilbar" : "nicht durch 7"}`;
+        }, (n, ja) => {
+          const k = stellenKette(n, -2);
+          const schritte = [{ text: `Regel: letzte Ziffer abtrennen, verdoppeln, vom Rest abziehen.`, nr: 80 }];
+          k.texte.forEach((t) => schritte.push({ text: t }));
+          schritte.push(ja
+            ? { text: `Ja — ${MINUS(k.ende)} ist durch 7 teilbar, also auch ${n}.` }
+            : { text: `Nein — ${MINUS(k.ende)} ist nicht durch 7 teilbar, also auch ${n} nicht.` });
+          return schritte;
         });
       },
       html: `<p>Letzte Ziffer abtrennen, doppelt abziehen, wiederholen bis erkennbar.</p>
@@ -122,7 +197,15 @@ KRYPTO_KATS.push({
       gen(stufe) {
         return teilbarAufgabe(8, stufe, (n, ja) => {
           const z = n % 1000;
-          return `Letzte drei Ziffern: ${z} → ${z % 8 === 0 ? "durch 8 teilbar" : `nicht durch 8 (Rest ${z % 8})`}`;
+          return `Letzte drei Ziffern: ${String(z).padStart(3, "0")} → ${z % 8 === 0 ? "durch 8 teilbar" : `nicht durch 8 (Rest ${z % 8})`}`;
+        }, (n, ja) => {
+          const z = n % 1000;
+          return [
+            { text: `Letzte drei Ziffern von ${n}: ${String(z).padStart(3, "0")}.`, nr: 81 },
+            ja
+              ? { text: `Ja — ${z} ist durch 8 teilbar (${z} / 8 = ${z / 8}), 1000 auch, also ${n}.` }
+              : { text: `Nein — ${z} lässt bei 8 den Rest ${z % 8}, also nicht teilbar.` },
+          ];
         });
       },
       html: `<p>1000 ist durch 8 teilbar ⇒ nur die letzten drei Ziffern zählen.</p>
@@ -135,6 +218,15 @@ KRYPTO_KATS.push({
         return teilbarAufgabe(9, stufe, (n, ja) => {
           const q = quersumme(n);
           return `Quersumme ${q} → ${q % 9 === 0 ? "durch 9 teilbar" : `nicht durch 9 (Rest ${q % 9})`}`;
+        }, (n, ja) => {
+          const z = String(n).split("").map(Number);
+          const q = quersumme(n);
+          return [
+            { text: `Quersumme bilden: ${z.join(" + ")} = ${q}.`, nr: 82 },
+            ja
+              ? { text: `Ja — Quersumme ${q} ist durch 9 teilbar (${q} / 9 = ${q / 9}), also auch ${n}.` }
+              : { text: `Nein — Quersumme ${q} lässt bei 9 den Rest ${q % 9}, also nicht teilbar.` },
+          ];
         });
       },
       html: `<p>Quersumme durch 9 teilbar ⇒ Zahl durch 9 teilbar.</p>
@@ -146,7 +238,21 @@ KRYPTO_KATS.push({
       gen(stufe) {
         return teilbarAufgabe(11, stufe, (n, ja) => {
           const a = altQuersumme(n);
-          return `Alternierende Quersumme: ${a} → ${mod(a, 11) === 0 ? "durch 11 teilbar" : `nicht durch 11`}`;
+          return `Alternierende Quersumme: ${MINUS(a)} → ${mod(a, 11) === 0 ? "durch 11 teilbar" : `nicht durch 11`}`;
+        }, (n, ja) => {
+          const z = String(n).split("").reverse().map(Number);
+          const schritte = [{ text: `Ziffern von rechts abwechselnd plus/minus:`, nr: 83 }];
+          let aktuell = z[0];
+          for (let i = 1; i < z.length; i++) {
+            const minus = i % 2 === 1;
+            const neu = minus ? aktuell - z[i] : aktuell + z[i];
+            schritte.push({ text: `${MINUS(aktuell)} ${minus ? "−" : "+"} ${z[i]} = ${MINUS(neu)}` });
+            aktuell = neu;
+          }
+          schritte.push(ja
+            ? { text: `Ja — ${MINUS(aktuell)} ist durch 11 teilbar, also auch ${n}.` }
+            : { text: `Nein — ${MINUS(aktuell)} ist nicht durch 11 teilbar, also auch ${n} nicht.` });
+          return schritte;
         });
       },
       html: `<p>Quersumme abwechselnd plus/minus; 0 oder Vielfaches von 11 ⇒ teilbar.</p>
@@ -157,8 +263,16 @@ KRYPTO_KATS.push({
       nr: 84, titel: "Teilbarkeit durch 13", prio: 2,
       gen(stufe) {
         return teilbarAufgabe(13, stufe, (n, ja) => {
-          const r = Math.floor(n / 10) + 4 * (n % 10);
-          return `Letzte Ziffer ${n % 10} mal 4 dazu: ${Math.floor(n / 10)} + ${4 * (n % 10)} = ${r} → ${mod(r, 13) === 0 ? "durch 13 teilbar" : "nicht durch 13"}`;
+          const k = stellenKette(n, 4);
+          return `Letzte Ziffer mal 4 dazu, bis erkennbar: ${k.texte.join(" → ")} → ${MINUS(k.ende)} → ${ja ? "durch 13 teilbar" : "nicht durch 13"}`;
+        }, (n, ja) => {
+          const k = stellenKette(n, 4);
+          const schritte = [{ text: `Regel: letzte Ziffer abtrennen, mit 4 multiplizieren, zum Rest addieren.`, nr: 84 }];
+          k.texte.forEach((t) => schritte.push({ text: t }));
+          schritte.push(ja
+            ? { text: `Ja — ${MINUS(k.ende)} ist durch 13 teilbar, also auch ${n}.` }
+            : { text: `Nein — ${MINUS(k.ende)} ist nicht durch 13 teilbar, also auch ${n} nicht.` });
+          return schritte;
         });
       },
       html: `<p>Letzte Ziffer abtrennen, vervierfachen, zum Rest addieren, wiederholen.</p>
@@ -171,6 +285,14 @@ KRYPTO_KATS.push({
         return teilbarAufgabe(25, stufe, (n, ja) => {
           const z = n % 100;
           return `Endung ${String(z).padStart(2, "0")}: ${[0, 25, 50, 75].includes(z) ? "00/25/50/75 → teilbar" : "nicht 00/25/50/75"}`;
+        }, (n, ja) => {
+          const z = n % 100;
+          return [
+            { text: `Letzte zwei Ziffern von ${n}: ${String(z).padStart(2, "0")}.`, nr: 85 },
+            ja
+              ? { text: `Ja — Endung ${String(z).padStart(2, "0")} ist durch 25 teilbar, also auch ${n}.` }
+              : { text: `Nein — Endung ${String(z).padStart(2, "0")} ist nicht durch 25 teilbar, also ${n} nicht.` },
+          ];
         });
       },
       html: `<p>Endung 00, 25, 50 oder 75 ⇒ durch 25 teilbar (Viertel von 100).</p>

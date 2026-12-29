@@ -10,13 +10,14 @@ const byId = (id) => document.getElementById(id);
 /* ---------- Zustand ---------- */
 const state = {
   modus: 1,
-  kat: localStorage.getItem("kr.kat") || "alle",
+  kat: localStorage.getItem("kr.kat") || "lernpfad",
   aufgaben: [],
   idx: 0,
   richtig: 0,
   eingabe: "",
   zeitStart: 0,
-  protokoll: [],          /* {key, titel, ok} je Aufgabe */
+  protokoll: [],          /* {key, nr, titel, ok} je Aufgabe */
+  einstufung: null,       /* Station-Index, solange „Kann ich schon?" läuft */
 };
 
 /* ---------- Bildschirme ---------- */
@@ -30,6 +31,12 @@ const screens = {
 };
 
 function zeige(name) {
+  /* Einstufungstest abgebrochen (Reiter gewechselt)? Bereits vollständig
+     bestandene Techniken übernehmen, dann normal weiterüben. */
+  if (name !== "practice" && name !== "summary") {
+    if (state.einstufung != null) einstufungUebernehmen();
+    state.einstufung = null;
+  }
   Object.values(screens).forEach((s) => s.classList.remove("active"));
   screens[name].classList.add("active");
   const tab = name === "practice" || name === "summary" ? "home" : name;
@@ -66,17 +73,18 @@ function renderHome() {
   byId("homeHinweis").textContent =
     `Erklärungen: ${EINST.erklaerung} · ${EINST.anzahl} Aufgaben · ` +
     `Schwierigkeit: ${EINST.adaptiv ? "adaptiv" : ["leicht", "normal", "schwer"][EINST.stufe - 1]}` +
-    (EINST.nurDrei ? " · Krypto: nur ★★★" : "");
+    (EINST.nurDrei ? " · Krypto: nur ★★★" : "") +
+    (EINST.freiesUeben ? " · Freies Üben" : "");
 
   /* Krypto-Chips */
   const chips = byId("kryptoChips");
   chips.innerHTML = "";
   /* Befund A.3: k16 nur als Chip zeigen, wenn die Kategorie geladen ist */
   const geladen = KRYPTO_KATS.map((k) => k.id);
-  const werte = ["alle", "schwach", ...(geladen.includes("k16") ? ["k16"] : []), ...geladen.filter((id) => id !== "k16")];
+  const werte = ["lernpfad", "alle", "schwach", ...(geladen.includes("k16") ? ["k16"] : []), ...geladen.filter((id) => id !== "k16")];
   werte.forEach((w) => {
     const b = document.createElement("button");
-    b.textContent = w === "alle" ? "Alle gemischt" : w === "schwach" ? "Schwachstellen" : KATEGORIE_KURZ[w] || w;
+    b.textContent = w === "lernpfad" ? "Lernpfad" : w === "alle" ? "Alle gemischt" : w === "schwach" ? "Schwachstellen" : KATEGORIE_KURZ[w] || w;
     b.classList.toggle("gewaehlt", state.kat === w);
     b.addEventListener("click", () => {
       state.kat = w;
@@ -85,10 +93,24 @@ function renderHome() {
     });
     chips.appendChild(b);
   });
+
+  /* Lernpfad-Status: aktuelle Station, Fortschritt, nächste neue Technik */
+  const lpStationen = LERNPFAD.stationDaten();
+  const lpIdx = LERNPFAD.aktuelleStation();
+  const lpAktuell = lpStationen[lpIdx];
+  const lpNaechste = LERNPFAD.naechsteNeue();
+  byId("lernpfadInfo").textContent =
+    `Station ${lpIdx + 1} von ${lpStationen.length} · ${lpAktuell.beherrscht}/${lpAktuell.gesamt} beherrscht` +
+    (lpNaechste ? ` · als Nächstes: Technik ${lpNaechste.nr} (${lpNaechste.titel})` : "");
+  byId("einstufungBtn").textContent = `Kann ich schon? (Station ${lpIdx + 1} testen)`;
 }
 
 byId("startCurriculum").addEventListener("click", () => startRunde(1));
 byId("startKrypto").addEventListener("click", () => startRunde(2));
+byId("einstufungBtn").addEventListener("click", () => {
+  state.einstufung = LERNPFAD.aktuelleStation();
+  startRunde(2);
+});
 byId("nochmalBtn").addEventListener("click", () => startRunde(state.modus));
 
 /* ---------- Pools & Runden-Zusammenstellung ---------- */
@@ -111,8 +133,11 @@ function kryptoPool() {
     kat.techniken.forEach((t) => {
       if (!t.gen) return;
       if (EINST.nurDrei && t.prio !== 3) return;
+      /* Lernpfad: nur freie Techniken („Freies Üben" schaltet alles frei) */
+      if (!LERNPFAD.istFrei(t.nr)) return;
       list.push({
         key: `${kat.id}:${t.nr}`,
+        nr: t.nr,
         gen: t.gen,
         titel: `Technik ${t.nr} · ${t.titel}`,
         prio: t.prio,
@@ -166,41 +191,105 @@ function stelleZusammen(pool, n) {
   return picks;
 }
 
+/* Stufe: Lernpfad-Picks bringen ihre (bereits gekappte) Stufe mit;
+   Krypto-Techniken aus dem normalen Pool werden hier gekappt,
+   Curriculum nutzt STATS.stufe unverändert. */
+function stufeFuerEintrag(e) {
+  if (e.stufe != null) return e.stufe;
+  if (state.modus === 2 && e.nr != null) return LERNPFAD.stufeFuer(e.nr, STATS.stufe(e.key));
+  return STATS.stufe(e.key);
+}
+
+/* ---------- Einstufungstest auswerten ---------- */
+
+/* Gruppen je Technik: Ja/Nein-Techniken haben drei Aufgaben im Test,
+   alle anderen eine. Eine Technik zählt nur als bestanden, wenn ALLE
+   ihre Aufgaben richtig sind (mischt eine Technik Formate, gilt die
+   strengere Regel — das erzeugt LERNPFAD.einstufung bereits). */
+function einstufungGruppen() {
+  const gruppen = new Map();
+  state.aufgaben.forEach((a) => {
+    if (!gruppen.has(a.key)) {
+      gruppen.set(a.key, { nr: a.nr, titel: a.titel, gesamt: 0, ok: 0, beantwortet: 0 });
+    }
+    gruppen.get(a.key).gesamt++;
+  });
+  state.protokoll.forEach((p) => {
+    const g = gruppen.get(p.key);
+    if (!g) return;
+    g.beantwortet++;
+    if (p.ok) g.ok++;
+  });
+  return [...gruppen.values()];
+}
+
+/* Bestandene Techniken eintragen (auch beim Abbruch, siehe zeige()).
+   Nur vollständig beantwortete Techniken mit lauter richtigen Aufgaben
+   gelten als bestanden — Rückgabe: die Gruppen (für die Anzeige). */
+function einstufungUebernehmen() {
+  if (state.einstufung == null || !state.aufgaben.length) return [];
+  const gruppen = einstufungGruppen();
+  LERNPFAD.einstufen(gruppen
+    .filter((g) => g.beantwortet === g.gesamt && g.ok === g.gesamt)
+    .map((g) => g.nr));
+  return gruppen;
+}
+
 function startRunde(modus) {
   state.modus = modus;
   const n = EINST.anzahl;
   let eintraege = [];
   if (modus === 1) {
     eintraege = stelleZusammen(curriculumPool(), n);
+  } else if (state.einstufung != null) {
+    /* „Kann ich schon?": je nicht beherrschter Technik der Station eine Aufgabe */
+    eintraege = LERNPFAD.einstufung(state.einstufung);
+  } else if (state.kat === "lernpfad") {
+    eintraege = LERNPFAD.runde(n);
   } else if (state.kat === "schwach") {
     eintraege = schwachstellenListe().slice(0, n);
   } else {
     eintraege = stelleZusammen(kryptoPool(), n);
   }
   if (eintraege.length === 0) {
-    alert("Keine trainierbaren Techniken in dieser Auswahl.");
+    if (state.einstufung != null) {
+      alert(`Station ${state.einstufung + 1} ist bereits komplett beherrscht — kein Einstufungstest nötig.`);
+      state.einstufung = null;
+      return;
+    }
+    alert("Keine trainierbaren Techniken in dieser Auswahl." +
+      (modus === 2 && !EINST.freiesUeben
+        ? " Diese Techniken sind im Lernpfad noch nicht freigeschaltet (Optionen → „Freies Üben“)."
+        : ""));
     return;
   }
   state.aufgaben = [];
   const fehl = [...eintraege];
   while (state.aufgaben.length < eintraege.length && fehl.length > 0) {
     const e = fehl.shift();
-    const stufe = STATS.stufe(e.key);
+    const stufe = stufeFuerEintrag(e);
     try {
-      const task = e.gen(stufe);
+      /* Einstufungs-Aufgaben wurden beim Zusammenstellen schon erzeugt
+         (Formaterkennung) — dann nicht noch einmal generieren. */
+      const task = e.aufgabe || e.gen(stufe);
+      /* Absicherung: null/leere Generator-Ergebnisse überspringen */
+      if (!task || !task.frage) throw new Error("Generator ohne Aufgabe");
       state.aufgaben.push(Object.assign({}, task, {
-        key: e.key, titel: e.titel, prio: e.prio, katTitel: e.katTitel, stufe,
+        key: e.key, nr: e.nr, titel: e.titel, prio: e.prio, katTitel: e.katTitel, stufe,
+        lerneKarte: e.lerneKarte, lernkarteHtml: e.lernkarteHtml,
       }));
     } catch (err) {
       console.error("Generator-Fehler:", e.key, err);
       const ersatz = fehl.splice(0, 1)[0];
       if (ersatz) {
-        const st = STATS.stufe(ersatz.key);
+        const st = stufeFuerEintrag(ersatz);
         try {
-          const task = ersatz.gen(st);
+          const task = ersatz.aufgabe || ersatz.gen(st);
+          if (!task || !task.frage) throw new Error("Generator ohne Aufgabe");
           state.aufgaben.push(Object.assign({}, task, {
-            key: ersatz.key, titel: ersatz.titel, prio: ersatz.prio,
+            key: ersatz.key, nr: ersatz.nr, titel: ersatz.titel, prio: ersatz.prio,
             katTitel: ersatz.katTitel, stufe: st,
+            lerneKarte: ersatz.lerneKarte, lernkarteHtml: ersatz.lernkarteHtml,
           }));
         } catch (e2) { /* weiter ohne diese Aufgabe */ }
       }
@@ -224,6 +313,25 @@ const STUFEN_NAME = ["", "leicht", "normal", "schwer"];
 function zeigeAufgabe() {
   const a = state.aufgaben[state.idx];
   state.eingabe = "";
+  byId("lernkarte").hidden = true;
+
+  /* Lernkarte vor der ersten Aufgabe einer neuen Technik:
+     Idee + vorgerechnetes Beispiel, „Verstanden" startet die Aufgabe. */
+  if (a.lerneKarte && a.lernkarteHtml && !LERNPFAD.karteGesehen(a.nr)) {
+    const karte = byId("lernkarte");
+    karte.innerHTML =
+      `<h3>Neu: ${a.titel}</h3>` +
+      `<div class="lernkarte-inhalt">${a.lernkarteHtml}</div>` +
+      `<button id="karteVerstanden" class="primary">Verstanden — Aufgabe starten</button>`;
+    karte.hidden = false;
+    byId("karteVerstanden").addEventListener("click", () => {
+      LERNPFAD.karteGemerkt(a.nr);
+      karte.hidden = true;
+      zeigeAufgabe();   /* Zeitmessung startet erst jetzt */
+    });
+    return;
+  }
+
   state.zeitStart = Date.now();
 
   const techAmStart = state.modus === 1 ? ` · <span class="technik">${a.titel}</span>` : "";
@@ -243,9 +351,7 @@ function zeigeAufgabe() {
 
   const istBool = a.format === "bool";
   byId("jaNein").hidden = !istBool;
-  byId("jaNein").classList.remove("aus");
   byId("keypad").hidden = istBool;
-  byId("keypad").classList.remove("aus");
   keypadBauen(a.format);
 }
 
@@ -390,9 +496,13 @@ function pruefen() {
   const a = state.aufgaben[state.idx];
   const erg = bewerte(a);
   const dauerSek = (Date.now() - state.zeitStart) / 1000;
-  STATS.aktualisieren(a.key, erg.ok, dauerSek);
+  /* Einstufungstest: Antworten zählen nicht für die normale Statistik */
+  if (state.einstufung == null) {
+    STATS.aktualisieren(a.key, erg.ok, dauerSek);
+    LERNPFAD.nachAntwort(a.nr, a.key);   /* einmal beherrscht = dauerhaft geschafft */
+  }
   if (erg.ok) state.richtig++;
-  state.protokoll.push({ key: a.key, titel: a.titel, ok: erg.ok });
+  state.protokoll.push({ key: a.key, nr: a.nr, titel: a.titel, ok: erg.ok });
 
   const beherrschung = STATS.beherrschung(a.key);
   const sterne = "★".repeat(a.prio);
@@ -406,16 +516,48 @@ function pruefen() {
       ? ` · Beherrschung jetzt: ${Math.round(beherrschung * 100)} %` : "") +
     `</p>`;
   const kurz = a.weg ? `<p class="weg">Schneller Weg: ${a.weg}</p>` : "";
+  /* Etappe 2: Schritt-für-Schritt-Weg — nur bei Erklärung „ausführlich"
+     und nur wenn die Technik Schritte mitliefert. Bei falscher Antwort
+     offen, bei richtiger zugeklappt („Schritte anzeigen"). */
+  const schritte = EINST.erklaerung === "ausführlich" && Array.isArray(a.schritte) && a.schritte.length
+    ? `<details class="schritte-box"${erg.ok ? "" : " open"}>` +
+      `<summary>Schritte anzeigen</summary>` +
+      `<ol class="schritte">` + a.schritte.map((s) => {
+        const tech = s.nr != null && LP_TECHNIKEN[s.nr]
+          ? ` <span class="schritt-tech">(${LP_TECHNIKEN[s.nr].titel})</span>` : "";
+        const b = s.bild ? bildHtml(s.bild) : "";
+        return b
+          ? `<li class="schritt-zeile">${b}` +
+            `<span class="schritt-text">${s.text}${tech}</span></li>`
+          : `<li>${s.text}${tech}</li>`;
+      }).join("") + `</ol></details>`
+    : "";
   const lang = EINST.erklaerung === "ausführlich" && a.html
     ? `<div class="ausfuehrlich">${a.html}</div>` : "";
 
   const fb = byId("feedback");
   fb.className = "feedback " + (erg.ok ? "ok" : "falsch");
-  fb.innerHTML = kopf + techZeile + kurz + lang;
+  /* Reihenfolge: Befund mit Lösung, Schritte, kurzer Weg, Erklärung. */
+  fb.innerHTML = kopf + techZeile + schritte + kurz + lang;
   fb.hidden = false;
-  byId("keypad").classList.add("aus");
-  byId("jaNein").classList.add("aus");
-  byId("weiterBtn").hidden = false;
+  byId("keypad").hidden = true;      /* Tastenfeld/Ja-Nein nach der Antwort weg */
+  byId("jaNein").hidden = true;
+  byId("weiterBtn").hidden = false;  /* „Weiter" bleibt gut erreichbar (auch Enter) */
+}
+
+/* Etappe 3: bild — eine Schritt-Rechnung als Schriftrechnung anzeigen
+   ({ op, a, b, erg }): Zahlen rechtsbündig in Festbreite, Strich über
+   dem Ergebnis. aria-hidden, der Text nennt die Rechnung ja schon. */
+function bildHtml(b) {
+  if (!b || typeof b !== "object") return "";
+  const z = (x) => String(x).replace("-", "−");
+  if (![b.a, b.b, b.erg].every((x) => Number.isFinite(x))) return "";
+  const op = b.op === "−" || b.op === "-" ? "−" : (b.op === "×" || b.op === "*" ? "×" : "+");
+  const w = Math.max(z(b.a).length, z(b.b).length + 2, z(b.erg).length);
+  const pad = (x) => z(x).padStart(w, " ");
+  return `<pre class="schritt-bild" aria-hidden="true">` +
+    `${pad(b.a)}\n${op} ${z(b.b).padStart(w - 2, " ")}\n` +
+    `${"─".repeat(w)}\n${pad(b.erg)}</pre>`;
 }
 
 function weiter() {
@@ -430,6 +572,31 @@ byId("weiterBtn").addEventListener("click", weiter);
 function renderSummary() {
   const n = state.aufgaben.length;
   const d = STATS.daten;
+
+  /* Einstufungstest („Kann ich schon?"): vollständig richtige Techniken
+     gelten als beherrscht und bleiben frei; nichts fließt in die normale
+     Statistik. Ja/Nein-Techniken brauchen alle drei Aufgaben richtig. */
+  if (state.einstufung != null) {
+    const station = state.einstufung;
+    const gruppen = einstufungUebernehmen();
+    const bestanden = gruppen.filter((g) => g.beantwortet === g.gesamt && g.ok === g.gesamt);
+    let html =
+      `<p class="ergebnis"><b>Einstufung: ${bestanden.length} von ${gruppen.length} Techniken erkannt.</b></p>` +
+      `<p>Richtig gelöste Techniken gelten jetzt als beherrscht — sie werden im Lernpfad
+        übersprungen. Falsch gelöste kommen wie gewohnt im Übungsbetrieb.
+        Ja/Nein-Techniken zählen nur, wenn alle drei Aufgaben richtig waren.</p>`;
+    if (bestanden.length) {
+      html += `<details><summary>Anerkannt (${bestanden.length})</summary><ul>` +
+        bestanden.map((g) => `<li>${g.titel}</li>`).join("") +
+        `</ul></details>`;
+    }
+    const st = LERNPFAD.stationDaten()[station];
+    html += `<p class="hinweis">Station ${station + 1} (${st.titel}): ${st.beherrscht}/${st.gesamt} beherrscht.</p>`;
+    byId("summaryText").innerHTML = html;
+    state.einstufung = null;
+    return;
+  }
+
   const techListe = state.protokoll.reduce((acc, p) => {
     const e = acc.find((x) => x.key === p.key);
     if (e) { e.n++; e.ok += p.ok ? 1 : 0; }
@@ -498,6 +665,24 @@ function renderFortschritt() {
   }
   byId("progressCurriculum").innerHTML = `<h3>Curriculum · Trick ${t ? t.id : "-"}</h3>` + cur;
 
+  /* Lernpfad: eine Balkenzeile je Station + Einstufungstest je Station */
+  const lpStationen = LERNPFAD.stationDaten();
+  let lpHtml = "";
+  lpStationen.forEach((st) => {
+    const fertig = st.beherrscht === st.gesamt;
+    lpHtml += balkenHtml(
+      `Station ${st.idx + 1}: ${st.titel}`,
+      st.beherrscht / st.gesamt,
+      `${st.beherrscht}/${st.gesamt} beherrscht`,
+      fertig ? "sicher" : ""
+    );
+    if (!fertig) {
+      lpHtml += `<button class="secondary lp-einstufung" data-station="${st.idx}">` +
+        `Kann ich schon? — Station ${st.idx + 1} testen</button>`;
+    }
+  });
+  byId("progressLernpfad").innerHTML = `<h3>Lernpfad · Station ${LERNPFAD.aktuelleStation() + 1} von ${lpStationen.length}</h3>` + lpHtml;
+
   /* Krypto-Kategorien */
   let katHtml = "";
   KRYPTO_KATS.forEach((kat) => {
@@ -546,6 +731,12 @@ function renderFortschritt() {
     b.addEventListener("click", () => {
       state.kat = b.dataset.kat;
       localStorage.setItem("kr.kat", state.kat);
+      startRunde(2);
+    })
+  );
+  byId("progress").querySelectorAll("button[data-station]").forEach((b) =>
+    b.addEventListener("click", () => {
+      state.einstufung = Number(b.dataset.station);
       startRunde(2);
     })
   );
@@ -601,8 +792,24 @@ function renderLexikon() {
       d.dataset.bereich = "krypto";
       const sterne = `<span class="stern-prio">${"★".repeat(tech.prio)}</span>`;
       const stat = tech.gen ? techStatHtml(`${kat.id}:${tech.nr}`) : `<span class="kein-gen">nur Theorie</span>`;
+      /* Lernpfad: gesperrte Techniken bleiben lesbar, zeigen 🔒 + was fehlt */
+      const gesperrt = tech.gen && !EINST.freiesUeben && !LERNPFAD.istFrei(tech.nr);
+      const fehltInfo = gesperrt ? LERNPFAD.fehlt(tech.nr) : null;
+      const vorTxt = fehltInfo
+        ? fehltInfo.vor.map((f) => `Technik ${f.nr} (${f.titel})`).join(", ")
+        : "";
+      const lock = gesperrt ? ` <span class="gesperrt" title="noch nicht freigeschaltet">🔒</span>` : "";
+      let lockHinweis = "";
+      if (gesperrt) {
+        lockHinweis = fehltInfo.station != null
+          ? (fehltInfo.vor.length
+            ? `<p class="lock-hinweis">🔒 Im Lernpfad noch nicht freigeschaltet — Station ${fehltInfo.station + 1} zuerst, danach: ${vorTxt}.</p>`
+            : `<p class="lock-hinweis">🔒 Im Lernpfad noch nicht freigeschaltet — Station ${fehltInfo.station + 1} zuerst.</p>`)
+          : `<p class="lock-hinweis">🔒 Im Lernpfad noch nicht freigeschaltet — lerne zuerst: ${vorTxt}.</p>`;
+      }
       d.innerHTML =
-        `<summary>${tech.nr}. ${tech.titel} ${sterne} ${stat}</summary>` +
+        `<summary>${tech.nr}. ${tech.titel} ${sterne} ${lock} ${stat}</summary>` +
+        lockHinweis +
         `<div class="trick-inhalt">${tech.html}</div>`;
       d.dataset.such = (tech.nr + " " + tech.titel + " " + tech.html).toLowerCase();
       katDiv.appendChild(d);
@@ -665,6 +872,7 @@ function renderEinstellungen() {
   chipsMarkieren("einstAnzahl", EINST.anzahl);
   chipsMarkieren("einstAdaptiv", EINST.adaptiv ? "an" : "aus");
   chipsMarkieren("einstNurDrei", EINST.nurDrei ? "drei" : "alle");
+  chipsMarkieren("einstFrei", EINST.freiesUeben ? "frei" : "aus");
   byId("einstStufe").hidden = EINST.adaptiv;
   chipsMarkieren("einstStufe", EINST.stufe);
 }
@@ -674,6 +882,7 @@ initChips("einstAnzahl", (w) => { EINST.anzahl = Number(w); einstellungenSpeiche
 initChips("einstAdaptiv", (w) => { EINST.adaptiv = w === "an"; einstellungenSpeichern(); });
 initChips("einstStufe", (w) => { EINST.stufe = Number(w); einstellungenSpeichern(); });
 initChips("einstNurDrei", (w) => { EINST.nurDrei = w === "drei"; einstellungenSpeichern(); });
+initChips("einstFrei", (w) => { EINST.freiesUeben = w === "frei"; einstellungenSpeichern(); });
 
 byId("exportBtn").addEventListener("click", () => {
   byId("statistikText").value = STATS.exportieren();
@@ -687,9 +896,10 @@ byId("importBtn").addEventListener("click", () => {
   }
 });
 byId("resetBtn").addEventListener("click", () => {
-  if (confirm("Wirklich die komplette Statistik zurücksetzen?")) {
+  if (confirm("Wirklich die komplette Statistik UND den Lernpfad zurücksetzen? (Fortschritt, Freischaltungen und Einstufungen gehen verloren)")) {
     STATS.zuruecksetzen();
-    alert("Statistik zurückgesetzt.");
+    LERNPFAD.zuruecksetzen();
+    alert("Statistik und Lernpfad zurückgesetzt.");
   }
 });
 
@@ -697,6 +907,7 @@ byId("resetBtn").addEventListener("click", () => {
 
 document.addEventListener("keydown", (e) => {
   if (!screens.practice.classList.contains("active")) return;
+  if (!byId("lernkarte").hidden) return;   /* Lernkarte: erst „Verstanden" */
   if (!byId("feedback").hidden) {
     if (e.key === "Enter") { e.preventDefault(); weiter(); }
     return;
@@ -721,6 +932,7 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
 }
 
 /* ---------- Start ---------- */
+LERNPFAD.bereit();   /* alte Bestände ohne geschafft-Feld ableiten */
 renderHome();
 renderEinstellungen();
 zeige("home");

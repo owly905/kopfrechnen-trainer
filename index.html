@@ -33,8 +33,10 @@
 
       <div class="modus-karte" id="karteKrypto">
         <p class="modus-titel">Modus 2 · Kryptographie</p>
+        <p class="status" id="lernpfadInfo"></p>
         <div class="chips" id="kryptoChips"></div>
         <button id="startKrypto" class="primary">Runde starten</button>
+        <button id="einstufungBtn" class="secondary">Kann ich schon?</button>
       </div>
 
       <p class="hinweis" id="homeHinweis"></p>
@@ -43,6 +45,7 @@
     <!-- Übung -->
     <section id="practice" class="screen">
       <p class="fortschritt" id="fortschritt"></p>
+      <div class="lernkarte" id="lernkarte" hidden></div>
       <div class="aufgabe" id="aufgabe"></div>
       <div class="antwort-anzeige" id="antwortAnzeige">–</div>
       <div class="keypad" id="keypad"></div>
@@ -67,6 +70,7 @@
       <h2>Fortschritt</h2>
       <div id="progressKopf"></div>
       <div id="progressCurriculum"></div>
+      <div id="progressLernpfad"></div>
       <h3>Krypto-Kategorien</h3>
       <div id="progressKategorien"></div>
       <h3>Schwächen</h3>
@@ -115,7 +119,19 @@
           <button data-wert="2">Normal</button>
           <button data-wert="3">Schwer</button>
         </div>
-        <p class="hinweis">An: leicht bei Schwächen, schwer bei Sicherheit (ab der nächsten Runde).</p>
+        <p class="hinweis">Krypto: neue Techniken starten leicht; 3 Richtige in Folge → schwerer,
+          2 Falsche in Folge → leichter. Curriculum: leicht bei Schwächen, schwer bei Sicherheit.</p>
+      </div>
+
+      <div class="einstellung">
+        <p><b>Freies Üben</b></p>
+        <div class="chips" id="einstFrei">
+          <button data-wert="aus">Aus — Lernpfad gilt (Standard)</button>
+          <button data-wert="frei">An — alle Techniken frei</button>
+        </div>
+        <p class="hinweis">Aus: Krypto-Techniken werden Station für Station freigeschaltet,
+          sobald ihre Voraussetzungen beherrscht sind (je 5 Aufgaben, ≥ 75 %).
+          An: alle sofort frei, Lernpfad wird nicht gesperrt.</p>
       </div>
 
       <div class="einstellung">
@@ -148,6 +164,7 @@
   <script src="krypto/k08_gruppen.js"></script>
   <script src="krypto/k09_bits.js"></script>
   <script src="krypto/k10_koerper.js"></script>
+  <script src="lernpfad.js"></script>
   <script src="stats.js"></script>
   <script src="app.js"></script>
 </body>

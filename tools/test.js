@@ -150,7 +150,15 @@ const statsRep = require("./test-stats.js").start(ROOT);
 statsRep.fehler.forEach((x) => console.log("  " + x));
 console.log(`Statistik-Tests (stats.js): ${statsRep.anzahl} — FEHLER: ${statsRep.fehler.length}`);
 
+/* ---------- Lernpfad-Tests (lernpfad.js + Freischaltung) ----------
+   Laufen im Hauptkontext (index-Skripte sind schon geladen); der Test
+   sichert den localStorage-Zustand vorher und stellt ihn danach zurück. */
+const lpRep = require("./test-lernpfad.js").start(ROOT);
+lpRep.fehler.forEach((x) => console.log("  " + x));
+console.log(`Lernpfad-Tests (lernpfad.js): ${lpRep.anzahl} — FEHLER: ${lpRep.fehler.length}`);
+
 const bestanden =
-  rep.fehler.length === 0 && rep.ladefehler.length === 0 && statsRep.fehler.length === 0;
+  rep.fehler.length === 0 && rep.ladefehler.length === 0 &&
+  statsRep.fehler.length === 0 && lpRep.fehler.length === 0;
 console.log(`GESAMT (Aufgaben + Statistik): ${bestanden ? "BESTANDEN" : "FEHLGESCHLAGEN"}`);
 process.exit(bestanden ? 0 : 1);
