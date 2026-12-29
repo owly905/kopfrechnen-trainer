@@ -8,7 +8,7 @@
    krypto-Dateien vorab speichern (nur existierende Dateien — addAll
    scheitert sonst komplett). k11–k16 kommen später dazu.
    Lernpfad (V3): lernpfad.js dazugekommen, CACHE einmalig erhöht. */
-const CACHE = "kopfrechnen-v4";
+const CACHE = "kopfrechnen-v5";
 const DATEIEN = [
   "./",
   "index.html",
@@ -31,6 +31,28 @@ const DATEIEN = [
   "krypto/k08_gruppen.js",
   "krypto/k09_bits.js",
   "krypto/k10_koerper.js",
+  "vendor/katex/katex.min.js",
+  "vendor/katex/katex.min.css",
+  "vendor/katex/fonts/KaTeX_AMS-Regular.woff2",
+  "vendor/katex/fonts/KaTeX_Caligraphic-Bold.woff2",
+  "vendor/katex/fonts/KaTeX_Caligraphic-Regular.woff2",
+  "vendor/katex/fonts/KaTeX_Fraktur-Bold.woff2",
+  "vendor/katex/fonts/KaTeX_Fraktur-Regular.woff2",
+  "vendor/katex/fonts/KaTeX_Main-Bold.woff2",
+  "vendor/katex/fonts/KaTeX_Main-BoldItalic.woff2",
+  "vendor/katex/fonts/KaTeX_Main-Italic.woff2",
+  "vendor/katex/fonts/KaTeX_Main-Regular.woff2",
+  "vendor/katex/fonts/KaTeX_Math-BoldItalic.woff2",
+  "vendor/katex/fonts/KaTeX_Math-Italic.woff2",
+  "vendor/katex/fonts/KaTeX_SansSerif-Bold.woff2",
+  "vendor/katex/fonts/KaTeX_SansSerif-Italic.woff2",
+  "vendor/katex/fonts/KaTeX_SansSerif-Regular.woff2",
+  "vendor/katex/fonts/KaTeX_Script-Regular.woff2",
+  "vendor/katex/fonts/KaTeX_Size1-Regular.woff2",
+  "vendor/katex/fonts/KaTeX_Size2-Regular.woff2",
+  "vendor/katex/fonts/KaTeX_Size3-Regular.woff2",
+  "vendor/katex/fonts/KaTeX_Size4-Regular.woff2",
+  "vendor/katex/fonts/KaTeX_Typewriter-Regular.woff2",
 ];
 
 /* Installieren: alles vorab speichern */
