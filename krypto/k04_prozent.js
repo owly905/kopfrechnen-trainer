@@ -172,16 +172,25 @@ KRYPTO_KATS.push({
         const p = stufe <= 2 ? ri(2, 99) : +(ri(11, 998) / 10);
         const q = +(100 - p).toFixed(stufe <= 2 ? 0 : 1);
         const pTxt = stufe <= 2 ? String(p) : deziFix(p, 1);
-        const qTxt = stufe <= 2 ? String(q) : deziFix(q, 1);
+        const qTxt = stufe <= 2 ? String(q) : dezi(q);
+        const schritte = [
+          { text: `100 % minus ${pTxt} % — was zum vollen Hundert fehlt.`, nr: 58 },
+          ...(stufe <= 2
+            ? [{ text: `100 − ${pTxt} = ${qTxt}.` }]
+            : [{ text: `Hundert minus ${pTxt} ergibt etwa ${qTxt}.` }]),
+          { text: `Ergebnis: ${qTxt}` },
+        ];
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `Ereignis trifft in ${pTxt} % der Fälle ein — Gegenwahrscheinlichkeit in Prozent?`,
           antwort: q,
           format: "dec",
           ...(stufe === 3 ? { toleranz: 0.05 } : {}),
-          weg: `100 % − ${pTxt} % = ${qTxt} %`,
-          html: `<p>„Nicht eintreten“ = alles andere: 100 % − ${pTxt} % = ${qTxt} %.</p>
+          weg,
+          html: `<p>${weg}</p>
             <p><b>Sonderfall:</b> In der Krypto die Standardwende bei „mindestens ein Erfolg“
             (Technik 67) und Advantage-Rechnungen (Technik 73).</p>`,
+          schritte,
         };
       },
       html: `<p>Gegenereignis: 100 % minus Wahrscheinlichkeit (bzw. 1 − p).</p>
@@ -191,21 +200,29 @@ KRYPTO_KATS.push({
     {
       nr: 59, titel: "Relative und absolute Änderungen", prio: 3,
       gen(stufe) {
-        const alt = wahle([5, 8, 10, 12, 15, 20, 25, 40]);
+        const alt = wahle(stufe <= 1 ? [5, 8, 10, 12, 15] : stufe === 2 ? [10, 12, 15, 20, 25, 40] : [15, 20, 25, 40, 50, 80]);
         const plus = ri(2, Math.max(2, Math.floor(alt * 0.6)));
         const neu = alt + plus;
+        const rel = +(100 * (neu - alt) / alt).toFixed(1);
+        const schritte = [
+          { text: `Absolut: ${neu} − ${alt} = ${plus} Prozentpunkte.`, nr: 59 },
+          { text: `${plus} × 100 = ${plus * 100} — relativ als Anteil von ${alt}.` },
+          { text: `${plus * 100} / ${alt} ≈ ${dezi(rel)} % relativ (auf 1 Nachkommastelle).` },
+          { text: `Ergebnis: ${dezi(rel)}` },
+        ];
+        const weg = schritte.map((s) => s.text).join(" ");
         /* Befund B.59: Stellenzahl in die Frage, toleranz so, dass exakter
            und korrekt gerundeter Wert gelten */
         return {
           frage: `von ${alt} % auf ${neu} % — relative Änderung in Prozent (auf 1 Nachkommastelle)?`,
-          antwort: +(100 * (neu - alt) / alt).toFixed(1),
+          antwort: rel,
           format: "dec",
           toleranz: 0.05,
-          weg: `+${plus} Prozentpunkte; relativ: ${neu}/${alt} = ${deziFix(neu / alt, 2)} → +${deziFix(100 * (neu - alt) / alt, 1)} %`,
-          html: `<p>Unterscheide: absolut sind es +${plus} Prozentpunkte.
-            Relativ: ${neu} % / ${alt} % = ${deziFix(neu / alt, 2)} — also +${deziFix(100 * (neu - alt) / alt, 1)} % relativ.</p>
+          weg,
+          html: `<p>${weg}</p>
             <p><b>Sonderfall:</b> „+50 % relativ“ und „+5 Prozentpunkte“ sind verschiedene Aussagen —
             in Sicherheitsargumenten fast immer Prozentpunkte gemeint.</p>`,
+          schritte,
         };
       },
       html: `<p>Punkte subtrahieren (absolut), Prozente teilen (relativ).</p>
@@ -215,19 +232,29 @@ KRYPTO_KATS.push({
     {
       nr: 60, titel: "Wahrscheinlichkeiten multiplizieren", prio: 3,
       gen(stufe) {
-        const z1 = ri(1, 3), n1 = ri(4, 9), z2 = ri(1, 3), n2 = ri(4, 9);
+        let z1 = ri(1, 3), n1 = ri(4, 9), z2 = ri(1, 3), n2 = ri(4, 9);
+        [z1, n1] = kuerze(z1, n1);
+        [z2, n2] = kuerze(z2, n2);
         const x1 = +(z1 / n1).toFixed(3), x2 = +(z2 / n2).toFixed(3);
         const antw = +(x1 * x2).toFixed(3);
+        const [gz, gn] = kuerze(z1 * z2, n1 * n2);
+        const schritte = [
+          { text: `Unabhängig — „UND“ heißt multiplizieren: P(A) ist ${z1}/${n1}, P(B) ist ${z2}/${n2}.`, nr: 60 },
+          { text: `${z1} × ${z2} = ${z1 * z2}, ${n1} × ${n2} = ${n1 * n2} — Produktbruch ${z1 * z2}/${n1 * n2}${gz !== z1 * z2 ? `, gekürzt ${gz}/${gn}` : ""}.` },
+          { text: `Als Dezimalzahl ≈ ${deziFix(antw, 3)} (auf 3 Nachkommastellen).` },
+          { text: `Ergebnis: ${dezi(antw)}` },
+        ];
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `P(A) = ${dezi(x1)}, P(B) = ${dezi(x2)}, unabhängig — P(A ∩ B) (auf 3 Nachkommastellen)?`,
           antwort: antw,
           format: "dec",
           toleranz: 0.0005,
-          weg: `${dezi(x1)} × ${dezi(x2)} = ${deziFix(antw, 3)}`,
-          html: `<p>Bei Unabhängigkeit: P(A ∩ B) = P(A) · P(B) =
-            ${dezi(x1)} × ${dezi(x2)} = ${deziFix(antw, 3)}.</p>
+          weg,
+          html: `<p>${weg}</p>
             <p><b>Sonderfall:</b> „UND“ multipliziert nur bei Unabhängigkeit —
             sonst Technik 62 (bedingte Wahrscheinlichkeit).</p>`,
+          schritte,
         };
       },
       html: `<p>Unabhängige Ereignisse: „und“ heißt multiplizieren.</p>
@@ -239,15 +266,24 @@ KRYPTO_KATS.push({
       gen(stufe) {
         const a = +(ri(5, 45) / 100).toFixed(2);
         const b = +(ri(5, Math.round((95 - a * 100) * 10) / 10) / 100).toFixed(2);
+        const za = Math.round(a * 100), zb = Math.round(b * 100);
+        const antw = +(a + b).toFixed(2);
+        const schritte = [
+          { text: `Disjunkt — „ODER“ heißt addieren: P(A) ist ${za}/100, P(B) ist ${zb}/100.`, nr: 61 },
+          { text: `${za} + ${zb} = ${za + zb} — also ${za + zb}/100.` },
+          { text: `Als Dezimalzahl ≈ ${deziFix(antw, 2)}.` },
+          { text: `Ergebnis: ${dezi(antw)}` },
+        ];
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `P(A) = ${dezi(a)}, P(B) = ${dezi(b)}, disjunkt — P(A ∪ B)?`,
-          antwort: +(a + b).toFixed(2),
+          antwort: antw,
           format: "dec",
-          weg: `${dezi(a)} + ${dezi(b)} = ${deziFix(a + b, 2)}`,
-          html: `<p>Disjunkt („entweder-oder, ohne Überlappung“): einfach addieren —
-            ${dezi(a)} + ${dezi(b)} = ${deziFix(a + b, 2)}.</p>
+          weg,
+          html: `<p>${weg}</p>
             <p><b>Sonderfall:</b> Nur bei disjunkten Ereignissen ohne Abzug —
             sonst − P(A ∩ B) (Inklusions-Exklusion, Technik 233).</p>`,
+          schritte,
         };
       },
       html: `<p>Disjunkte Ereignisse: „oder“ heißt addieren.</p>
@@ -261,15 +297,21 @@ KRYPTO_KATS.push({
         const faktor = ri(2, 4);
         const pa = +(pb / faktor).toFixed(3);
         const antw = +(pa / pb).toFixed(2);
+        const schritte = [
+          { text: `Unter den B-Fällen: P(A ∩ B) ist ${dezi(pa)}, P(B) ist ${dezi(pb)} — Anteil bilden.`, nr: 62 },
+          { text: `${dezi(pa)} / ${dezi(pb)} ≈ ${deziFix(antw, 2)} (auf 2 Nachkommastellen).` },
+          { text: `Ergebnis: ${dezi(antw)}` },
+        ];
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `P(A ∩ B) = ${dezi(pa)}, P(B) = ${dezi(pb)} — P(A | B) (auf 2 Nachkommastellen)?`,
           antwort: antw,
           format: "dec",
           toleranz: 0.005,
-          weg: `P(A|B) = P(A∩B)/P(B) = ${dezi(pa)} / ${dezi(pb)} = ${deziFix(antw, 2)}`,
-          html: `<p>Definition: P(A | B) = P(A ∩ B) / P(B) =
-            ${dezi(pa)} / ${dezi(pb)} = ${deziFix(antw, 2)}.</p>
+          weg,
+          html: `<p>${weg}</p>
             <p><b>Sonderfall:</b> „Unter den B-Fällen“ — der Nenner schneidet die Welt auf B zurecht.</p>`,
+          schritte,
         };
       },
       html: `<p>P(A|B) = P(A∩B) / P(B) — Anteil der A-und-B-Fälle unter allen B-Fällen.</p>
@@ -289,21 +331,26 @@ KRYPTO_KATS.push({
         const fn = krank - tp;
         const fp = Math.round(gesund * fpr);
         const tn = gesund - fp;
+        const [az, an] = kuerze(tp, tp + fp);
+        const schritte = [
+          { text: `Von ${N} Fällen sind ${krank} krank, ${gesund} gesund.`, nr: 63 },
+          { text: `Der Test trifft bei ${Math.round(tpr * 100)} % der Kranken: ${tp} richtig positive, ${fn} falsch negative.` },
+          { text: `Bei ${Math.round(fpr * 100)} % der Gesunden falsch positiv: ${fp} falsch positive, ${tn} richtig negative.` },
+          { text: `Unter den ${tp + fp} Positiven sind ${tp} wirklich krank — Anteil ${tp}/${tp + fp}, gekürzt ${az}/${an}.` },
+          { text: `Ergebnis: ${az}/${an}` },
+        ];
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `${N} Fälle, ${deziFix(basis * 100, 1)} % davon erkrankt. ` +
             `Test erkennt Kranke zu ${Math.round(tpr * 100)} %, Gesunde zu ${Math.round(fpr * 100)} % falsch-positiv. ` +
-            `Wie viele richtig-positive Fälle?`,
-          antwort: tp,
-          format: "int",
-          weg: `Krank: ${krank} → richtig positiv ${tp}, falsch negativ ${fn}.
-            Gesund: ${gesund} → falsch positiv ${fp}, richtig negativ ${tn}.
-            P(krank | positiv) = ${tp}/(${tp}+${fp})`,
-          html: `<p>Natürliche Häufigkeiten statt Formel:
-            ${krank} Kranke → davon ${tp} richtig positiv, ${fn} falsch negativ.
-            ${gesund} Gesunde → davon ${fp} falsch positiv, ${tn} richtig negativ.
-            Unter allen ${tp + fp} Positiven sind ${tp} wirklich krank — Anteil ${tp}/${tp + fp}.</p>
+            `Wie viel der Positiven sind wirklich krank? (Anteil als Bruch)`,
+          antwort: [az, an],
+          format: "frac",
+          weg,
+          html: `<p>${weg}</p>
             <p><b>Sonderfall:</b> Basisraten-Verwirrung: bei seltener Krankheit überwiegen
             falsch Positive — deshalb immer die Häufigkeiten hinschreiben.</p>`,
+          schritte,
         };
       },
       html: `<p>Mit natürlichen Häufigkeiten: Baum aus krank/gesund × Testergebnis aufschreiben, Anteil am Ende ablesen.</p>
@@ -316,14 +363,26 @@ KRYPTO_KATS.push({
         const proz = wahle([0.5, 1, 2, 5, 10]);
         const N = wahle([200, 2000, 20000, 100000]);
         const antw = Math.round(N * proz / 100);
+        const schritte = [
+          { text: `Erst 1 % von ${N} bilden: ${N} / 100 = ${N / 100}.`, nr: 64 },
+        ];
+        if (proz === 0.5) {
+          schritte.push({ text: `0,5 % ist die Hälfte von 1 %: ${N / 100} / 2 = ${antw}.` });
+        } else if (proz === 1) {
+          schritte.push({ text: `Das ist schon 1 % — fertig.` });
+        } else {
+          schritte.push({ text: `${deziFix(proz, 0)} % ist das ${proz}-Fache von 1 %: ${N / 100} × ${proz} = ${antw}.` });
+        }
+        schritte.push({ text: `Ergebnis: ${antw}` });
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `${deziFix(proz, proz < 1 ? 1 : 0)} % von ${N}`,
           antwort: antw,
           format: "int",
-          weg: `${N} × ${dezi(proz / 100)} = ${antw}`,
-          html: `<p>Prozent in „von N Fällen“ übersetzen: ${N} × ${dezi(proz / 100)} = ${antw} Fälle.
-            Erst ${proz < 1 ? "1 % " + `= ${N / 100}` : `10 % = ${N / 10}`}, dann mal nehmen.</p>
+          weg,
+          html: `<p>${weg}</p>
             <p><b>Sonderfall:</b> Absolute Zahlen schlagen Prozentgefühle — Standardargument der Krypto (Fehlerraten, Kollisionen).</p>`,
+          schritte,
         };
       },
       html: `<p>Prozente in absolute Fallzahlen übersetzen — Größenordnung statt Bruchteil sehen.</p>
@@ -334,14 +393,26 @@ KRYPTO_KATS.push({
       nr: 65, titel: "Odds in Wahrscheinlichkeit", prio: 2,
       gen(stufe) {
         const a = ri(1, stufe <= 2 ? 4 : 9), b = ri(1, stufe <= 2 ? 9 : 20);
+        const [az, an] = kuerze(a, a + b);
+        const suc = a === 1 ? "1 Erfolg steht" : `${a} Erfolge stehen`;
+        const opp = b === 1 ? "einem Misserfolg" : `${b} Misserfolgen gegenüber`;
+        const schritte = [
+          { text: `Odds ${a}:${b} — ${suc} ${opp}.`, nr: 65 },
+          { text: `Insgesamt ${a} + ${b} = ${a + b} Fälle — ${a} davon ${a === 1 ? "Erfolg" : "Erfolge"}.` },
+        ];
+        if (az !== a || an !== a + b) {
+          schritte.push({ text: `Gekürzt: ${a}/${a + b} ist ${az}/${an}.` });
+        }
+        schritte.push({ text: `Ergebnis: ${az}/${an}` });
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `Odds ${a}:${b} — Wahrscheinlichkeit als Bruch`,
-          antwort: [a, a + b],
+          antwort: [az, an],
           format: "frac",
-          weg: `${a}/(${a}+${b}) = ${a}/${a + b}`,
-          html: `<p>Odds zählen Erfolge gegen Misserfolge: ${a} Erfolge auf ${b} Misserfolge,
-            also ${a} von ${a + b} Fällen: ${a}/${a + b}.</p>
-            <p><b>Sonderfall:</b> Umgekehrt: Wahrscheinlichkeit p = z/n → Odds z:(n−z).</p>`,
+          weg,
+          html: `<p>${weg}</p>
+            <p><b>Sonderfall:</b> Umgekehrt: Wahrscheinlichkeit p ist z/n → Odds z:(n−z).</p>`,
+          schritte,
         };
       },
       html: `<p>Odds a : b ⇒ Wahrscheinlichkeit a/(a+b).</p>
@@ -352,17 +423,24 @@ KRYPTO_KATS.push({
     {
       nr: 66, titel: "Unabhängige Wiederholungen", prio: 3,
       gen(stufe) {
-        const z = ri(1, 3), n = ri(3, 6);
+        let z = ri(1, 3), n = ri(3, 6);
+        [z, n] = kuerze(z, n);
+        while (z === n) { z = ri(1, 3); n = ri(3, 6); [z, n] = kuerze(z, n); }
         const k = stufe <= 1 ? ri(2, 3) : ri(3, 4);
-        const [az, an] = kuerze(z ** k, n ** k);
+        const schritte = [
+          { text: `(${z}/${n}) hoch ${k} — Zähler und Nenner einzeln potenzieren.`, nr: 66 },
+          { text: `${z} hoch ${k} ist ${z ** k}, ${n} hoch ${k} ist ${n ** k} — der Bruch ${z ** k}/${n ** k}, schon gekürzt.` },
+          { text: `Ergebnis: ${z ** k}/${n ** k}` },
+        ];
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `(${z}/${n})^${k}`,
-          antwort: [az, an],
+          antwort: [z ** k, n ** k],
           format: "frac",
-          weg: `${z}^${k} = ${z ** k}, ${n}^${k} = ${n ** k} → ${az}/${an}`,
-          html: `<p>Potenzieren heißt: Zähler und Nenner einzeln: ${z}^${k} = ${z ** k},
-            ${n}^${k} = ${n ** k} — gekürzt ${az}/${an}.</p>
-            <p><b>Sonderfall:</b> Kehrwert-Muster: (1/2)^k = 1/2^k — die Zweierpotenzen-Tabelle (Technik 126) liefert den Nenner.</p>`,
+          weg,
+          html: `<p>${weg}</p>
+            <p><b>Sonderfall:</b> Kehrwert-Muster: (1/2)^k ist 1/2^k — die Zweierpotenzen-Tabelle (Technik 126) liefert den Nenner.</p>`,
+          schritte,
         };
       },
       html: `<p>(p)^k gilt für Zähler und Nenner einzeln — Unabhängigkeit über k Wiederholungen.</p>
@@ -372,19 +450,27 @@ KRYPTO_KATS.push({
     {
       nr: 67, titel: "Mindestens ein Erfolg", prio: 3,
       gen(stufe) {
-        const z = ri(1, 3), n = ri(z + 1, 6);
+        let z = ri(1, 3), n = ri(z + 1, 6);
+        [z, n] = kuerze(z, n);
         const k = stufe <= 2 ? 2 : 3;
         const gz = n - z;
         const [az, an] = kuerze(n ** k - gz ** k, n ** k);
+        const schritte = [
+          { text: `Umkehren: „mindestens ein Erfolg“ über das Gegenteil „kein Erfolg“.`, nr: 67 },
+          { text: `Kein Erfolg ${(k > 1 ? `in allen ${k} Versuchen` : "")}: ${gz} hoch ${k} ist ${gz ** k}, ${n} hoch ${k} ist ${n ** k} — der Bruch ${gz ** k}/${n ** k}.` },
+          { text: `Gegenwahrscheinlichkeit: ${n ** k} − ${gz ** k} = ${n ** k - gz ** k} — als Bruch ${az}/${an}${(az !== n ** k - gz ** k) ? ", gekürzt" : ""}.` },
+          { text: `Ergebnis: ${az}/${an}` },
+        ];
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `Erfolgs-W'keit ${z}/${n}, ${k} unabhängige Versuche — P(mindestens ein Erfolg)?`,
           antwort: [az, an],
           format: "frac",
-          weg: `1 − (${gz}/${n})^${k} = 1 − ${gz ** k}/${n ** k} = ${az}/${an}`,
-          html: `<p>Umkehren: Gegenwahrscheinlichkeit „kein Erfolg“ = (${gz}/${n})^${k} = ${gz ** k}/${n ** k}.
-            Also 1 − ${gz ** k}/${n ** k} = ${az}/${an}.</p>
+          weg,
+          html: `<p>${weg}</p>
             <p><b>Sonderfall:</b> „Mindestens eins“ ist fast immer einfacher über das Gegenteil —
             direktes Addieren aller Fälle wird schnell unübersichtlich.</p>`,
+          schritte,
         };
       },
       html: `<p>P(mindestens ein Erfolg) = 1 − (1−p)^n — Kehre die Frage um.</p>
@@ -396,15 +482,24 @@ KRYPTO_KATS.push({
       gen(stufe) {
         const a = +(ri(1, 40) / 100).toFixed(2);
         const b = +(ri(1, 40) / 100).toFixed(2);
+        const za = Math.round(a * 100), zb = Math.round(b * 100);
+        const antw = +(a + b).toFixed(2);
+        const schritte = [
+          { text: `Union Bound — die Schranke ist die Summe beider Wahrscheinlichkeiten.`, nr: 68 },
+          { text: `${za} + ${zb} = ${za + zb} — als Dezimalzahl ${deziFix(antw, 2)}.` },
+          { text: `Das ist eine OBERGRENZE — die Überlappung wird großzügig doppelt gezählt.` },
+          { text: `Ergebnis: ${dezi(antw)}` },
+        ];
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `P(A) = ${dezi(a)}, P(B) = ${dezi(b)} — Union-Bound-Schranke für P(A ∪ B)?`,
-          antwort: +(a + b).toFixed(2),
+          antwort: antw,
           format: "dec",
-          weg: `P(A ∪ B) ≤ P(A) + P(B) = ${deziFix(a + b, 2)}`,
-          html: `<p>Union Bound: P(A ∪ B) ≤ P(A) + P(B) —
-            die Überlappung wird großzügig doppelt gezählt: Schranke ${deziFix(a + b, 2)}.</p>
+          weg,
+          html: `<p>${weg}</p>
             <p><b>Sonderfall:</b> Standard in Sicherheitsbeweisen: viele Angriffswege abschätzen,
             ohne Überlappungen genau zu kennen (Technik 246).</p>`,
+          schritte,
         };
       },
       html: `<p>P(A∪B) ≤ P(A) + P(B) — Summe ist immer eine Obergrenze.</p>
@@ -417,16 +512,23 @@ KRYPTO_KATS.push({
       gen(stufe) {
         const n = stufe <= 2 ? ri(10, 200) : ri(201, 2000);
         const p = +(ri(1, 30) / 100).toFixed(2);
+        const pz = Math.round(p * 100);
         const antw = +(n * p).toFixed(2);
+        const schritte = [
+          { text: `Erfolgsw'keit ${pz}/100, ${n} Versuche — Erwartungswert = Versuche mal Wahrscheinlichkeit.`, nr: 69 },
+          { text: `${n} × ${pz} = ${n * pz} — durch 100 ergibt das ${deziFix(antw, 2)} Erfolge im Mittel.` },
+          { text: `Ergebnis: ${dezi(antw)}` },
+        ];
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `${n} Versuche, Erfolgsw'keit ${dezi(p)} — erwartete Anzahl Erfolge?`,
           antwort: antw,
           format: "dec",
-          weg: `E = ${n} × ${dezi(p)} = ${deziFix(antw, 2)}`,
-          html: `<p>Erwartungswert = Versuchszahl × Einzelwahrscheinlichkeit:
-            ${n} × ${dezi(p)} = ${deziFix(antw, 2)}.</p>
+          weg,
+          html: `<p>${weg}</p>
             <p><b>Sonderfall:</b> Der Erwartungswert darf „gebrochene Fälle“ sein —
             2,5 Erfolge heißt: im Schnitt zwei- bis dreimal.</p>`,
+          schritte,
         };
       },
       html: `<p>Erwartungswert = n · p.</p>
@@ -438,14 +540,20 @@ KRYPTO_KATS.push({
       gen(stufe) {
         const p = wahle(stufe <= 2 ? [0.5, 0.25, 0.2, 0.1] : [0.05, 0.04, 0.02]);
         const antw = +(1 / p).toFixed(1);
+        const schritte = [
+          { text: `Merksatz: erwartete Wartezeit ist Eins durch p.`, nr: 70 },
+          { text: `Eins durch ${dezi(p)} — das sind im Mittel ${deziFix(antw, 1)} Versuche.` },
+          { text: `Ergebnis: ${dezi(antw)}` },
+        ];
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `Erfolgs-W'keit ${dezi(p)} pro Versuch — erwartete Wartezeit bis zum ersten Erfolg?`,
           antwort: antw,
           format: "dec",
-          weg: `1/p = 1/${dezi(p)} = ${dezi(1 / p)}`,
-          html: `<p>Geometrische Verteilung: Erwartungswert = 1/p =
-            1/${dezi(p)} = ${dezi(1 / p)} Versuche.</p>
+          weg,
+          html: `<p>${weg}</p>
             <p><b>Sonderfall:</b> 50 % Erfolg → 2 Versuche; 1 % → 100. Merksatz: „Eins durch p.“</p>`,
+          schritte,
         };
       },
       html: `<p>Geometrische Verteilung: erwartete Versuche bis zum ersten Erfolg = 1/p.</p>
@@ -456,19 +564,26 @@ KRYPTO_KATS.push({
       nr: 71, titel: "Kleine Wahrscheinlichkeiten", prio: 3,
       gen(stufe) {
         const p = wahle([0.01, 0.02, 0.005, 0.001]);
+        const pz = Math.round(p * 1000);
         const n = ri(2, Math.floor(0.1 / p));
         const antw = +(n * p).toFixed(3);
+        const schritte = [
+          { text: `Kleines p — Näherung: n mal p statt exakt zu potenzieren.`, nr: 71 },
+          { text: `${dezi(p)} ist ${pz}/1000 — ${n} × ${pz} = ${n * pz}, also ${n * pz}/1000.` },
+          { text: `Als Dezimalzahl ≈ ${deziFix(antw, 3)} (auf 3 Nachkommastellen).` },
+          { text: `Ergebnis: ${dezi(antw)}` },
+        ];
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `1 − (1 − ${dezi(p)})^${n} ≈ ? (Näherung für kleine p)`,
           antwort: antw,
           format: "dec",
           toleranz: 0.005,
-          weg: `≈ n·p = ${n} × ${dezi(p)} = ${deziFix(antw, 3)}`,
-          html: `<p>Für np ≪ 1 gilt 1 − (1−p)^n ≈ n·p:
-            ${n} × ${dezi(p)} = ${deziFix(antw, 3)}.
-            (Exakt: ${deziFix(1 - (1 - p) ** n, 4)} — der Unterschied ist vernachlässigbar.)</p>
+          weg,
+          html: `<p>${weg}</p>
             <p><b>Sonderfall:</b> Binomial-Approximation: nur gültig, solange np klein —
             sonst wird (1−p)^n deutlich kleiner als 1.</p>`,
+          schritte,
         };
       },
       html: `<p>1 − (1−p)^n ≈ n·p für np ≪ 1 — „Seltene Ereignisse einfach zählen“.</p>
@@ -485,16 +600,22 @@ KRYPTO_KATS.push({
            Stufe 3 braucht q ≥ 2857 — gewählt mit Puffer: 50 bzw. 4000. */
         const q = stufe <= 1 ? ri(4, 50) : stufe === 2 ? ri(50, 150) : ri(4000, 20000);
         const antw = +(q * (q - 1) / (2 * 2 ** k)).toFixed(4);
+        const schritte = [
+          { text: `Paare statt Versuche zählen: ${q} × ${q - 1} = ${q * (q - 1)}, halbiert ${q * (q - 1) / 2} Paare.`, nr: 72 },
+          { text: `Jedes Paar trifft mit 1/${2 ** k} — 2 hoch ${k} ist ${2 ** k}.` },
+          { text: `Paare durch ${2 ** k} — ≈ ${deziFix(antw, 4)} Kollisionswahrscheinlichkeit (auf 4 Nachkommastellen).` },
+          { text: `Ergebnis: ${dezi(antw)}` },
+        ];
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `${q} Zufallswerte aus ${k} Bit (${"2^" + k}) — Kollisionswahrscheinlichkeit ≈ ? (Birthday-Bound, auf 4 Nachkommastellen)`,
           antwort: antw,
           format: "dec",
           toleranz: 0.0005,
-          weg: `q(q−1)/(2N) = ${q}·${q - 1}/(2·${2 ** k}) = ${q * (q - 1)}/${2 * 2 ** k} ≈ ${deziFix(antw, 4)}`,
-          html: `<p>Birthday-Näherung: P ≈ q(q−1)/(2N).
-            Paare zählen statt Versuche: ${q} Werte → ${q * (q - 1) / 2} Paare,
-            jedes trifft mit W'keit 1/${2 ** k}: ${deziFix(antw, 4)}.</p>
+          weg,
+          html: `<p>${weg}</p>
             <p><b>Sonderfall:</b> Faustregel: bei ≈ 2^(n/2) Ziehungen wird die Kollision wahrscheinlich (Technik 247).</p>`,
+          schritte,
         };
       },
       html: `<p>Kollisionen: P ≈ q(q−1)/(2N) — Paare, nicht Versuche, zählen.</p>
@@ -506,14 +627,21 @@ KRYPTO_KATS.push({
       gen(stufe) {
         const plus = ri(1, stufe <= 2 ? 9 : 40);
         const antw = +(plus / 100).toFixed(2);
+        const schritte = [
+          { text: `Raten läge bei 50 % — der Angreifer trifft ${50 + plus} %.`, nr: 73 },
+          { text: `${50 + plus} − 50 = ${plus} ${plus === 1 ? "Prozentpunkt" : "Prozentpunkte"} — als Anteil ${deziFix(antw, 2)}.` },
+          { text: `Ergebnis: ${dezi(antw)}` },
+        ];
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `Angreifer trifft mit ${50 + plus} %, Raten gäbe 50 % — Vorteil?`,
           antwort: antw,
           format: "dec",
-          weg: `${50 + plus} % − 50 % = ${plus} Prozentpunkte = ${deziFix(antw, 2)}`,
-          html: `<p>Vorteil (Advantage) = Erfolg − Raten: ${(50 + plus) / 100} − 0,5 = ${deziFix(antw, 2)}.</p>
+          weg,
+          html: `<p>${weg}</p>
             <p><b>Sonderfall:</b> Definitionssache: absolut (Punkte) oder relativ —
-            hier Punkte. In Beweisen meist Adv = |2P − 1| oder P − 1/2.</p>`,
+            hier Punkte. In Beweisen meist Adv ist |2P − 1| oder P − 1/2.</p>`,
+          schritte,
         };
       },
       html: `<p>Vorteil = Abstand vom Raten (bzw. von der Zufallsbasis).</p>
@@ -526,17 +654,27 @@ KRYPTO_KATS.push({
         const pa = wahle([0.1, 0.2, 0.25, 0.4, 0.5]);
         const pba = +(ri(1, 8) / 10).toFixed(1);
         const pbna = +(ri(1, Math.max(1, Math.round((10 - pba * 10) / 2))) / 10).toFixed(1);
+        const pa100 = Math.round(pa * 100);
+        const pba10 = Math.round(pba * 10);
+        const pbna10 = Math.round(pbna * 10);
         const antw = +(pa * pba + (1 - pa) * pbna).toFixed(3);
+        const schritte = [
+          { text: `Zwei Wege zu B: über A und über das Gegenteil von A.`, nr: 74 },
+          { text: `Weg über A: ${pa100} von 100, mal ${pba10} von 10 — ergibt ${pa100 * pba10} von 1000.` },
+          { text: `Weg über das Gegenteil: ${100 - pa100} von 100, mal ${pbna10} von 10 — ergibt ${(100 - pa100) * pbna10} von 1000.` },
+          { text: `Summe: ${pa100 * pba10} + ${(100 - pa100) * pbna10} = ${pa100 * pba10 + (100 - pa100) * pbna10} — von 1000 ergibt das ≈ ${deziFix(antw, 3)}.` },
+          { text: `Ergebnis: ${dezi(antw)}` },
+        ];
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `P(A) = ${dezi(pa)}, P(B|A) = ${dezi(pba)}, P(B|¬A) = ${dezi(pbna)} — P(B)?`,
           antwort: antw,
           format: "dec",
-          weg: `${dezi(pa)}×${dezi(pba)} + ${dezi(1 - pa)}×${dezi(pbna)} = ${deziFix(antw, 3)}`,
-          html: `<p>Zwei Wege, B zu erreichen: über A und über ¬A.
-            P(B) = P(B|A)·P(A) + P(B|¬A)·P(¬A) =
-            ${dezi(pa)}×${dezi(pba)} + ${dezi(1 - pa)}×${dezi(pbna)} = ${deziFix(antw, 3)}.</p>
+          weg,
+          html: `<p>${weg}</p>
             <p><b>Sonderfall:</b> Genau der Nenner im Bayes-Satz (Technik 63) —
             dort steht dieselbe Summe unter dem Bruch.</p>`,
+          schritte,
         };
       },
       html: `<p>P(B) = P(B|A)·P(A) + P(B|¬A)·P(¬A) — alle Pfade nach B gewichtet summieren.</p>
