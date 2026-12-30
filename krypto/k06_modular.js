@@ -234,16 +234,22 @@ KRYPTO_KATS.push({
         const mag1 = neg1 ? m - r1 : r1, mag2 = neg2 ? m - r2 : r2;
         const betrag = mag1 * mag2, prod = betrag % m;
         const r = neg1 !== neg2 ? (m - prod) % m : prod;
-        const schritte = [{ text: `${a} mod ${m} ist ${r1}, ${b} mod ${m} ist ${r2}.`, nr: 103 }];
+        /* N2 (103): den mod-Weg zeigen (36 − 28 = 8) und deutlich sagen,
+           was passiert — negative Seite ausrechnen, dann mit (mod m)
+           zurueck: −6 × 6 = −36 ≡ 6 (mod 14). */
+        const s1 = neg1 ? -mag1 : mag1, s2 = neg2 ? -mag2 : mag2;
+        const schritte = [
+          { text: `${a} − ${a - r1} = ${r1}, ${b} − ${b - r2} = ${r2} — also ${a} ≡ ${r1} und ${b} ≡ ${r2} (mod ${m}).`, nr: 103 },
+        ];
         if (neg1 || neg2) {
           const teile = [];
-          if (neg1) teile.push(`${m} − ${r1} = ${mag1}`);
-          if (neg2) teile.push(`${m} − ${r2} = ${mag2}`);
+          if (neg1) teile.push(`${a} ≡ ${r1} ≡ −${mag1} (mod ${m})`);
+          if (neg2) teile.push(`${b} ≡ ${r2} ≡ −${mag2} (mod ${m})`);
           schritte.push({ text: `${teile.join(", ")} — als negative Repräsentanten rechnen.` });
         }
         if (mag1 === 0 || mag2 === 0) schritte.push({ text: `Ein Rest ist 0 — das Produkt ist 0.` });
-        else schritte.push({ text: `${mag1} × ${mag2} = ${betrag}, ${betrag} mod ${m} ist ${prod}.` });
-        if (neg1 !== neg2 && prod > 0) schritte.push({ text: `Das Vorzeichen dreht: ${m} − ${prod} = ${r}.` });
+        else if (neg1 !== neg2) schritte.push({ text: `${s1} × ${s2} = ${-betrag} — also ${-betrag} ≡ ${r} (mod ${m}).` });
+        else schritte.push({ text: `${mag1} × ${mag2} = ${betrag}, ${betrag} − ${betrag - prod} = ${prod}.` });
         schritte.push({ text: `Ergebnis: ${r}` });
         const weg = schritte.map((s) => s.text).join(" ");
         return {
@@ -549,7 +555,8 @@ KRYPTO_KATS.push({
         for (let k = 1; k < q; k++) {
           schritte.push({ text: `${k} × ${n} = ${k * n}, ${k * n} + 1 = ${k * n + 1} — nicht durch ${a} teilbar.` });
         }
-        schritte.push({ text: `${q} × ${n} = ${q * n}, ${q * n} + 1 = ${a * x} — ${a} × ${x} = ${a * x}, Rest 1.` });
+        schritte.push({ text: `${q} × ${n} = ${q * n}, ${q * n} + 1 = ${a * x} — durch ${a} teilbar: ${a * x} / ${a} = ${x}.` });
+        schritte.push({ text: `Also ${a} × ${x} = ${a * x} = ${q * n} + 1 ≡ 1 (mod ${n}) — das Inverse ist ${x}.` });
         schritte.push({ text: `Ergebnis: ${x}` });
         const weg = schritte.map((s) => s.text).join(" ");
         return {
@@ -575,21 +582,69 @@ KRYPTO_KATS.push({
         /* Echte Euclid-Divisionen bis Rest 1 zaehlen (ohne Vertauschung
            und ohne die letzte 0-Division) — NACHT: hoechstens 3 zeigen. */
         const divBis1 = (x, y) => { let c = 0; while (y > 0) { const t = x % y; c++; if (t === 1) return c; x = y; y = t; } return c; };
+        /* N2 (113): Stufen unterscheiden — „leicht" 1 Division bis Rest 1,
+           „normal" 2, „schwer" 2 oder 3. Nach 200 Versuchen gilt die alte
+           Obergrenze (hoechstens 3); a = n − 1 ist immer teilerfremd und
+           liefert genau 1 Division, deshalb maxi n − 1. */
+        const sollDiv = stufe <= 1 ? 1 : stufe === 2 ? 2 : (Math.random() < 0.5 ? 2 : 3);
+        let ziel = 0;
+        while (ziel < 200 && divBis1(n, a) !== sollDiv) {
+          a = ri(3, n - 1);
+          while (ggT(a, n) !== 1) a++;
+          ziel++;
+        }
         while (divBis1(n, a) > 3) { a = ri(3, n - 2); while (ggT(a, n) !== 1) a++; }
         const r = extEuklid(a, n);
         const x = mod(r.x, n);
         const schritte = [
           { text: `Erweiterter Euklid: Division mit Rest, bis der Rest 1 steht.`, nr: 113 },
         ];
-        let dividend = n, divisor = a;
-        while (divisor > 0) {
-          const q = Math.floor(dividend / divisor), rest = dividend % divisor;
-          schritte.push({ text: `${q} × ${divisor} = ${q * divisor}, ${dividend} − ${q * divisor} = ${rest} — Rest ${rest}.` });
-          if (rest === 1) break;
-          dividend = divisor; divisor = rest;
+        /* N2 (113): der Rueckweg — jede Zeile zeigen, der Tester rechnet
+           jede Zeile nach (AUFTRAG-Beispiel 8⁻¹ mod 39). Vorwaerts die
+           Divisionen, dann umstellen, einsetzen, zusammenfassen. */
+        const mul = (k, v) => (k === 1 ? `${v}` : `${k} × ${v}`);
+        const divs = [];
+        {
+          let x0 = n, y0 = a;
+          while (y0 > 0) {
+            const q = Math.floor(x0 / y0), rest = x0 % y0;
+            divs.push({ q, rest });
+            if (rest === 1) break;
+            x0 = y0; y0 = rest;
+          }
         }
-        schritte.push({ text: `Rückwärts eingesetzt: ${a} × ${x} ≡ 1 — als Repräsentant mod ${n}: ${x}.` });
-        schritte.push({ text: `${a} × ${x} = ${a * x}, Rest ${a * x % n} — das ist 1.` });
+        {
+          let x0 = n, y0 = a;
+          for (const d of divs) {
+            const q = Math.floor(x0 / y0);
+            schritte.push({ text: `${q} × ${y0} = ${q * y0}, ${x0} − ${q * y0} = ${d.rest} — Rest ${d.rest}.` });
+            x0 = y0; y0 = d.rest;
+          }
+        }
+        const [q1, q2, q3] = divs.map((d) => d.q);
+        const r1 = divs[0].rest, r2 = divs[1] ? divs[1].rest : 0;
+        if (divs.length === 1) {
+          /* n = q1·a + 1 → 1 = n − q1·a — Koeffizient von a negativ */
+          schritte.push({ text: `Nach dem Rest umstellen: 1 = ${n} − ${q1} × ${a}.` });
+          schritte.push({ text: `Negativer Faktor: −${q1} + ${n} = ${x}.` });
+        } else if (divs.length === 2) {
+          /* a = q2·r1 + 1 → 1 = a − q2·r1; r1 = n − q1·a einsetzen:
+             1 = (1 + q1·q2)·a − q2·n */
+          schritte.push({ text: `Nach dem Rest umstellen: 1 = ${a} − ${q2} × ${r1}.` });
+          schritte.push({ text: `Mit ${r1} = ${n} − ${q1} × ${a} — 1 = ${a} − ${q2} × (${n} − ${q1} × ${a}).` });
+          schritte.push({ text: `Zusammenfassen: 1 = ${mul(x, a)} − ${mul(q2, n)}.` });
+        } else {
+          /* r1 = q3·r2 + 1 → 1 = r1 − q3·r2; r2 = a − q2·r1 und
+             r1 = n − q1·a einsetzen: 1 = (1+q2·q3)·n − ((1+q2·q3)·q1+q3)·a */
+          const c = 1 + q2 * q3, mFac = c * q1 + q3;
+          schritte.push({ text: `Nach dem Rest umstellen: 1 = ${r1} − ${q3} × ${r2}.` });
+          schritte.push({ text: `Mit ${r2} = ${a} − ${q2} × ${r1} — 1 = ${r1} − ${q3} × (${a} − ${q2} × ${r1}).` });
+          schritte.push({ text: `Zusammenfassen: 1 = ${mul(c, r1)} − ${mul(q3, a)}.` });
+          schritte.push({ text: `Mit ${r1} = ${n} − ${q1} × ${a} — 1 = ${mul(c, `(${n} − ${q1} × ${a})`)} − ${mul(q3, a)}.` });
+          schritte.push({ text: `Zusammenfassen: 1 = ${mul(c, n)} − ${mFac} × ${a}.` });
+          schritte.push({ text: `Negativer Faktor: −${mFac} + ${n} = ${x}.` });
+        }
+        schritte.push({ text: `Also ${a} × ${x} = ${a * x} ≡ 1 (mod ${n}) — das Inverse ist ${x}.` });
         schritte.push({ text: `Ergebnis: ${x}` });
         const weg = schritte.map((s) => s.text).join(" ");
         return {
@@ -616,8 +671,13 @@ KRYPTO_KATS.push({
         let a = ri(1, n - 1);
         while (ggT(a, b) !== 1) a = ri(1, n - 1);
         const r = a * inv % n;
+        /* N2 (114): die Versuche zeigen (wie Technik 111), nicht nur
+           das Ergebnis — 10 × 1 = 10, 10 × 2 = 20 ≡ 1 (mod 19). */
+        const versuche = [];
+        for (let k = 1; k <= inv; k++) versuche.push(`${b} × ${k} = ${b * k}`);
+        versuche[versuche.length - 1] += ` ≡ 1 (mod ${n})`;
         const schritte = [
-          { text: `${b}⁻¹ ist ${inv} — Probe: ${b} × ${inv} = ${b * inv}, Rest 1.`, nr: 114 },
+          { text: `Versuche: ${versuche.join(", ")}.`, nr: 114 },
           a * inv < n
             ? { text: `${a} × ${inv} = ${a * inv} — schon unter ${n}.` }
             : { text: `${a} × ${inv} = ${a * inv}, ${a * inv} − ${Math.floor(a * inv / n) * n} = ${r}.` },
@@ -647,12 +707,17 @@ KRYPTO_KATS.push({
         let inv = inversMod(a, n);
         while (inv > 6) { a = ri(2, n - 1); inv = inversMod(a, n); }
         const x = b * inv % n;
+        /* N2 (115): die Versuche zeigen (wie Technik 111) — 10 × 1 = 10,
+           10 × 2 = 20 ≡ 1 (mod 19). */
+        const versuche = [];
+        for (let k = 1; k <= inv; k++) versuche.push(`${a} × ${k} = ${a * k}`);
+        versuche[versuche.length - 1] += ` ≡ 1 (mod ${n})`;
         const schritte = [
-          { text: `${a}⁻¹ ist ${inv} — Probe: ${a} × ${inv} = ${a * inv}, Rest 1.`, nr: 115 },
+          { text: `Versuche: ${versuche.join(", ")}.`, nr: 115 },
           inv * b < n
             ? { text: `${inv} × ${b} = ${inv * b} — schon unter ${n}.` }
             : { text: `${inv} × ${b} = ${inv * b}, ${inv * b} − ${Math.floor(inv * b / n) * n} = ${x}.` },
-          { text: `Einsetzen zur Probe: ${a} × ${x} = ${a * x}, Rest ${a * x % n} — das ist ${b}.` },
+          { text: `Einsetzen zur Probe: ${a} × ${x} = ${a * x} ≡ ${b} (mod ${n}).` },
           { text: `Ergebnis: ${x}` },
         ];
         const weg = schritte.map((s) => s.text).join(" ");
@@ -689,7 +754,17 @@ KRYPTO_KATS.push({
         const g2 = ggT(a, n);
         const istLoesbar = g2 === 1 || b % g2 === 0;
         /* NACHT: Wörter statt ≡/→, Schlussschritt mit Ja/Nein plus Grund. */
-        const schritte = [{ text: `ggT von ${a} und ${n} ist ${g2}.`, nr: 116 }];
+        /* N2 (116): den ggT mit Euklid zeigen, nicht nur nennen. */
+        const schritte = [{ text: `ggT von ${a} und ${n} mit Euklid:`, nr: 116 }];
+        {
+          let x0 = n, y0 = a;
+          while (y0 > 0) {
+            const q = Math.floor(x0 / y0), rest = x0 % y0;
+            schritte.push({ text: `${q} × ${y0} = ${q * y0}, ${x0} − ${q * y0} = ${rest} — Rest ${rest}.` });
+            x0 = y0; y0 = rest;
+          }
+        }
+        schritte.push({ text: `Der letzte Rest vor 0 ist der ggT: ${g2}.` });
         if (g2 === 1) {
           schritte.push({ text: `ggT 1 — ${a} ist invertierbar, jede rechte Seite ist erreichbar.` });
           schritte.push({ text: `Ja — ggT 1, also lösbar.` });

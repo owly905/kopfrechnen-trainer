@@ -202,12 +202,42 @@ KRYPTO_KATS.push({
         const plus = ri(2, Math.max(2, Math.floor(alt * 0.6)));
         const neu = alt + plus;
         const rel = +(100 * (neu - alt) / alt).toFixed(1);
+        /* N2 (AUFTRAG 207): die schwere Division zeigen, nicht nur das
+           Ergebnis — Quotient über das Zehnfache zerlegen: alt × qA, Rest
+           als (Anker-)Dezimal, zusammen 1900/80 = 23 + 0,75 = 23,75, dann
+           auf 1 Nachkommastelle runden (echte Rundung → "≈" + Zusatz). */
+        const qDiv = plus * 100 / alt; /* exakter Quotient */
+        const exakt = Math.abs(qDiv - rel) < 1e-9; /* Quotient auf 1 Stelle exakt */
+        const op = exakt ? "=" : "≈";
+        const qA = Math.floor(plus * 100 / alt);
+        const restA = plus * 100 - alt * qA;
+        const [zr, nR] = kuerze(restA, alt);
+        /* Terminiert der Rest-Dezimalwert? Nenner, von dem alle 2er/5er
+           abgezogen sind, muss 1 sein. */
+        let nrTest = nR;
+        while (nrTest % 2 === 0) nrTest /= 2;
+        while (nrTest % 5 === 0) nrTest /= 5;
+        const restTerminiert = nrTest === 1;
+        const restStellen = dezStellenVon(nR);
+        /* deziFix rundet und padded — trailing zeros abschneiden (R10/L6). */
+        const kzD = (x, st) => deziFix(x, st).replace(/,?0+$/, "");
+        const restStr = restTerminiert ? kzD(zr / nR, restStellen) : deziFix(restA / alt, 2);
         const schritte = [
           { text: `Absolut: ${neu} − ${alt} = ${plus} Prozentpunkte.`, nr: 59 },
           { text: `${plus} × 100 = ${plus * 100} — relativ als Anteil von ${alt}.` },
-          { text: `${plus * 100} / ${alt} ≈ ${dezi(rel)} % relativ (auf 1 Nachkommastelle).` },
-          { text: `Ergebnis: ${dezi(rel)}` },
         ];
+        if (restA === 0) {
+          schritte.push({ text: `${plus * 100} / ${alt} — ${alt} × ${qA} = ${plus * 100} — geht glatt auf.` });
+        } else {
+          schritte.push({ text: `${plus * 100} / ${alt} — ${alt} × ${qA} = ${alt * qA}.` });
+          schritte.push({ text: `${plus * 100} − ${alt * qA} = ${restA} — Rest ${restA}.` });
+          schritte.push(restTerminiert
+            ? { text: `${restA} / ${alt} = ${restStr}.` }
+            : { text: `${restA} / ${alt} ≈ ${restStr} (auf 2 Nachkommastellen).` });
+          schritte.push({ text: `${qA} + ${restStr} = ${restTerminiert ? kzD(qDiv, restStellen) : deziFix(qDiv, 2)}.` });
+        }
+        schritte.push({ text: `${plus * 100} / ${alt} ${op} ${dezi(rel)} — relativ: ${dezi(rel)} %${exakt ? "" : " (auf 1 Nachkommastelle)"}.` });
+        schritte.push({ text: `Ergebnis: ${dezi(rel)}` });
         const weg = schritte.map((s) => s.text).join(" ");
         /* Befund B.59: Stellenzahl in die Frage, toleranz so, dass exakter
            und korrekt gerundeter Wert gelten */
@@ -237,8 +267,15 @@ KRYPTO_KATS.push({
         const antw = +(x1 * x2).toFixed(3);
         const [gz, gn] = kuerze(z1 * z2, n1 * n2);
         const exakt = Math.abs(gz / gn - antw) < 1e-9;
+        /* N2 (AUFTRAG 207): die schwere Division zeigen, nicht nur das
+           Ergebnis — jeden Bruch einzeln als Dezimaldivision (exakt "=",
+           sonst "≈" auf 3 Nachkommastellen). */
+        const op1 = Math.abs(z1 / n1 - x1) < 1e-9 ? "=" : "≈";
+        const op2 = Math.abs(z2 / n2 - x2) < 1e-9 ? "=" : "≈";
         const schritte = [
           { text: `Unabhängig — „UND“ heißt multiplizieren: P(A) ist ${z1}/${n1}, P(B) ist ${z2}/${n2}.`, nr: 60 },
+          { text: `${z1} / ${n1} ${op1} ${dezi(x1)}${op1 === "≈" ? " (auf 3 Nachkommastellen)" : ""}.` },
+          { text: `${z2} / ${n2} ${op2} ${dezi(x2)}${op2 === "≈" ? " (auf 3 Nachkommastellen)" : ""}.` },
           { text: `${z1} × ${z2} = ${z1 * z2}, ${n1} × ${n2} = ${n1 * n2} — Produktbruch ${z1 * z2}/${n1 * n2}${gz !== z1 * z2 ? `, gekürzt ${gz}/${gn}` : ""}.` },
           { text: `${z1}/${n1} × ${z2}/${n2} ${exakt ? "=" : "≈"} ${dezi(antw)}${exakt ? "" : " (auf 3 Nachkommastellen)"}.` },
           { text: `Ergebnis: ${dezi(antw)}` },
@@ -292,14 +329,32 @@ KRYPTO_KATS.push({
     {
       nr: 62, titel: "Bedingte Wahrscheinlichkeit", prio: 3,
       gen(stufe) {
-        const pb = wahle([0.2, 0.25, 0.3, 0.4, 0.5]);
-        const faktor = ri(2, 4);
-        const pa = +(pb / faktor).toFixed(3);
-        const antw = +(pa / pb).toFixed(2);
+        /* N2 (AUFTRAG 207): die schwere Division zeigen, nicht nur das
+           Ergebnis — beide × 1000, das Komma geraderücken, Bruch kürzen,
+           dann der Bruch zur 2-Stellen-Antwort (exakt "=" sonst "≈").
+           pa/pb genau auf eine x,xx5-Grenze (z. B. 0,067/0,2 = 0,335)
+           ziehen — dann stimmen die 2-Stellen-Rundung von pa/pb und die
+           des gezeigten Bruchs nicht sicher überein (Float-Rundung kippt
+           je nach Rechenweg). Diese Fälle neu ziehen. */
+        let pb, faktor, pa, antw;
+        do {
+          pb = wahle([0.2, 0.25, 0.3, 0.4, 0.5]);
+          faktor = ri(2, 4);
+          pa = +(pb / faktor).toFixed(3);
+          antw = +(pa / pb).toFixed(2);
+        } while (Math.abs((pa / pb) * 100 - Math.floor((pa / pb) * 100) - 0.5) < 1e-9);
         const exakt = Math.abs(pa / pb - antw) < 1e-9;
+        /* N2 (AUFTRAG 207): die schwere Division zeigen, nicht nur das
+           Ergebnis — beide × 1000, das Komma geraderücken, Bruch kürzen,
+           dann der Bruch zur 2-Stellen-Antwort (exakt "=" sonst "≈"). */
+        const zPa = Math.round(pa * 1000), zPb = Math.round(pb * 1000);
+        const [gz, gn] = kuerze(zPa, zPb);
+        const gek = gz !== zPa || gn !== zPb;
         const schritte = [
           { text: `Unter den B-Fällen: P(A ∩ B) ist ${dezi(pa)}, P(B) ist ${dezi(pb)} — Anteil bilden.`, nr: 62 },
-          { text: `${dezi(pa)} / ${dezi(pb)} ${exakt ? "=" : "≈"} ${dezi(antw)}${exakt ? "" : " (auf 2 Nachkommastellen)"}.` },
+          { text: `${dezi(pa)} / ${dezi(pb)} = ${zPa} / ${zPb} — beide × 1000.` },
+          ...(gek ? [{ text: `${zPa} / ${zPb} = ${gz} / ${gn}.` }] : []),
+          { text: `${gz} / ${gn} ${exakt ? "=" : "≈"} ${dezi(antw)}${exakt ? "" : " (auf 2 Nachkommastellen)"}.` },
           { text: `Ergebnis: ${dezi(antw)}` },
         ];
         const weg = schritte.map((s) => s.text).join(" ");

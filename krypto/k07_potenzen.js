@@ -525,11 +525,20 @@ KRYPTO_KATS.push({
     {
       nr: 134, titel: "Wurzelkorrektur", prio: 2,
       gen(stufe) {
-        const a = Math.random() < 0.5 ? 10 * ri(2, stufe <= 1 ? 1 : 4) : (stufe <= 1 ? ri(10, 15) : ri(16, 25));
-        /* Befund B.134: d klein halten (relativ zu a), damit die
-           Linearisierung nah an der echten Wurzel bleibt — bei a = 10
-           und d = 29 wich die Näherung um > 0,09 von √n ab */
-        const d = ri(1, Math.max(1, Math.min(stufe <= 1 ? 4 : 9, Math.floor(a / 4))));
+        let a, d, korr3;
+        do {
+          a = Math.random() < 0.5 ? 10 * ri(2, stufe <= 1 ? 1 : 4) : (stufe <= 1 ? ri(10, 15) : ri(16, 25));
+          /* Befund B.134: d klein halten (relativ zu a), damit die
+             Linearisierung nah an der echten Wurzel bleibt — bei a = 10
+             und d = 29 wich die Näherung um > 0,09 von √n ab */
+          d = ri(1, Math.max(1, Math.min(stufe <= 1 ? 4 : 9, Math.floor(a / 4))));
+          korr3 = (1000 * d) / (2 * a);
+          /* N2: Genau 5 an der dritten Nachkommastelle des Korrekturwerts
+             (korr3 ganz und auf 5 endend) ist ein Runden-Grenzfall: der
+             double liegt knapp daneben (20,075 ist 20,074999…), toFixed
+             rundet ab, wo die übliche Regel aufrundet — solche Zahlen
+             nicht erzeugen, neu ziehen */
+        } while (Number.isInteger(korr3) && korr3 % 10 === 5);
         const n = a * a + d;
         const appr = +(a + d / (2 * a)).toFixed(2);
         const korr = d / (2 * a);
@@ -548,7 +557,7 @@ KRYPTO_KATS.push({
           schritte: [
             { text: `${n} liegt ${d} über ${a}² = ${a * a}.`, nr: 134 },
             { text: `Korrektur: ${d} / ${2 * a} ${korrExakt ? "=" : "≈"} ${korrTxt}.` },
-            { text: `${a} + ${korrTxt} ${apprExakt ? `= ${dezi(appr)}` : `≈ ${dezi(appr)} — sichtbar gerundet`}.` },
+            { text: `${a} + ${korrTxt} ${apprExakt ? "=" : "≈"} ${dezi(appr)}.` },
             { text: `Ergebnis: ${dezi(appr)}` },
           ],
         };
@@ -590,19 +599,31 @@ KRYPTO_KATS.push({
         const kette = [a];
         for (let i = 1; i <= k; i++) kette.push(kette[i - 1] ** 2);
         const erg = kette[k];
-        /* Ein Schritt je Kettenglied; Basen über 30 ohne Anker (z. B. 81)
-           zerlegen: z² + 2·z·e + e² — maximal 9 Schritte */
+        /* Ein Schritt je Kettenglied. Große Glieder zeigen das Muster
+           (N2): w² = (z + e)² = z² + 2·z·e + e² (Technik 120 bis 123),
+           256² ist Merkwissen: 256² = 2^16 = 65536 (Merkzahl aus
+           Technik 126) — Werte aus der Kette, nichts hart kodiert */
         const schritte = [
           { text: `Wiederholt quadrieren: ${a}, dann immer wieder hoch 2.`, nr: 136 },
         ];
+        const glieder = [`${a}`]; /* weg: Kettenglieder, große mit Muster */
+        const muster = []; /* html: dieselben Muster-Sätze */
         for (let i = 1; i <= k; i++) {
-          const v = kette[i - 1];
-          if (v <= 30 || v === 256) {
-            schritte.push({ text: `${v}² = ${v * v}.` });
+          const w = kette[i - 1], v = kette[i];
+          if (w === 256) {
+            const satz = `256² = 2^16 = 65536 — Merkzahl aus Technik 126.`;
+            schritte.push({ text: satz });
+            glieder.push(`${a}^${2 ** i} = 256² = ${a === 2 ? "65536" : "2^16 = 65536"}`);
+            muster.push(satz);
+          } else if (w > 30) {
+            const z = 10 * Math.floor(w / 10), e = w % 10;
+            const satz = `${w}² = (${z} + ${e})² = ${z * z} + ${2 * z * e} + ${e * e} = ${v} — Muster (a + b)² aus Technik 120 bis 123.`;
+            schritte.push({ text: satz });
+            glieder.push(`${a}^${2 ** i} = ${w}² = (${z} + ${e})² = ${z * z} + ${2 * z * e} + ${e * e} = ${v}`);
+            muster.push(satz);
           } else {
-            const z = 10 * Math.floor(v / 10), e = v % 10;
-            schritte.push({ text: `${z}² = ${z * z}, 2 × ${z} × ${e} = ${2 * z * e}, ${e}² = ${e * e}.` });
-            schritte.push({ text: `${z * z} + ${2 * z * e} + ${e * e} = ${v * v}.` });
+            schritte.push({ text: `${w}² = ${v}.` });
+            glieder.push(`${a}^${2 ** i} = ${v}`);
           }
         }
         schritte.push({ text: `Ergebnis: ${erg}` });
@@ -610,9 +631,9 @@ KRYPTO_KATS.push({
           frage: `${a}^(2^${k}) — durch wiederholtes Quadrieren`,
           antwort: erg,
           format: "int",
-          weg: kette.map((v, i) => i === 0 ? `${v}` : `${a}^${2 ** i} = ${v}`).join(", "),
+          weg: glieder.join(", "),
           html: `<p>Kette: ${kette.join(" → ")}. Jeder Schritt quadriert den vorherigen Wert —
-            nach ${k} Runden steht ${a}^${2 ** k} = ${erg} da.</p>
+            nach ${k} Runden steht ${a}^${2 ** k} = ${erg} da.${muster.length ? ` ${muster.join(" ")}` : ""}</p>
             <p><b>Sonderfall:</b> Genau die innere Schleife von Square-and-Multiply (Technik 141).</p>`,
           schritte,
         };
