@@ -714,7 +714,7 @@ function bildHtml(b) {
   if (formelAktiv()) {
     try {
       const opTex = b.op === "−" || b.op === "-" ? "-" :
-        (b.op === "×" || b.op === "*" ? "\\times " : "+");
+        (b.op === "×" || b.op === "*" ? "\\times " : (b.op === "⊕" ? "\\oplus " : "+"));
       const tx = (x) => (x < 0 ? "-" + (-x) : String(x));
       const zeile = (x) => (bin ? fmt(x) : tx(x));
       const bSpalte = bin ? fmt(b.b) : (b.b < 0 ? `(-${-b.b})` : String(b.b));
@@ -732,7 +732,7 @@ function bildHtml(b) {
     } catch (e) { /* Fallback unten */ }
   }
   const z = (x) => (bin ? fmt(x) : String(x).replace("-", "−"));
-  const op = b.op === "−" || b.op === "-" ? "−" : (b.op === "×" || b.op === "*" ? "×" : "+");
+  const op = b.op === "−" || b.op === "-" ? "−" : (b.op === "×" || b.op === "*" ? "×" : (b.op === "⊕" ? "⊕" : "+"));
   const w = Math.max(z(b.a).length, z(b.b).length + 2, z(b.erg).length);
   const pad = (x) => z(x).padStart(w, " ");
   return `<pre class="schritt-bild" aria-hidden="true">` +

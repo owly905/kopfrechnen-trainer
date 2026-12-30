@@ -905,23 +905,39 @@ KRYPTO_KATS.push({
         const a = ri(2 ** (b1 - 1), 2 ** b1 - 1);
         const b = ri(2 ** (b2 - 1), 2 ** b2 - 1);
         const erg = f2mul(a, b);
-        /* N6-Prüfer: schritte sind hier noch verboten (Station 12 wartet
-           auf Pakete 7/8) — der Weg zeigt das versetzte XOR-Schema. */
+        /* Q4: jede 1 von b benennt eine versetzte Kopie von a; die Kopien
+           werden laufend (Start 0) XOR-verknüpft — es gibt keine Überträge. */
+        const kopien = [];
+        for (let i = 0; i < b2; i++) if ((b >> i) & 1) kopien.push({ i, v: a << i });
+        const schritte = [
+          { text: `Keine Überträge: jede 1 in ${b.toString(2)} kopiert ${a.toString(2)} um ihre Stellenzahl nach links.`, nr: 187 },
+        ];
+        for (const k of kopien) schritte.push({ text: `Die 1 an Stelle ${k.i} liefert die Kopie ${k.v.toString(2)}.` });
+        let acc = 0;
+        const xz = [];
+        for (const k of kopien) {
+          const neu = acc ^ k.v;
+          xz.push(`${acc.toString(2)} ⊕ ${k.v.toString(2)} = ${neu.toString(2)}`);
+          acc = neu;
+        }
+        for (let j = 0; j < xz.length; j += 3) schritte.push({ text: xz.slice(j, j + 3).join("; ") + "." });
+        schritte.push({ text: `Ergebnis: ${erg.toString(2)}` });
         return {
           frage: `${a.toString(2)} ⊗ ${b.toString(2)} (F₂, ohne Überträge, binär antworten)`,
           antwort: erg.toString(2),
           format: "bin",
           weg: `${b.toString(2)} unter ${a.toString(2)} schreiben, versetzt XOR statt +: ${erg.toString(2)}`,
+          schritte,
           html: `<p>Wie schriftliches Multiplizieren, aber OHNE Überträge:
             Jede 1 von ${b.toString(2)} kopiert ${a.toString(2)} versetzt; alle Zeilen XOR-en.
             Ergebnis: ${erg.toString(2)}.</p>
-            <p><b>Sonderfall:</b> Genau die Multiplikation in GF(2^n) (Technik 199) —
+            <p><b>Sonderfall:</b> Genau die Multiplikation in GF(2^n) (Technik 202) —
             Übergänge werden dort modulo einem Polynom reduziert.</p>`,
         };
       },
       html: `<p>⊗: schriftliche Multiplikation mit XOR statt Addition — keine Überträge.</p>
         <p><b>Beispiel:</b> 101 ⊗ 11 = 101 ⊕ 1010 = 1111.</p>
-        <p><b>Sonderfall:</b> In AES: GF(2⁸)-Multiplikation — erst carryless, dann mod Reduktionspolynom (Technik 199).</p>`,
+        <p><b>Sonderfall:</b> In AES: GF(2⁸)-Multiplikation — erst carryless, dann mod Reduktionspolynom (Technik 202).</p>`,
     },
   ],
 });
