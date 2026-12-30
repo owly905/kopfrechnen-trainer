@@ -590,6 +590,12 @@ KRYPTO_KATS.push({
             Also ${d} × ${n} = ${d * n}, dann durch ${10 ** k} (Komma um ${k} Stelle${k > 1 ? "n" : ""} nach links):
             ${deziFix(antw, k)}.</p>
             <p><b>Sonderfall:</b> Erst die Ziffern, dann die Kommas — Prozentrechnen (Technik 53–55) lebt von dieser Trennung.</p>`,
+          schritte: [
+            { text: `${dezi(faktor.toFixed(k))} = ${d}/${10 ** k} — Komma um ${k} Stelle${k > 1 ? "n" : ""} nach links.`, nr: 32 },
+            { text: `${d} × ${n} = ${d * n}.` },
+            { text: `${d * n} / ${10 ** k} = ${dezi(antw)} — Komma wandert nach links.` },
+            { text: `Ergebnis: ${dezi(antw)}` },
+          ],
         };
       },
       html: `<p>Kommazahl als Bruch über Zehnerpotenz auffassen: Ziffern separat rechnen, Komma am Ende setzen.</p>

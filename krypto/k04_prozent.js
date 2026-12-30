@@ -17,6 +17,11 @@ KRYPTO_KATS.push({
           weg: `${n} / 10 = ${dezi(n / 10)}`,
           html: `<p>10 % heißt „Komma eine Stelle nach links“: ${n} → ${dezi(n / 10)}.</p>
             <p><b>Sonderfall:</b> Bei Zahlen < 10 eine Null voranstellen: 10 % von 8 = 0,8.</p>`,
+          schritte: [
+            { text: `10 % = Zehntel — Komma eine Stelle nach links.`, nr: 53 },
+            { text: `${n} / 10 = ${dezi(n / 10)}` },
+            { text: `Ergebnis: ${dezi(n / 10)}` },
+          ],
         };
       },
       html: `<p>10 % = Zehntel — Komma um eine Stelle nach links.</p>
@@ -33,6 +38,11 @@ KRYPTO_KATS.push({
           format: "dec",
           weg: `${n} / 100 = ${dezi(n / 100)}`,
           html: `<p>1 % = Hundertstel — Komma zwei Stellen nach links: ${n} → ${dezi(n / 100)}.</p>`,
+          schritte: [
+            { text: `1 % = Hundertstel — Komma zwei Stellen nach links.`, nr: 54 },
+            { text: `${n} / 100 = ${dezi(n / 100)}` },
+            { text: `Ergebnis: ${dezi(n / 100)}` },
+          ],
         };
       },
       html: `<p>1 % = Hundertstel — Komma zwei Stellen nach links.</p>
@@ -49,6 +59,11 @@ KRYPTO_KATS.push({
           format: "dec",
           weg: `${n} / 1000 = ${dezi(n / 1000)}`,
           html: `<p>0,1 % = Tausendstel — Komma drei Stellen nach links: ${n} → ${dezi(n / 1000)}.</p>`,
+          schritte: [
+            { text: `0,1 % = Tausendstel — Komma drei Stellen nach links.`, nr: 55 },
+            { text: `${n} / 1000 = ${dezi(n / 1000)}` },
+            { text: `Ergebnis: ${dezi(n / 1000)}` },
+          ],
         };
       },
       html: `<p>0,1 % = Tausendstel — Komma drei Stellen nach links.</p>
@@ -58,26 +73,49 @@ KRYPTO_KATS.push({
     {
       nr: 56, titel: "Prozentwerte zerlegen", prio: 3,
       gen(stufe) {
-        const n = stufe <= 1 ? ri(20, 200) : stufe === 2 ? ri(201, 999) : ri(1001, 9999);
-        const p = ri(11, stufe <= 2 ? 29 : 49);
+        /* Befund B.56: Teilwerte einzeln, dann nacheinander addieren. Grundwert
+           n = 10·m, damit jeder Teilwert höchstens eine Nachkommastelle hat.
+           p ohne Rest 0/4/9 mod 10: die lassen sich nicht in je einmal
+           10/5/2/1 zerlegen, es käme ein Teilwert doppelt in die Kette.
+           Kette im Kopf: 10 %, daraus 20/30/40 % (vervielfachen), 5 %
+           (halbieren), 1 %, 2 % (doppelt 1 %). */
+        const maxP = stufe <= 2 ? 29 : 49;
+        const n = 10 * (stufe <= 1 ? ri(2, 20) : stufe === 2 ? ri(21, 99) : ri(101, 999));
+        let p = ri(11, maxP);
+        while (p % 10 === 0 || p % 10 === 4 || p % 10 === 9) p = ri(11, maxP);
         const zehner = Math.floor(p / 10) * 10;
         let rest = p - zehner;
         const p5 = rest >= 5 ? 5 : 0; rest -= p5;
         const p2 = rest >= 2 ? 2 : 0; rest -= p2;
         const p1 = rest;
-        const teile = [[zehner, n * zehner / 100], [p5, n * p5 / 100], [p2, n * p2 / 100], [p1, n * p1 / 100]]
-          .filter(([proz]) => proz > 0);
         const antw = +(p * n / 100).toFixed(2);
+        const w10 = n / 10;
+        const w1 = n / 100;
+        const wTeil = { [zehner]: n * zehner / 100, 5: n * p5 / 100, 2: n * p2 / 100 };
+        const anteile = [zehner, p5, p1, p2].filter((q) => q > 0);
+        const schritte = [
+          { text: `${p} % zerlegen: ${anteile.map((q) => q + " %").join(" + ")}.`, nr: 56 },
+          { text: `10 % von ${n} — ${n} / 10 = ${dezi(w10)}` },
+        ];
+        if (zehner > 10) {
+          schritte.push({ text: `${zehner} % von ${n} — ${dezi(w10)} × ${zehner / 10} = ${dezi(wTeil[zehner])}` });
+        }
+        if (p5 > 0) schritte.push({ text: `5 % von ${n} — ${dezi(w10)} / 2 = ${dezi(wTeil[5])}` });
+        if (p1 > 0 || p2 > 0) schritte.push({ text: `1 % von ${n} — ${n} / 100 = ${dezi(w1)}` });
+        if (p2 > 0) schritte.push({ text: `2 % von ${n} — ${dezi(w1)} × 2 = ${dezi(wTeil[2])}` });
+        const summe = anteile.map((q) => dezi(q === 1 ? w1 : wTeil[q])).join(" + ");
+        const kettenText = schritte.slice(1).map((s) => s.text).join("; ");
+        schritte.push({ text: `${summe} = ${dezi(antw)}` });
+        schritte.push({ text: `Ergebnis: ${dezi(antw)}` });
         return {
           frage: `${p} % von ${n}`,
           antwort: antw,
           format: "dec",
-          weg: teile.map(([proz, wert]) => `${proz} % = ${dezi(wert)}`).join(", ") +
-            ` → ${deziFix(antw, 2)}`,
-          html: `<p>Zerlege ${p} % in ${teile.map(([proz]) => proz + " %").join(" + ")}:
-            ${teile.map(([proz, wert]) => `${proz} % von ${n} = ${dezi(wert)}`).join("; ")}.
-            Summe: ${deziFix(antw, 2)}.</p>
-            <p><b>Warum:</b> 10 %, 5 % (halbe 10 %), 2 % und 1 % sind alles Zehntel-Bruchteile — leicht zu kombinieren.</p>`,
+          weg: `${p} % zerlegen: ${anteile.map((q) => q + " %").join(" + ")}; ${kettenText}; ${summe} = ${dezi(antw)}`,
+          html: `<p>${p} % zerlegen: ${anteile.map((q) => q + " %").join(" + ")}. ${kettenText}.
+            Summe: ${summe} = ${dezi(antw)}.</p>
+            <p><b>Warum:</b> 10 %, 5 % (halbe 10 %), 2 % (doppelt 1 %) und 1 % sind alles Zehntel-Bruchteile — leicht zu kombinieren.</p>`,
+          schritte,
         };
       },
       html: `<p>Prozentwert in 10 %-, 5 %-, 2 %-, 1 %-Brocken zerlegen und addieren.</p>
@@ -87,18 +125,39 @@ KRYPTO_KATS.push({
     {
       nr: 57, titel: "Prozente vertauschen", prio: 2,
       gen(stufe) {
-        const a = wahle([2, 4, 5, 10, 20, 25, 50]);
-        const b = ri(4, stufe <= 2 ? 60 : 400);
+        /* Befund B.57: Tauschen muss helfen — b aus dem Bruch-Basissatz
+           (25 = Viertel, 50 = Hälfte, 75 = Dreiviertel, 12,5 = Achtel,
+           250 = das Zweieinhalbfache), a so, dass a·b/100 genau aufgeht.
+           Stufe 1: a bis 52, damit mindestens 30 verschiedene Aufgaben. */
+        const b = wahle(stufe <= 1 ? [25, 50] : stufe === 2 ? [25, 50, 75, 12.5] : [25, 50, 75, 12.5, 250]);
+        let a;
+        if (b === 25 || b === 75) {
+          a = 4 * ri(3, stufe <= 1 ? 13 : stufe === 2 ? 24 : 49);
+        } else if (b === 12.5) {
+          a = 8 * ri(2, 12);
+        } else {
+          a = 2 * ri(6, stufe <= 1 ? 26 : stufe === 2 ? 49 : 99);
+          if (a === b) a -= 2; /* 50 % von 50 — da hilft das Tauschen nicht */
+        }
         const antw = +(a * b / 100).toFixed(2);
+        const bt = dezi(b);
+        const bruch = b === 25 ? `${bt} % = Viertel: ${a} / 4 = ${antw}`
+          : b === 50 ? `${bt} % = Hälfte: ${a} / 2 = ${antw}`
+          : b === 75 ? `${bt} % = Dreiviertel: ${a} / 4 = ${a / 4}, ${a / 4} × 3 = ${antw}`
+          : b === 12.5 ? `${bt} % = Achtel: ${a} / 8 = ${antw}`
+          : `${bt} % = das Zweieinhalbfache: ${a} × 2 = ${2 * a}, ${2 * a} + ${a / 2} = ${antw}`;
         return {
-          frage: `${a} % von ${b}`,
+          frage: `${a} % von ${bt}`,
           antwort: antw,
           format: "dec",
-          weg: `${a} % von ${b} = ${b} % von ${a} = ${deziFix(antw, 2)}`,
-          html: `<p>Vertausche: ${a} % von ${b} = ${b} % von ${a}.
-            Und ${b} % von ${a} heißt: ${b}/100 × ${a} = ${deziFix(antw, 2)} —
-            mit ${a} als kleiner, runder Basis.</p>
-            <p><b>Warum:</b> a % von b = a·b/100 — symmetrisch in beiden Argumenten.</p>`,
+          weg: `Tausche: ${a} % von ${bt} = ${bt} % von ${a}; ${bruch}`,
+          html: `<p>Vertausche: ${a} % von ${bt} = ${bt} % von ${a}; ${bruch}.</p>
+            <p><b>Warum:</b> a % von b = b % von a — nimm die Seite mit der kleinen, runden Basis; dort ist ${bt} % ein fester Bruchteil.</p>`,
+          schritte: [
+            { text: `Tausche: ${a} % von ${bt} = ${bt} % von ${a}.`, nr: 57 },
+            { text: bruch },
+            { text: `Ergebnis: ${dezi(antw)}` },
+          ],
         };
       },
       html: `<p>a % von b = b % von a — nimm die Seite, die leichter ist.</p>

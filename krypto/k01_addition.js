@@ -377,15 +377,20 @@ KRYPTO_KATS.push({
         const b = Number("0." + ziffern);
         const antw = +(1 - b).toFixed(stellen);
         return {
-          frage: `1 − ${dezi(b.toFixed(stellen))}`,
+          frage: `1 − ${dezi(+(b.toFixed(stellen)))}`,
           antwort: antw,
           format: "dec",
-          weg: `Ergänze ${dezi(b.toFixed(stellen))} auf 1 → ${deziFix(antw, stellen)}`,
-          html: `<p>Was fehlt von ${dezi(b.toFixed(stellen))} zur 1?
+          weg: `Ergänze ${dezi(+(b.toFixed(stellen)))} auf 1 → ${dezi(antw)}`,
+          html: `<p>Was fehlt von ${dezi(+(b.toFixed(stellen)))} zur 1?
             Alle Ziffern auf 9 ergänzen und am Ende +1 auf die letzte Stelle:
-            Ergebnis ${deziFix(antw, stellen)}.</p>
+            Ergebnis ${dezi(antw)}.</p>
             <p><b>Sonderfall:</b> Dieselbe Ergänzung brauchst du bei „1 − Wahrscheinlichkeit“
             (Technik 58) — dort heißt sie Gegenwahrscheinlichkeit.</p>`,
+          schritte: [
+            { text: `Von ${dezi(+(b.toFixed(stellen)))} bis zur 1 fehlt wenig — ergänze jede Ziffer auf 9 und die letzte auf 10.`, nr: 10 },
+            { text: `${dezi(+(b.toFixed(stellen)))} + ${dezi(antw)} = 1.` },
+            { text: `Ergebnis: ${dezi(antw)}` },
+          ],
         };
       },
       html: `<p>Kommazahl zur 1 ergänzen — Ziffer für Ziffer auf 9, letzte Stelle +1.</p>

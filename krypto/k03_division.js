@@ -299,9 +299,15 @@ KRYPTO_KATS.push({
     {
       nr: 39, titel: "Ausgangswert und Korrektur", prio: 3,
       gen(stufe) {
-        const b = stufe <= 2 ? ri(150, 699) : ri(700, 1499);
-        const a = Math.ceil(b / 10) + ri(2, stufe <= 2 ? 25 : 45);
-        const rest = a - b / 10;
+        /* b ist Vielfaches von 100, damit 1 % von b ganzzahlig ist;
+           neu ziehen, bis die Korrektur m mindestens 1 ergibt. */
+        let b, a, rest, m;
+        do {
+          b = (stufe <= 2 ? ri(2, 9) : ri(10, 14)) * 100;
+          a = b / 10 + ri(2, 46);
+          rest = a - b / 10;
+          m = Math.round(rest / (b / 100));
+        } while (m < 1);
         const antw = +(a / b).toFixed(3);
         /* R10 (L6): Nullen am Ende weg (14,5 statt 14,500) — deziFix
            rundet und padded, dann trailing zeros abschneiden. */
@@ -311,13 +317,20 @@ KRYPTO_KATS.push({
           antwort: antw,
           format: "dec",
           toleranz: 0.005,
-          weg: `0,1 × ${b} = ${dezi(b / 10)}, Rest ${kz(rest)}; ${kz(rest)} / ${b} ≈ ${kz(rest / b)} →
-            0,1 + ${kz(rest / b)} = ${kz(antw)}`,
-          html: `<p>Schritt 1 — Ausgangswert: 0,1 × ${b} = ${dezi(b / 10)}.
-            Schritt 2 — Rest: ${a} − ${dezi(b / 10)} = ${kz(rest)}.
-            Schritt 3 — Korrektur: ${kz(rest)} / ${b} ≈ ${kz(rest / b)}
-            (ein Hundertstel von ${b} ist ${dezi(b / 100)}, daraus abschätzen).
-            Ergebnis: 0,1 + ${kz(rest / b)} ≈ ${kz(antw)}</p>
+          schritte: [
+            { text: `0,1 × ${b} = ${dezi(b / 10)}. — das ist ein Zehntel.`, nr: 39 },
+            { text: `${a} − ${dezi(b / 10)} = ${rest} — der Rest fehlt.` },
+            { text: `1 % von ${b} — ${b} / 100 = ${b / 100}.` },
+            { text: `Der Rest passt etwa ${m}-mal hinein: ${rest} / ${b / 100} ≈ ${m}.` },
+            { text: `0,1 + ${dezi(m / 100)} ≈ ${kz(antw)}.` },
+            { text: `Ergebnis: ${kz(antw)}` },
+          ],
+          weg: `0,1 × ${b} = ${dezi(b / 10)} — das ist ein Zehntel. ${a} − ${dezi(b / 10)} = ${rest} — der Rest fehlt. 1 % von ${b} — ${b} / 100 = ${b / 100}. Der Rest passt etwa ${m}-mal hinein: ${rest} / ${b / 100} ≈ ${m}. 0,1 + ${dezi(m / 100)} ≈ ${kz(antw)}`,
+          html: `<p>Schritt 1 — Ausgangswert: 0,1 × ${b} = ${dezi(b / 10)} — ein Zehntel.
+            Schritt 2 — Rest: ${a} − ${dezi(b / 10)} = ${rest}.
+            Schritt 3 — Maßstab: 1 % von ${b} — ${b} / 100 = ${b / 100}.
+            Schritt 4 — Der Rest passt etwa ${m}-mal hinein: ${rest} / ${b / 100} ≈ ${m}.
+            Ergebnis: 0,1 + ${dezi(m / 100)} ≈ ${kz(antw)}</p>
             <p><b>Sonderfall:</b> Genau so rechnet man Anteile wie 95/692 ≈ 13,7 % in Bayes-Aufgaben (Technik 63).</p>`,
         };
       },
@@ -335,9 +348,14 @@ KRYPTO_KATS.push({
           frage: `${n - e}/${n} = 1 − ?/${n}`,
           antwort: e,
           format: "int",
-          weg: `${n} − ${n - e} = ${e}`,
-          html: `<p>${n - e}/${n} fehlt ${e}/${n} zur 1 — denn Zähler und Ergänzung müssen
-            zusammen den ganzen Nenner ${n} ergeben: ${n} − ${n - e} = ${e}.</p>
+          schritte: [
+            { text: `Der ganze Bruch: ${n}/${n} = 1.`, nr: 40 },
+            { text: `${n} − ${n - e} = ${e} — so viel fehlt.` },
+            { text: `Ergebnis: ${e}` },
+          ],
+          weg: `Der ganze Bruch: ${n}/${n} = 1. ${n} − ${n - e} = ${e} — so viel fehlt.`,
+          html: `<p>Der ganze Bruch: ${n}/${n} = 1. Zähler und Ergänzung müssen zusammen
+            den ganzen Nenner ${n} ergeben: ${n} − ${n - e} = ${e} — so viel fehlt.</p>
             <p><b>Sonderfall:</b> Standardmuster in Wahrscheinlichkeiten:
             „mindestens ein Erfolg“ = 1 − Gegenwahrscheinlichkeit (Technik 67).</p>`,
         };
@@ -359,9 +377,16 @@ KRYPTO_KATS.push({
           frage: `${c}/${n} ≈ 1/?`,
           antwort: k,
           format: "int",
-          weg: `${c} × ${k} = ${c * k} ≈ ${n} (Nenner weicht um ${delta}) → ≈ 1/${k}`,
-          html: `<p>Suche, was mal ${c} ungefähr ${n} ergibt: ${c} × ${k} = ${c * k},
-            nur ${Math.abs(delta)} vom Nenner entfernt. Also ${c}/${n} ≈ 1/${k}.</p>
+          schritte: [
+            { text: `${c} × ${k} = ${c * k}.`, nr: 41 },
+            { text: `${n} ist ${Math.abs(delta)} ${delta < 0 ? "kleiner" : "größer"} als ${c * k} — der Nenner liegt nahe.` },
+            { text: `Also ${c}/${n} ≈ 1/${k}.` },
+            { text: `Ergebnis: ${k}` },
+          ],
+          weg: `${c} × ${k} = ${c * k}. ${n} ist ${Math.abs(delta)} ${delta < 0 ? "kleiner" : "größer"} als ${c * k} — der Nenner liegt nahe. Also ${c}/${n} ≈ 1/${k}.`,
+          html: `<p>Suche, was mal ${c} ungefähr ${n} ergibt: ${c} × ${k} = ${c * k}.
+            ${n} ist ${Math.abs(delta)} ${delta < 0 ? "kleiner" : "größer"} als ${c * k} — der Nenner liegt nahe.
+            Also ${c}/${n} ≈ 1/${k}.</p>
             <p><b>Sonderfall:</b> Immer erst Nenner durch Zähler teilen —
             der nächstliegende glatte Wert ist die Schätzung.</p>`,
         };
@@ -373,18 +398,42 @@ KRYPTO_KATS.push({
     {
       nr: 42, titel: "Zähler und Nenner runden", prio: 2,
       gen(stufe) {
-        const n = ri(15, stufe <= 1 ? 99 : 499);
-        const d = ri(n + 5, stufe <= 2 ? 999 : 1999);
-        const antw = +(n / d).toFixed(2);
+        /* Neu ziehen, bis die gerundete Rechnung zur erwarteten Antwort passt
+           (Abweichung höchstens 0,004). */
+        let n, d, nRund, dRund;
+        do {
+          n = ri(15, stufe <= 1 ? 99 : 499);
+          d = ri(n + 5, stufe <= 2 ? 999 : 1999);
+          nRund = Math.round(n / 5) * 5;
+          dRund = Math.round(d / 50) * 50;
+        } while (Math.abs(nRund / dRund - n / d) > 0.004);
+        /* Erwartete Antwort = Ergebnis des gezeigten Schätzwegs (sonst kann
+           die doppelte 2-Stellen-Rundung den Weg-Folger eine falsche Antwort
+           tippen lassen; die Garde hält den exakten Wert innerhalb der
+           Toleranz 0,005). */
+        const antw = +(nRund / dRund).toFixed(2);
+        const kz2 = (x) => deziFix(x, 2).replace(/,?0+$/, "");
+        /* Identische Rundungen nicht als „145 ≈ 145" schreiben. */
+        const rundTeile = [nRund === n ? null : `${n} ≈ ${nRund}`, dRund === d ? null : `${d} ≈ ${dRund}`].filter(Boolean);
+        const rundText = rundTeile.length === 0
+          ? `${n} und ${d} sind schon runde Werte.`
+          : rundTeile.length === 1
+            ? `${rundTeile[0]} — der andere Wert ist schon rund.`
+            : `${rundTeile[0]}, ${rundTeile[1]} — beide auf runde Werte.`;
         return {
           frage: `${n}/${d} — Zähler und Nenner sinnvoll runden, Wert auf 2 Nachkommastellen`,
           antwort: antw,
           format: "dec",
           toleranz: 0.005,
-          weg: `z. B. ${n} ≈ ${Math.round(n / 5) * 5}, ${d} ≈ ${Math.round(d / 50) * 50} → ≈ ${deziFix(antw, 2)}`,
-          html: `<p>Runde beide auf „sprechende“ Werte (Zehner/Hunderter, gern teilbar):
-            ${n} ≈ ${Math.round(n / 5) * 5}, ${d} ≈ ${Math.round(d / 50) * 50}.
-            Der gerundete Bruch liegt bei ≈ ${deziFix(antw, 2)}.</p>
+          schritte: [
+            { text: `${rundText}`, nr: 42 },
+            { text: `${nRund} / ${dRund} ≈ ${kz2(nRund / dRund)}.` },
+            { text: `Ergebnis: ${kz2(antw)}` },
+          ],
+          weg: `${n} ≈ ${nRund}, ${d} ≈ ${dRund} — beide auf runde Werte. ${nRund} / ${dRund} ≈ ${kz2(nRund / dRund)}`,
+          html: `<p>Runde beide auf „sprechende" Werte (Zehner/Hunderter, gern teilbar):
+            ${n} ≈ ${nRund}, ${d} ≈ ${dRund}.
+            Dann grob teilen: ${nRund} / ${dRund} ≈ ${kz2(nRund / dRund)}.</p>
             <p><b>Sonderfall:</b> Kontrolle: beide in dieselbe Richtung gerundet → Fehler hebt sich teils auf.</p>`,
         };
       },
@@ -406,9 +455,14 @@ KRYPTO_KATS.push({
           frage: `${z}/${n} vollständig kürzen`,
           antwort: [az, an],
           format: "frac",
-          weg: `ggT(${z}, ${n}) = ${g} → ${az}/${an}`,
+          schritte: [
+            { text: `${z} = ${g} × ${z2}, ${n} = ${g} × ${n2}.`, nr: 43 },
+            { text: `Der gemeinsame Faktor ${g} kürzt sich weg: ${z}/${n} = ${az}/${an}.` },
+            { text: `Ergebnis: ${az}/${an}` },
+          ],
+          weg: `${z} = ${g} × ${z2}, ${n} = ${g} × ${n2} — der gemeinsame Faktor ${g} kürzt sich weg: ${z}/${n} = ${az}/${an}`,
           html: `<p>Primfaktoren: ${z} = ${g} × ${z2}, ${n} = ${g} × ${n2}.
-            Der gemeinsame Faktor ${g} kürzt sich weg: ${az}/${an}.</p>
+            Der gemeinsame Faktor ${g} kürzt sich weg: ${z}/${n} = ${az}/${an}.</p>
             <p><b>Sonderfall:</b> Systematischer als „Probierteiler“: erst kleinste Primfaktoren (2, 3, 5) abräumen.</p>`,
         };
       },
@@ -419,21 +473,49 @@ KRYPTO_KATS.push({
     {
       nr: 44, titel: "Kürzen mittels ggT", prio: 3,
       gen(stufe) {
-        const g = ri(6, stufe <= 1 ? 12 : stufe === 2 ? 30 : 60);
-        /* Befund B.44: z2/n2 neu ziehen, bis sie teilerfremd sind — sonst
-           ist g nicht der ggT und die Antwort falsch (Soll: ggT(60,120)=60) */
-        let z2 = ri(2, 9), n2 = ri(2, 9);
-        while (ggT(z2, n2) !== 1) { z2 = ri(2, 9); n2 = ri(2, 9); }
-        const z = g * z2, n = g * n2;
+        /* Befund B.44: z2/n2 teilerfremd; Euklid-Kette an (z, n) vorab prüfen —
+           neu ziehen, wenn sie über 5 Divisionen geht oder ein Quotient über 12
+           liegt. z und n höchstens 400, damit die Subtraktionen kopfgerecht sind. */
+        let g, z2, n2, z, n, zuege;
+        const ziehe = () => {
+          g = ri(6, stufe <= 1 ? 12 : stufe === 2 ? 30 : 60);
+          const oben = Math.min(9, Math.floor(400 / g));
+          z2 = ri(2, oben); n2 = ri(2, oben);
+          if (ggT(z2, n2) !== 1) return false;
+          z = g * z2; n = g * n2;
+          let x = Math.max(z, n), y = Math.min(z, n);
+          zuege = [];
+          for (;;) {
+            const q = Math.floor(x / y), r = x % y;
+            zuege.push([x, y, q, r]);
+            if (zuege.length > 5 || q > 12) return false;
+            if (r === 0) return true;
+            x = y; y = r;
+          }
+        };
+        while (!ziehe());
         const [az, an] = kuerze(z, n);
+        const ketteText = zuege.map(([x, y, q, r]) => r === 0
+          ? `${x} : ${y} = ${q} — geht glatt auf.`
+          : `${y} × ${q} = ${y * q}, ${x} − ${y * q} = ${r}, Rest ${r}.`).join(" ");
         return {
           frage: `ggT(${z}, ${n})?`,
           antwort: g,
           format: "int",
-          weg: `Euklid: letzter gemeinsamer Teiler ist ${g}; ${z}/${n} = ${az}/${an}`,
-          html: `<p>Euklidischer Algorithmus auf ${z} und ${n} anwenden — der letzte Rest ≠ 0 ist der ggT ${g}.
-            Damit kürzt der Bruch zu ${az}/${an}.</p>
-            <p><b>Beispielrechnung im Lexikon:</b> Euklid an 95 und 692 → ggT 1, Bruch nicht kürzbar.</p>`,
+          schritte: [
+            { text: `Größere Zahl zuerst: ${Math.max(z, n)} und ${Math.min(z, n)}.`, nr: 44 },
+            ...zuege.map(([x, y, q, r]) => ({
+              text: r === 0
+                ? `${x} : ${y} = ${q} — geht glatt auf.`
+                : `${y} × ${q} = ${y * q}, ${x} − ${y * q} = ${r}, Rest ${r}.`,
+            })),
+            { text: `Der letzte Rest ist 0 — der Rest davor (${g}) ist der ggT.` },
+            { text: `Ergebnis: ${g}` },
+          ],
+          weg: `Euklid, größere Zahl zuerst: ${Math.max(z, n)} und ${Math.min(z, n)}. ${ketteText} Der letzte Rest ist 0 — der Rest davor (${g}) ist der ggT.`,
+          html: `<p>Euklidischer Algorithmus, größere Zahl zuerst: ${Math.max(z, n)} und ${Math.min(z, n)}. ${ketteText}</p>
+            <p>Der letzte Rest ist 0 — der Rest davor (${g}) ist der ggT. Damit kürzt ${z}/${n} zu ${az}/${an}.</p>
+            <p><b>Sonderfall:</b> Kein „x : y = q Rest r" aufschreiben — der Rest gehört in die Subtraktion davor.</p>`,
         };
       },
       html: `<p>Statt Primfaktoren: ggT mit dem euklidischen Algorithmus bestimmen und einmal wegkürzen.</p>
@@ -443,17 +525,46 @@ KRYPTO_KATS.push({
     {
       nr: 45, titel: "Über Kreuz kürzen", prio: 3,
       gen(stufe) {
+        /* NACHT-Befund: x2/y2 teilerfremd ziehen, damit g der GANZE diagonale
+           Faktor von (g·x, g·y) ist. Zweite Kürzung je zur Hälfte: ohne (alle
+           Restpaare teilerfremd) oder mit genau einem Paar, das den ganzen
+           Rest-ggT trägt — der Weg zeigt sie dann auch. */
         const g = ri(2, stufe <= 1 ? 3 : 6);
-        const x = ri(2, 9), y = ri(2, 9), a = ri(2, stufe <= 2 ? 9 : 14), d = ri(2, 9);
-        const z = a * y, n = x * d;
-        const [az, an] = kuerze(z, n);
+        const willZweit = ri(0, 1) === 1;
+        let x, y, a, d, r2, u, v, aR, xR, yR, dR;
+        for (;;) {
+          do { x = ri(2, 9); y = ri(2, 9); } while (ggT(x, y) !== 1);
+          a = ri(2, stufe <= 2 ? 9 : 14); d = ri(2, 9);
+          const cAx = ggT(a, x), cAd = ggT(a, d), cYd = ggT(y, d);
+          const aktiv = [cAx, cAd, cYd].filter((k) => k > 1);
+          if (!willZweit && aktiv.length === 0) { aR = a; xR = x; yR = y; dR = d; break; }
+          if (willZweit && aktiv.length === 1) {
+            r2 = aktiv[0];
+            if (r2 === cAx) { u = a; v = x; aR = a / r2; xR = x / r2; yR = y; dR = d; }
+            else if (r2 === cAd) { u = a; v = d; aR = a / r2; dR = d / r2; xR = x; yR = y; }
+            else { u = y; v = d; yR = y / r2; dR = d / r2; aR = a; xR = x; }
+            break;
+          }
+        }
+        const zEnd = aR * yR, nEnd = xR * dR;
+        const [az, an] = kuerze(zEnd, nEnd);
         return {
           frage: `${a}/${g * x} × ${g * y}/${d}`,
           antwort: [az, an],
           format: "frac",
-          weg: `${g * x} gegen ${g * y} kürzen: ${a}/${g * x} × ${g * y}/${d} = ${a}/${x} × ${y}/${d} = ${az}/${an}`,
-          html: `<p>Kürze über das Malzeichen: ${g * x} und ${g * y} teilen beide den Faktor ${g} —
-            es bleibt ${a}/${x} × ${y}/${d} = ${az}/${an}. Erst kürzen, dann multiplizieren!</p>
+          schritte: [
+            { text: `Kürze über das Malzeichen: ${g * x} und ${g * y} teilen beide ${g} — übrig bleibt ${a}/${x} × ${y}/${d}.`, nr: 45 },
+            ...(r2 > 1 ? [{ text: `Auch ${u} und ${v} teilen ${r2} — übrig bleibt ${aR}/${xR} × ${yR}/${dR}.` }] : []),
+            { text: `Zähler ${aR} × ${yR} = ${zEnd}, Nenner ${xR} × ${dR} = ${nEnd}.` },
+            { text: `Ergebnis: ${az}/${an}` },
+          ],
+          weg: `Über Kreuz: ${g * x} und ${g * y} teilen beide ${g} — übrig bleibt ${a}/${x} × ${y}/${d}.`
+            + (r2 > 1 ? ` Auch ${u} und ${v} teilen ${r2} — übrig bleibt ${aR}/${xR} × ${yR}/${dR}.` : "")
+            + ` Zähler ${aR} × ${yR} = ${zEnd}, Nenner ${xR} × ${dR} = ${nEnd}. Ergebnis ${az}/${an}.`,
+          html: `<p>Kürze über das Malzeichen: ${g * x} und ${g * y} teilen beide ${g} —
+            übrig bleibt ${a}/${x} × ${y}/${d}.${r2 > 1 ? ` Auch ${u} und ${v} teilen ${r2} —
+            übrig bleibt ${aR}/${xR} × ${yR}/${dR}.` : ""}
+            Zähler ${aR} × ${yR} = ${zEnd}, Nenner ${xR} × ${dR} = ${nEnd} — Ergebnis ${az}/${an}. Erst kürzen, dann multiplizieren!</p>
             <p><b>Sonderfall:</b> Diagonal kürzen geht nur über dem Malzeichen — bei Plus erst gemeinsamen Nenner suchen.</p>`,
         };
       },
@@ -464,20 +575,35 @@ KRYPTO_KATS.push({
     {
       nr: 46, titel: "Gemeinsamer Nenner", prio: 3,
       gen(stufe) {
-        const a = ri(2, stufe <= 1 ? 3 : 5);
-        let p = ri(2, 5), q = ri(2, 5);
-        if (p === q) q++;
+        /* NACHT-Befund: mehr verschiedene Aufgaben, auch mit Zählern über 1.
+           Stufe 3 schwerer: a bis 6, p/q bis 9. */
+        const z1 = ri(1, 3), z2 = ri(1, 3);
+        const a = ri(2, stufe <= 1 ? 3 : stufe === 2 ? 5 : 6);
+        const oben = stufe === 3 ? 9 : 7;
+        let p = ri(2, oben), q = ri(2, oben);
+        while (p === q) q = ri(2, oben);
         const d1 = a * p, d2 = a * q;
         const kg = kgV(d1, d2);
-        const [az, an] = kuerze(kg / d1 + kg / d2, kg);
+        const e1 = kg / d1 * z1, e2 = kg / d2 * z2;
+        const [az, an] = kuerze(e1 + e2, kg);
+        const mehr = ggT(e1 + e2, kg) > 1;
         return {
-          frage: `1/${d1} + 1/${d2}`,
+          frage: `${z1}/${d1} + ${z2}/${d2}`,
           antwort: [az, an],
           format: "frac",
-          weg: `kgV(${d1}, ${d2}) = ${kg}: ${kg / d1}/${kg} + ${kg / d2}/${kg} = ${az}/${an}`,
-          html: `<p>Gemeinsamer Nenner: kgV(${d1}, ${d2}) = ${kg}.
-            Erweitere: 1/${d1} = ${kg / d1}/${kg}, 1/${d2} = ${kg / d2}/${kg}.
-            Addiere Zähler: ${az}/${an}.</p>
+          schritte: [
+            { text: `Gemeinsamer Nenner: kgV von ${d1} und ${d2} ist ${kg}.`, nr: 46 },
+            { text: `${z1}/${d1} erweitern: ${z1}/${d1} = ${e1}/${kg}.` },
+            { text: `${z2}/${d2} erweitern: ${z2}/${d2} = ${e2}/${kg}.` },
+            { text: `${e1} + ${e2} = ${e1 + e2}.` },
+            ...(mehr ? [{ text: `${e1 + e2}/${kg} = ${az}/${an}.` }] : []),
+            { text: `Ergebnis: ${az}/${an}` },
+          ],
+          weg: `Gemeinsamer Nenner: kgV von ${d1} und ${d2} ist ${kg}. ${z1}/${d1} = ${e1}/${kg}, ${z2}/${d2} = ${e2}/${kg}. ${e1} + ${e2} = ${e1 + e2}.`
+            + (mehr ? ` ${e1 + e2}/${kg} = ${az}/${an}.` : ""),
+          html: `<p>Gemeinsamer Nenner: kgV von ${d1} und ${d2} ist ${kg}.
+            Erweitere: ${z1}/${d1} = ${e1}/${kg}, ${z2}/${d2} = ${e2}/${kg}.
+            Addiere Zähler: ${e1} + ${e2} = ${e1 + e2}.${mehr ? ` Gekürzt: ${e1 + e2}/${kg} = ${az}/${an}.` : ""}</p>
             <p><b>Sonderfall:</b> kgV = Produkt/ggT — bei ${d1} und ${d2} ist der gemeinsame Anteil ${a}.</p>`,
         };
       },
@@ -488,15 +614,25 @@ KRYPTO_KATS.push({
     {
       nr: 47, titel: "Doppelbrüche", prio: 3,
       gen(stufe) {
+        /* Kehrbruch-Weg: zweiter Bruch umdrehen, dann Zähler und Nenner
+           getrennt multiplizieren, zuletzt kürzen. */
         const a = ri(2, stufe <= 2 ? 9 : 15), b = ri(2, 9), c = ri(2, 9), d = ri(2, stufe <= 2 ? 9 : 15);
         const [az, an] = kuerze(a * d, b * c);
+        const gek = az !== a * d || an !== b * c;
         return {
           frage: `(${a}/${b}) / (${c}/${d})`,
           antwort: [az, an],
           format: "frac",
-          weg: `(${a}/${b}) / (${c}/${d}) = ${a}/${b} × ${d}/${c} = ${az}/${an}`,
-          html: `<p>Teilen durch einen Bruch = malnehmen mit dem Kehrbruch:
-            (${a}/${b}) / (${c}/${d}) = ${a}/${b} × ${d}/${c} = ${az}/${an}.</p>
+          schritte: [
+            { text: `Teilen durch ${c}/${d} = malnehmen mit dem Kehrbruch ${d}/${c}.`, nr: 47 },
+            { text: `Zähler: ${a} × ${d} = ${a * d}, Nenner: ${b} × ${c} = ${b * c}.` },
+            ...(gek ? [{ text: `${a * d}/${b * c} = ${az}/${an}.` }] : []),
+            { text: `Ergebnis: ${az}/${an}` },
+          ],
+          weg: `Teilen durch ${c}/${d} heißt malnehmen mit dem Kehrbruch ${d}/${c}. Zähler ${a} × ${d} = ${a * d}, Nenner ${b} × ${c} = ${b * c}.${gek ? ` ${a * d}/${b * c} = ${az}/${an}.` : ""} Ergebnis ${az}/${an}.`,
+          html: `<p>Teilen durch ${c}/${d} heißt malnehmen mit dem Kehrbruch ${d}/${c}:
+            Zähler ${a} × ${d} = ${a * d}, Nenner ${b} × ${c} = ${b * c}.${gek ? ` ${a * d}/${b * c} = ${az}/${an}.` : ""}
+            Ergebnis ${az}/${an}.</p>
             <p><b>Sonderfall:</b> Der Kehrbruch entsteht, indem der zweite Bruch „umdreht“ wird — Punkt vor Strich gilt auch hier.</p>`,
         };
       },
@@ -507,15 +643,31 @@ KRYPTO_KATS.push({
     {
       nr: 48, titel: "Kreuzmultiplikation", prio: 3,
       gen(stufe) {
-        const a = ri(2, stufe <= 2 ? 9 : 15), b = ri(2, 9), c = ri(2, 9), d = ri(2, stufe <= 2 ? 9 : 15);
-        const links = a * d, rechts = c * b;
+        /* NACHT: beide Brüche nah beieinander und auf derselben Seite von 1
+           (Kreuzprodukte unterscheiden sich genau um s·t) — Frage-Brüche in
+           zufälliger Reihenfolge, damit Ja/Nein wechselt. */
+        const grenze = stufe <= 1 ? 9 : stufe === 2 ? 19 : 29;
+        const n1 = ri(3, grenze), t = ri(1, 3), s = ri(1, 3);
+        const d = n1 + t;
+        const ueber = Math.random() < 0.5; /* beide > 1 oder beide < 1 */
+        const z1 = ueber ? n1 + s : Math.max(2, n1 - s);
+        const c = ueber ? d + s : Math.max(2, d - s);
+        const tausch = Math.random() < 0.5;
+        const A = tausch ? c : z1, B = tausch ? d : n1;
+        const C = tausch ? z1 : c, D = tausch ? n1 : d;
+        const links = A * D, rechts = C * B;
         return {
-          frage: `Ist ${a}/${b} > ${c}/${d}?`,
+          frage: `Ist ${A}/${B} > ${C}/${D}?`,
           antwort: links > rechts,
           format: "bool",
-          weg: `${a} × ${d} = ${links} vs. ${c} × ${b} = ${rechts} → ${links > rechts ? "ja, größer" : "nein"}`,
-          html: `<p>Kreuzprodukte: ${a} × ${d} = ${links} (Zähler links mal Nenner rechts)
-            und ${c} × ${b} = ${rechts}. ${links > rechts ? `Da ${links} > ${rechts}, ist ${a}/${b} größer.` : `Da ${links} ≤ ${rechts}, ist ${a}/${b} nicht größer.`}</p>
+          schritte: [
+            { text: `Kreuzprodukte: ${A} × ${D} = ${links}, ${C} × ${B} = ${rechts}.`, nr: 48 },
+            { text: `${links} ist ${links > rechts ? "größer" : "kleiner"} als ${rechts}.` },
+            { text: `${links > rechts ? "Ja" : "Nein"} — ${A}/${B} ist ${links > rechts ? "größer" : "nicht größer"} als ${C}/${D}.` },
+          ],
+          weg: `Kreuzprodukte: ${A} × ${D} = ${links}, ${C} × ${B} = ${rechts}. ${links} ist ${links > rechts ? "größer" : "kleiner"} als ${rechts} — also ist ${A}/${B} ${links > rechts ? "größer" : "nicht größer"} als ${C}/${D}.`,
+          html: `<p>Kreuzprodukte: ${A} × ${D} = ${links} und ${C} × ${B} = ${rechts}.
+            ${links} ist ${links > rechts ? "größer" : "kleiner"} als ${rechts} — also ${A}/${B} ${links > rechts ? ">" : "≤"} ${C}/${D}.</p>
             <p><b>Warum:</b> a/b > c/d ⇔ a·d > c·b (beide Seiten mit b·d, positiv, multipliziert).</p>`,
         };
       },
@@ -526,17 +678,25 @@ KRYPTO_KATS.push({
     {
       nr: 49, titel: "Bekannte Brüche abrufen", prio: 3,
       gen(stufe) {
-        const menge = stufe <= 1 ? [2, 4, 5, 8, 10, 16] : stufe === 2 ? [20, 25, 32, 50, 64, 100] : [128, 256, 512, 125, 625];
+        /* NACHT: 1/625 kennt niemand — Anker bis Fünfundzwanzigstel (schwer
+           Sechzehntel), jeweils auch mit Zähler über 1 (3/8, 7/20). */
+        const menge = stufe <= 1 ? [2, 4, 5, 8, 10, 20] : [2, 4, 5, 8, 10, 16, 20, 25];
         const n = wahle(menge);
+        const z = stufe <= 1 ? ri(1, 8) : stufe === 2 ? ri(1, 7) : ri(3, 9);
         const stellen = dezStellenVon(n);
+        const antw = +(z / n).toFixed(stellen);
         return {
-          frage: `1/${n} als Dezimalzahl`,
-          antwort: +(1 / n).toFixed(stellen),
+          frage: `${z}/${n} als Dezimalzahl`,
+          antwort: antw,
           format: "dec",
-          weg: `1/${n} = ${deziFix(1 / n, stellen)} (Halbier-/Verdopplungskette der Anker)`,
+          schritte: [
+            { text: `Anker: 1/${n} = ${deziFix(1 / n, stellen)}`, nr: 49 },
+            { text: `${z} × ${deziFix(1 / n, stellen)} = ${dezi(antw)} — ${z}-facher Anker` },
+            { text: `Ergebnis: ${dezi(antw)}` },
+          ],
+          weg: `1/${n} = ${deziFix(1 / n, stellen)} (Anker). ${z} × ${deziFix(1 / n, stellen)} = ${dezi(antw)} — ${z}-facher Anker`,
           html: `<p>Anker abrufen: 1/${n} = ${deziFix(1 / n, stellen)}.
-            Bauweise: von 1/2 = 0,5 aus wiederholt halbieren (bei Zweierpotenzen)
-            bzw. 1/5 = 0,2 und Verwandte (bei Fünferpotenzen).</p>
+             Dann ${z} × ${deziFix(1 / n, stellen)} = ${dezi(antw)}.</p>
             <p><b>Sonderfall:</b> Anker sind Sprungbrett für alles andere: 3/8 = 3 × 0,125 = 0,375.</p>`,
         };
       },
@@ -547,19 +707,40 @@ KRYPTO_KATS.push({
     {
       nr: 50, titel: "Dezimalzahl in Bruch", prio: 3,
       gen(stufe) {
-        const menge = stufe <= 1 ? [2, 4, 5, 8, 10] : stufe === 2 ? [8, 16, 20, 25, 32, 50] : [64, 100, 128, 256];
+        /* NACHT: 0,02734375 geht nicht im Kopf — höchstens 3 Nachkommastellen,
+           auf schwer auch 4 bei Sechzehnteln. Weg: Stellen → /10, /100, /1000,
+           dann schrittweise kürzen. */
+        const menge = stufe <= 1 ? [2, 4, 5, 10, 20, 25] : stufe === 2 ? [4, 5, 8, 10, 20, 25, 40, 50, 125, 250] : [8, 16, 20, 25, 40, 50, 125, 250];
         const n = wahle(menge);
-        const c = ri(1, Math.min(9, n - 1));
-        const [az, an] = kuerze(c, n);
+        let c;
+        do { c = ri(1, n - 1); } while (ggT(c, n) === 1 && Math.random() < 0.7);
         const stellen = dezStellenVon(n);
         const x = +(c / n).toFixed(stellen);
+        const xStr = dezi(x); /* trimmt überflüssige Nullen (2/4 → „0,5") */
+        const komma = xStr.indexOf(",");
+        const st = komma < 0 ? 0 : xStr.length - komma - 1;
+        let z3 = Number(xStr.replace(",", "")), N3 = 10 ** st;
+        const [az, an] = kuerze(c, n);
+        /* Kürzungskette vorab bauen: je Zug kleinster gemeinsamer Primteiler
+           (nur 2 oder 5, da der Nenner eine Zehnerpotenz ist). */
+        const kette = [];
+        while (ggT(z3, N3) > 1) {
+          const p = z3 % 2 === 0 && N3 % 2 === 0 ? 2 : 5;
+          kette.push([z3, N3, p]);
+          z3 /= p; N3 /= p;
+        }
         return {
-          frage: `${deziFix(x, stellen)} als Bruch`,
+          frage: `${xStr} als Bruch`,
           antwort: [az, an],
           format: "frac",
-          weg: `${deziFix(x, stellen)} = ${c}/${n} = ${az}/${an}`,
-          html: `<p>${deziFix(x, stellen)} hat ${stellen} Nachkommastellen → Zähler ${Math.round(x * 10 ** stellen)},
-            Nenner ${10 ** stellen}. Kürzen: ${az}/${an}.</p>
+          schritte: [
+            { text: `${xStr} hat ${st} Nachkommastelle${st > 1 ? "n" : ""} — Zähler ${Number(xStr.replace(",", ""))}, Nenner ${10 ** st}.`, nr: 50 },
+            ...(kette.length ? kette.map(([zz, NN, p]) => ({ text: `${zz}/${NN} = ${zz / p}/${NN / p} (durch ${p} kürzen).` })) : [{ text: `${z3} und ${N3} sind teilerfremd — nichts zu kürzen.` }]),
+            { text: `Ergebnis: ${az}/${an}` },
+          ],
+          weg: `${xStr} hat ${st} Nachkommastellen — Zähler ${Number(xStr.replace(",", ""))}, Nenner ${10 ** st}.${kette.map(([zz, NN, p]) => ` ${zz}/${NN} = ${zz / p}/${NN / p} (durch ${p} kürzen).`).join("")} Ergebnis ${az}/${an}.`,
+          html: `<p>${xStr} hat ${st} Nachkommastellen → Zähler ${Number(xStr.replace(",", ""))},
+            Nenner ${10 ** st}.${kette.map(([zz, NN, p]) => ` Durch ${p} kürzen: ${zz}/${NN} = ${zz / p}/${NN / p}.`).join("")} Ergebnis ${az}/${an}.</p>
             <p><b>Sonderfall:</b> Anker erkennen ist schneller: Verdopplungskette (0,0625 = 1/16) oder 0,04 = 1/25.</p>`,
         };
       },
@@ -571,19 +752,33 @@ KRYPTO_KATS.push({
       nr: 51, titel: "Periodische Dezimalzahlen", prio: 2,
       gen(stufe) {
         const len = stufe <= 1 ? 1 : 2;
-        const ziffern = len === 1 ? String(ri(1, 9)) : String(ri(11, 99));
+        let ziffern = len === 1 ? String(ri(1, 8)) : String(ri(11, 98)); /* nie 9 bzw. 99 */
+        if (stufe === 3) {
+          /* NACHT: zwei verschiedene Ziffern, Mehrheit kürzbar (3 von 4) */
+          while (ziffern[0] === ziffern[1]) ziffern = String(ri(11, 98));
+          if (ggT(Number(ziffern), 99) === 1 && Math.random() < 0.75) {
+            do { ziffern = String(ri(11, 98)); }
+            while (ziffern[0] === ziffern[1] || ggT(Number(ziffern), 99) === 1);
+          }
+        }
         const z = Number(ziffern), n = 10 ** len - 1;
         const [az, an] = kuerze(z, n);
         /* Kürzungsschritt nur anzeigen, wenn wirklich gekürzt wird —
            sonst stünde dort „2/9 = 2/9". */
-        const kuerzZusatz = az === z && an === n ? "" : ` = ${az}/${an}`;
+        const kuerz = az !== z || an !== n;
+        const kuerzZusatz = kuerz ? ` ${z}/${n} = ${az}/${an}.` : "";
         return {
           frage: `0,${ziffern}${ziffern}… als Bruch`,
           antwort: [az, an],
           format: "frac",
-          weg: `0,${ziffern}… = ${z}/${n}${kuerzZusatz}`,
+          schritte: [
+            { text: `Die Periode ${ziffern} in den Zähler, ${len === 1 ? "eine Neun" : "zwei Neunen"} in den Nenner: ${z}/${n}.`, nr: 51 },
+            ...(kuerz ? [{ text: `${z}/${n} = ${az}/${an}.` }] : []),
+            { text: `Ergebnis: ${az}/${an}` },
+          ],
+          weg: `Die Periode ${ziffern} in den Zähler, ${len === 1 ? "eine Neun" : "zwei Neunen"} in den Nenner: ${z}/${n}.${kuerzZusatz} Ergebnis ${az}/${an}.`,
           html: `<p>Die Periode „${ziffern}“ in den Zähler, ${len} Neunen (${n}) in den Nenner:
-            ${z}/${n}${kuerzZusatz}.</p>
+            ${z}/${n}.${kuerzZusatz}</p>
             <p><b>Warum:</b> 0,${ziffern}… × ${n} = ${z} — die Periode schiebt sich genau um sich selbst.</p>`,
         };
       },
@@ -606,10 +801,15 @@ KRYPTO_KATS.push({
           frage: `Ist ${c}/${n1} > ${c}/${n2}?`,
           antwort: ja,
           format: "bool",
-          weg: `Gleicher Zähler ${c}: größerer Nenner ⇒ kleinerer Bruch. ${n1} ${ja ? "<" : ">"} ${n2} → ${ja ? "ja" : "nein"}.`,
-          html: `<p>Beide Brüche haben denselben Zähler ${c}.
-            Je größer der Nenner, desto kleiner der Bruch —
-            ${ja ? `${n1} ist kleiner als ${n2}, also ist ${c}/${n1} größer.` : `${n2} ist kleiner als ${n1}, also ist ${c}/${n2} größer und die Behauptung falsch.`}
+          schritte: [
+            { text: `Gleicher Zähler ${c}: je größer der Nenner, desto kleiner der Bruch.`, nr: 52 },
+            { text: `${n1} ist ${Math.abs(n1 - n2)} ${n1 < n2 ? "kleiner" : "größer"} als ${n2} — also ist ${c}/${Math.min(n1, n2)} der größere der beiden Brüche.` },
+            { text: `${ja ? "Ja" : "Nein"} — ${ja ? `${n1} ist der kleinere Nenner, also ist ${c}/${n1} größer.` : `${n2} ist der kleinere Nenner: ${c}/${n2} ist größer, die Behauptung ist falsch.`}` },
+          ],
+          weg: `Gleicher Zähler ${c}: je größer der Nenner, desto kleiner der Bruch. ${n1} ist ${Math.abs(n1 - n2)} ${n1 < n2 ? "kleiner" : "größer"} als ${n2} — also ist ${c}/${Math.min(n1, n2)} der größere. ${ja ? `Ja — ${n1} ist der kleinere Nenner.` : `Nein — ${n2} ist der kleinere Nenner, die Behauptung ist falsch.`}`,
+          html: `<p>Beide Brüche haben denselben Zähler ${c}: je größer der Nenner, desto kleiner der Bruch.
+            ${n1} ist ${Math.abs(n1 - n2)} ${n1 < n2 ? "kleiner" : "größer"} als ${n2} — also ist ${c}/${Math.min(n1, n2)} der größere.
+            ${ja ? `Ja — ${n1} ist der kleinere Nenner, also ist ${c}/${n1} größer.` : `Nein — ${n2} ist der kleinere Nenner: ${c}/${n2} ist größer, die Behauptung ist falsch.`}</p>
             <p><b>Sonderfall:</b> Bei Ersetzen durch „schönere“ Brüche (Technik 41) genau hinschauen:
             45/540 > 45/544 — die Schätzung ÜBERSCHÄTZT den Originalbruch.</p>`,
         };
