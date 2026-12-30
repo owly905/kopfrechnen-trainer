@@ -20,6 +20,7 @@ const SCHWIERIGKEIT = (() => {
     tageAbstieg: 14,       /* Tage Pause, nach denen eine Stufe leichter kommt */
     aufgabenGeschafft: 5,  /* mindestens so viele Aufgaben für „geschafft" */
     erfolgGeschafft: 0.75, /* Erfolgswert ab hier (EMA) */
+    stufeMax: 9,           /* oberste Stufe (T3: 9 Punkte in der Reihe) */
   };
 
   /* Feste Stufen-Leitern (T1.3/T1.4): nr -> 9 Zahlenpaare/Aufgaben,
@@ -44,6 +45,22 @@ const SCHWIERIGKEIT = (() => {
   }
 
   function sgVon(stufe) { return stufe <= 3 ? 1 : stufe <= 6 ? 2 : 3; }
+
+  /* T3.1: eine Punktreihe „●●●○|○○○○○" — voll = ●, leer = ○ (die Form
+     unterscheidet auch ohne Farbe), Strich nach dem strichNach-ten
+     Punkt (0 = kein Strich). Der Strich markiert die geschafft-Linie:
+     der erste volle Punkt dahinter (WERTE.stufeGeschafft) heißt
+     „geschafft". Liefert nur die Punkt-Spans — aria-hidden und den
+     Vorlese-Text setzt der Aufrufer drumherum. */
+  function reiheHtml(voll, gesamt, strichNach) {
+    const n = Math.min(gesamt, Math.max(0, Math.round(voll) || 0));
+    let html = "";
+    for (let i = 1; i <= gesamt; i++) {
+      html += `<span class="pu-punkt ${i <= n ? "pu-voll" : "pu-leer"}">${i <= n ? "●" : "○"}</span>`;
+      if (i === strichNach) html += `<span class="pu-strich"></span>`;
+    }
+    return html;
+  }
 
   /* T1.2: etwa 15 Aufgaben ziehen, nach Schwere sortieren, ein Drittel
      nehmen. Gleiche Aufgaben (frage) nicht wiederholen — auch nicht
@@ -100,5 +117,5 @@ const SCHWIERIGKEIT = (() => {
     return mittel;
   }
 
-  return { WERTE, LEITER, schwere, ziehe, messung, sgVon };
+  return { WERTE, LEITER, schwere, ziehe, messung, sgVon, reiheHtml };
 })();

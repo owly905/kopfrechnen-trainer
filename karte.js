@@ -207,6 +207,13 @@ const KARTE = (() => {
         ` title="${titel} — ${z.text}">`;
       html += `<span class="k-titel">${trennbar(titel)}</span>`;
       html += `<span class="k-nr">Nr. ${nr}</span>`;
+      /* T3.3: die Stufe mit derselben Punktreihe samt Strich — die
+         gespeicherte Stufe, von den Sperren gekappt (wie die nächste
+         Aufgabe). Vorlese-Text unsichtbar, Punkte aria-hidden. */
+      const stufeK = t ? LERNPFAD.stufeFuer(nr, STATS.stufe(t.key)) : 1;
+      html += `<span class="k-stufe" aria-hidden="true">` +
+        SCHWIERIGKEIT.reiheHtml(stufeK, SCHWIERIGKEIT.WERTE.stufeMax, SCHWIERIGKEIT.WERTE.stufeGeschafft - 1) +
+        `</span><span class="unsichtbar-text">Stufe ${stufeK} von ${SCHWIERIGKEIT.WERTE.stufeMax}</span>`;
       /* Voraussetzungen aus anderen Stationen: als Hinweis, kein Pfeil.
          AUFTRAG S0.2: erste Queraussetzer-Zeile „braucht Nr. v (Station
          s)", jede weitere im selben Kästchen „braucht auch Nr. v

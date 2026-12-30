@@ -94,6 +94,34 @@ h3 { font-size: 1.1rem; color: var(--gedimmt); }
 .fortschritt { color: var(--gedimmt); text-align: center; }
 .fortschritt .technik { font-weight: 700; color: var(--text); }
 
+/* T3: Punktreihen für Stufe und Punkte (●/○ — die Form unterscheidet
+   auch ohne Farbe; der Strich markiert die geschafft-Linie). */
+.pu-gruppe { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.pu-wort { color: var(--gedimmt); font-size: 0.78rem; }
+.pu-reihe { display: inline-flex; align-items: center; }
+.pu-punkt { font-size: 0.72rem; line-height: 1; }
+.pu-voll { color: var(--text); }
+.pu-leer { color: var(--gedimmt); opacity: 0.55; }
+.pu-strich {
+  align-self: stretch;
+  width: 1px;
+  margin: 0 3px 0 2px;
+  background: var(--gedimmt);
+  opacity: 0.6;
+}
+.pu-inline { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; }
+.fortschritt-stufen {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 16px;
+  margin-top: 3px;
+}
+.stufesatz { font-weight: 600; margin-top: 6px; }
+.lex-stufe .pu-punkt { font-size: 0.62rem; }
+.k-stufe { display: block; margin-top: 2px; }
+.k-stufe .pu-punkt { font-size: 0.62rem; }
+
 .aufgabe {
   font-size: clamp(2rem, 11vw, 3.2rem);
   font-weight: 700;

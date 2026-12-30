@@ -437,6 +437,53 @@ function startRunde(modus) {
 
 const STUFEN_NAME = ["", "leicht", "normal", "schwer"];
 
+/* T3.1: die zwei Punktreihen bei der Aufgabe. Volle und leere Punkte
+   unterscheiden sich durch die Form (●/○), nicht nur durch Farbe; der
+   Strich steht nach dem 4. Punkt — der erste volle Punkt dahinter
+   (Stufe 5) bedeutet „geschafft". Vorlese-Text zusätzlich als
+   unsichtbarer Text (Klasse .unsichtbar-text). */
+function stufenReihenHtml(stufe, punkte) {
+  const W = SCHWIERIGKEIT.WERTE;
+  const s = Math.min(W.stufeMax, Math.max(1, Math.round(stufe) || 1));
+  const p = Math.min(W.punkteAuf, Math.max(0, Math.round(punkte) || 0));
+  return `<span class="pu-gruppe"><span class="pu-wort">Stufe</span>` +
+    `<span class="pu-reihe" aria-hidden="true">` +
+    SCHWIERIGKEIT.reiheHtml(s, W.stufeMax, W.stufeGeschafft - 1) +
+    `</span><span class="unsichtbar-text">Stufe ${s} von ${W.stufeMax}</span></span>` +
+    `<span class="pu-gruppe"><span class="pu-wort">Punkte</span>` +
+    `<span class="pu-reihe" aria-hidden="true">` +
+    SCHWIERIGKEIT.reiheHtml(p, W.punkteAuf, 0) +
+    `</span><span class="unsichtbar-text">${p} von ${W.punkteAuf} Punkten</span></span>`;
+}
+
+/* T3.3: dieselbe Stufen-Punktreihe einzeln — Feedback, Lexikon. */
+function stufenReiheEinzelHtml(stufe, mitWort) {
+  const W = SCHWIERIGKEIT.WERTE;
+  const s = Math.min(W.stufeMax, Math.max(1, Math.round(stufe) || 1));
+  return (mitWort ? `<span class="pu-wort">Stufe</span>` : "") +
+    `<span class="pu-reihe" aria-hidden="true">` +
+    SCHWIERIGKEIT.reiheHtml(s, W.stufeMax, W.stufeGeschafft - 1) +
+    `</span><span class="unsichtbar-text">Stufe ${s} von ${W.stufeMax}</span>`;
+}
+
+/* T3.3: angezeigte Stufe einer Technik — gespeicherte Stufe, von den
+   Stufen-Sperren gekappt (dieselbe, die die nächste Aufgabe hätte). */
+function stufeVonNr(nr) {
+  const t = LP_TECHNIKEN[nr];
+  return t ? LERNPFAD.stufeFuer(nr, STATS.stufe(t.key)) : 1;
+}
+
+/* T3.1: die Punktreihen im Fortschritts-Kopf — nach der Antwort neu
+   gesetzt (pruefen), damit Auf- und Abstieg direkt sichtbar sind.
+   stueckweise: stufe überschreibt die Aufgaben-Stufe (nach der Antwort
+   gilt die neue). */
+function fortschrittStufenSetzen(a, stufe) {
+  const box = byId("fortschrittStufen");
+  if (!box) return;
+  const e = STATS.daten.t[a.key];
+  box.innerHTML = stufenReihenHtml(stufe != null ? stufe : a.stufe, e ? e.punkte : 0);
+}
+
 function zeigeAufgabe() {
   const a = aktuelleAufgabe();
   state.eingabe = "";
@@ -479,11 +526,14 @@ function zeigeAufgabe() {
   state.zeitStart = Date.now();
 
   const techAmStart = state.modus === 1 ? ` · <span class="technik">${formelHtml(a.titel)}</span>` : "";
-  byId("fortschritt").innerHTML = state.wied.aktiv
-    ? `Wiederholung ${state.wied.idx + 1} von ${state.wied.aufgaben.length} · ${a.katTitel}${techAmStart}` +
-      ` · Stufe ${STUFEN_NAME[a.stufe] || a.stufe}`
-    : `Aufgabe ${state.idx + 1} von ${state.aufgaben.length} · ${a.katTitel}${techAmStart}` +
-      ` · Stufe ${STUFEN_NAME[a.stufe] || a.stufe}`;
+  /* T3.1: statt der Stufen-Wörter zwei Punktreihen — der Block
+     #fortschrittStufen wird nach der Antwort neu gesetzt (pruefen). */
+  const kopf = state.wied.aktiv
+    ? `Wiederholung ${state.wied.idx + 1} von ${state.wied.aufgaben.length} · ${a.katTitel}${techAmStart}`
+    : `Aufgabe ${state.idx + 1} von ${state.aufgaben.length} · ${a.katTitel}${techAmStart}`;
+  byId("fortschritt").innerHTML = kopf +
+    `<span id="fortschrittStufen" class="fortschritt-stufen"></span>`;
+  fortschrittStufenSetzen(a);
 
   const aufg = byId("aufgabe");
   /* Regel „lange Frage = kleinere Schrift" rechnet weiter mit dem
@@ -683,10 +733,23 @@ function pruefen() {
   const a = aktuelleAufgabe();
   const erg = bewerte(a);
   const dauerSek = (Date.now() - state.zeitStart) / 1000;
-  /* Einstufungstest: Antworten zählen nicht für die normale Statistik */
+  /* Einstufungstest: Antworten zählen nicht für die normale Statistik.
+     T3.2: Auf- und Abstieg benennen (die gespeicherte Stufe ist nach
+     aktualisieren die neue); die Punktreihen im Kopf zeigen die Änderung
+     sofort. */
+  let stufesatz = "";
   if (state.einstufung == null) {
+    const eVor = STATS.daten.t[a.key];
+    const stufeVor = eVor ? eVor.stufe : null;
     STATS.aktualisieren(a.key, erg.ok, dauerSek);
     LERNPFAD.nachAntwort(a.nr, a.key);   /* einmal beherrscht = dauerhaft geschafft */
+    const eNach = STATS.daten.t[a.key];
+    if (stufeVor != null && eNach && eNach.stufe !== stufeVor) {
+      stufesatz = eNach.stufe > stufeVor
+        ? `Stufe ${eNach.stufe} – es wird etwas schwerer.`
+        : "Eine Stufe leichter, damit es wieder sitzt.";
+    }
+    fortschrittStufenSetzen(a, stufeFuerEintrag({ key: a.key, nr: a.nr }));
   }
   /* M4: Wiederholungen zählen normal in Statistik und Lernpfad, aber
      getrennt in der Runden-Summe — das Protokoll bleibt der Hauptteil
@@ -708,9 +771,14 @@ function pruefen() {
     : /* R2: Antwort immer Formel; „Ja"/„Nein" bleiben Text — Wörter sind
          nie Formel-Kandidaten, die Erzwingung erreicht sie gar nicht. */
       `<p><b>Falsch.</b> Richtig wäre: <b>${formelHtml(erg.erwartet, true)}</b>.</p>`;
+  /* T3.1: im Feedback dieselbe Stufen-Reihe (mit dem Wort) — die Stufe,
+     die die nächste Aufgabe dieser Technik hätte. */
+  const stufeJetzt = state.einstufung == null
+    ? stufeFuerEintrag({ key: a.key, nr: a.nr })
+    : a.stufe;
   const techZeile =
     `<p class="technikzeile">${formelHtml(a.titel)} <span class="stern-prio">${sterne}</span>` +
-    ` · Stufe ${STUFEN_NAME[a.stufe] || a.stufe}` +
+    ` · <span class="pu-inline">${stufenReiheEinzelHtml(stufeJetzt, true)}</span>` +
     (beherrschung != null
       ? ` · Beherrschung jetzt: ${Math.round(beherrschung * 100)} %` : "") +
     `</p>`;
@@ -728,8 +796,9 @@ function pruefen() {
 
   const fb = byId("feedback");
   fb.className = "feedback " + (erg.ok ? "ok" : "falsch");
-  /* Reihenfolge: Befund mit Lösung, Schritte, kurzer Weg, Erklärung. */
-  fb.innerHTML = kopf + techZeile + schritte + kurz + lang;
+  const satz = stufesatz ? `<p class="stufesatz">${escapen(stufesatz)}</p>` : "";
+  /* Reihenfolge: Befund mit Lösung, Stufen-Satz, Schritte, kurzer Weg, Erklärung. */
+  fb.innerHTML = kopf + satz + techZeile + schritte + kurz + lang;
   /* Paket L: allgemeine Erklärung (html-Feld) in-place umwandeln */
   formelElement(fb.querySelector(".ausfuehrlich"));
   fb.hidden = false;
@@ -1305,6 +1374,7 @@ function lexZeileElement(tech) {
         `<span class="lex-meta">Nr. ${tech.nr} · ${theorie ? "Theorie" : "Station " + station}</span>` +
       `</span>` +
       `<span class="lex-rechts">` +
+        (theorie ? "" : `<span class="lex-stufe">${stufenReiheEinzelHtml(stufeVonNr(tech.nr), false)}</span>`) +
         (theorie ? "" : `<span class="stern-prio">${"★".repeat(tech.prio)}</span>`) +
         `<span class="lex-zustand z-${z.klasse}" aria-hidden="true">${z.zeichen}</span>` +
         `<span class="unsichtbar-text">${escapen(z.text)}</span>` +
