@@ -379,3 +379,173 @@ details.trick summary,
 
 /* Schriftrechnung als KaTeX-array in der Schritt-Zeile (statt <pre>) */
 .feedback .formel-bild { flex: 0 0 auto; }
+
+/* ---- P3: Lexikon-Umschalter, Gruppen, Technik-Zeilen, Karten, Ketten ----
+   Mobil zuerst (360 px): nichts schiebt seitlich, Pfeile zentriert. */
+
+/* „Zurück" + Umschalter über dem Lexikon (per JS vor der Suche) */
+.lex-zurueck {
+  align-self: flex-start;
+  font-size: 0.9rem;
+  padding: 8px 12px;
+  margin-bottom: 4px;
+}
+.lex-umschalter { margin-bottom: 10px; }
+
+/* Zugeklappte Gruppen (Thema und Station) mit Zähler im Kopf */
+details.lex-gruppe {
+  background: var(--karte);
+  border: 1px solid var(--rand);
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin-top: 10px;
+}
+details.lex-gruppe summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.lex-gruppe-zaehler {
+  color: var(--gedimmt);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+details.lex-gruppe[open] summary { margin-bottom: 8px; }
+
+/* Zeile je Technik: Name oben, „Nr. · Station" darunter, rechts an
+   fester Stelle Sterne + Zustand */
+details.lex-zeile { margin-top: 8px; }
+details.lex-zeile summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.lex-zeile-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.lex-name { font-weight: 700; }
+.lex-meta { color: var(--gedimmt); font-size: 0.8rem; }
+.lex-rechts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+/* Farbe nie allein: das Zeichen ✓/○/🔒/📖 steht immer mit drin */
+.lex-zustand.z-beherrscht { color: var(--ok); }
+.lex-zustand.z-offen { color: var(--akzent2); }
+.lex-zustand.z-gesperrt,
+.lex-zustand.z-theorie { color: var(--gedimmt); }
+
+/* Vorlese-Text: sichtbar unsichtbar */
+.unsichtbar-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Keine Treffer bei Suche/Filter */
+.lex-leer { color: var(--gedimmt); font-size: 0.95rem; }
+
+/* Stations-Karte: Ebenen untereinander, Kästchen zentriert, max. 2
+   nebeneinander bei 360 px (max-width 46 %); der Abstand nach unten
+   für die Pfeile setzt karte.js selbst (margin-bottom 44 px). */
+.k-ebenen-box { margin-top: 10px; }
+.k-ebene {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.k-kasten {
+  display: block;
+  min-height: 44px;
+  min-width: 140px;
+  max-width: 46%;
+  padding: 6px 10px;
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.k-titel { display: block; font-weight: 700; }
+.k-nr, .k-braucht { display: block; color: var(--gedimmt); }
+.k-zustand { display: block; }
+.k-kasten.beherrscht {
+  border-color: var(--ok);
+  background: rgba(34, 197, 94, 0.1);
+}
+.k-kasten.offen { border-color: var(--akzent2); }
+.k-kasten.gesperrt {
+  border-color: var(--rand);
+  color: var(--gedimmt);
+  background: rgba(148, 163, 184, 0.08);
+}
+.k-kasten.theorie { border-style: dashed; color: var(--gedimmt); }
+
+/* Kette in der geöffneten Technik: Voraussetzungen → du bist hier →
+   Nachfolger; alles zentriert, Pfeile mittig */
+.kette {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--rand);
+  border-radius: 12px;
+  padding: 10px 8px;
+  margin-bottom: 12px;
+  width: 100%;
+}
+.kette-kasten {
+  display: block;
+  min-height: 40px;
+  max-width: 100%;
+  padding: 6px 10px;
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: center;
+  cursor: pointer;
+  border-radius: 10px;
+  color: var(--text);
+  background: var(--karte);
+  border: 1px solid var(--rand);
+  overflow-wrap: anywhere;
+}
+.kette-kasten.kette-hier { border-color: var(--akzent2); font-weight: 700; }
+.kette-pfeil { color: var(--gedimmt); text-align: center; }
+.kette-leer { color: var(--gedimmt); font-size: 0.85rem; }
+
+/* Fortschritt: Übersicht aller Stationen + aufklappbare Stations-Sektion */
+.station-uebersicht {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+.u-kasten {
+  min-height: 44px;
+  padding: 8px 10px;
+  font-size: 0.9rem;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.u-kasten.beherrscht { border-color: var(--ok); }
+.u-kasten.offen { border-color: var(--akzent2); }
+.u-kasten.gesperrt { color: var(--gedimmt); }
+.u-kasten.u-aktuell { border-width: 2px; font-weight: 700; }
+.u-pfeil { color: var(--gedimmt); text-align: center; }
+.station-detail { margin-top: 10px; }
+.station-detail details.lex-gruppe { margin-top: 0; }

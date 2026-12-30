@@ -22,6 +22,7 @@ const CDP_PORT = 9333 + (process.pid % 60);
 const EDGE = "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe";
 const BREITEN = [[360, 740], [412, 850], [768, 1024]];
 const BUDGET_MS = 60000;
+let beginnGlobal = 0;
 
 const MIME = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
@@ -163,9 +164,100 @@ async function foto(cdp, name) {
   fs.writeFileSync(path.join(TEMP, name), Buffer.from(r.data, "base64"));
 }
 
+/* P3: alle 12 Stations-Karten öffnen, Pfeile gegen Soll zählen,
+   nichts über den Rand, ein Kästchen antippen und zurück */
+async function kartenPruefung(cdp, meld) {
+  await klick(cdp, '#lexikonUmschalter button[data-ansicht="station"]').catch(() => {});
+  await sleep(400);
+  const ansi = (await cdp.send("Runtime.evaluate", {
+    expression: `(() => { const u = document.getElementById("lexikonUmschalter");
+      return u ? u.querySelectorAll('button[data-ansicht="station"]').length : -1; })()`,
+    returnByValue: true,
+  })).result.value;
+  if (ansi < 0) { meld("Karten: Umschalter nicht gefunden (E-Vertrag geändert?)"); return; }
+
+  let fehler = 0;
+  for (let i = 0; i < 12; i++) {
+    zeitUebrig(beginnGlobal);
+    const r = (await cdp.send("Runtime.evaluate", {
+      expression: `(() => {
+        const g = document.querySelector('#lexikonInhalt details.lex-gruppe[data-station="${i}"]');
+        if (!g) return { fehlt: 1 };
+        g.open = true;
+        g.dispatchEvent(new Event("toggle"));
+        return { ok: 1 };
+      })()`,
+      returnByValue: true,
+    })).result.value;
+    if (r.fehlt) { meld(`Karte Station ${i + 1}: fehlt`); fehler++; continue; }
+    await sleep(280);
+    const p = (await cdp.send("Runtime.evaluate", {
+      expression: `(() => {
+        const g = document.querySelector('#lexikonInhalt details.lex-gruppe[data-station="${i}"]');
+        const karte = g && g.querySelector(".station-karte");
+        const svg = karte ? karte.querySelectorAll(".k-pfeil-svg").length : -1;
+        let soll = 0;
+        for (const t of (LERNPFAD_STATIONEN[${i}] || { tech: [] }).tech) {
+          for (const v of (LERNPFAD_VORAUS[t] || [])) if (LERNPFAD.stationVonNr(v) === ${i}) soll++;
+        }
+        return { svg, soll, kaesten: karte ? karte.querySelectorAll(".k-kasten").length : 0 };
+      })()`,
+      returnByValue: true,
+    })).result.value;
+    if (p.svg !== p.soll) {
+      meld(`Karte Station ${i + 1}: ${p.svg} Pfeile, Soll ${p.soll} (${p.kaesten} Kästchen)`);
+      fehler++;
+    }
+    const rand = (await cdp.send("Runtime.evaluate", { expression: RAND_AUSDRUCK, returnByValue: true })).result.value;
+    if (rand.fehler.length) {
+      meld(`Karte Station ${i + 1} über den Rand: ${rand.fehler.join(" | ")}`);
+      fehler++;
+    }
+    if (i === 0) await foto(cdp, "ui-test-karte-1.png");
+    await cdp.send("Runtime.evaluate", {
+      expression: `(() => { const g = document.querySelector('#lexikonInhalt details.lex-gruppe[data-station="${i}"]');
+        if (g) g.open = false; return "ok"; })()`,
+      returnByValue: true,
+    });
+    await sleep(80);
+  }
+
+  /* Antippen: Kästchen öffnet die Technik im Lexikon, Zurück kehrt zurück */
+  await cdp.send("Runtime.evaluate", {
+    expression: `(() => { const g = document.querySelector('#lexikonInhalt details.lex-gruppe[data-station="0"]');
+      if (g) { g.open = true; g.dispatchEvent(new Event("toggle")); } return "ok"; })()`,
+    returnByValue: true,
+  });
+  await sleep(300);
+  const kasten = (await cdp.send("Runtime.evaluate", {
+    expression: `(() => { const k = document.querySelector('#lexikonInhalt .k-kasten');
+      if (!k) return "fehlt"; k.click(); return k.dataset.tech; })()`,
+    returnByValue: true,
+  })).result.value;
+  await sleep(400);
+  const offen = (await cdp.send("Runtime.evaluate", {
+    expression: `(() => {
+      const aktiv = document.querySelector("#lexikon details.trick[open]");
+      const zurueck = document.querySelector(".lex-zurueck");
+      return { tech: aktiv ? (aktiv.dataset.tech || "?") : null, zurueck: !!zurueck };
+    })()`,
+    returnByValue: true,
+  })).result.value;
+  if (offen.tech !== String(kasten)) {
+    meld(`Antippen: Kästchen ${kasten}, geöffnet ${offen.tech}`);
+    fehler++;
+  } else if (!offen.zurueck) {
+    meld("Antippen: kein Zurück-Button");
+    fehler++;
+  }
+  meld(fehler === 0 ? "Karten: alle 12 ok (Pfeile = Soll, kein Über-Rand, Antippen + Zurück)" : `Karten: ${fehler} Fehler`);
+  return fehler;
+}
+
 /* ---------- Ablauf ---------- */
 async function main() {
   const beginn = Date.now();
+  beginnGlobal = beginn;
   if (typeof WebSocket === "undefined") throw new Error("Node hat kein eingebautes WebSocket (ab Node 22)");
   if (!fs.existsSync(EDGE)) throw new Error("Edge nicht gefunden: " + EDGE);
 
@@ -272,12 +364,15 @@ async function main() {
   meld(`Rand Lexikon: ${randLex.fehler.length ? "ÜBER-RAND: " + randLex.fehler.join(" | ") : "ok"}`);
   await foto(cdp, "ui-test-lexikon.png");
 
+  /* P3: die 12 Stations-Karten */
+  const kartenFehler = await kartenPruefung(cdp, meld);
+
   edgeBeenden();
   srv.close();
 
   const duplikate = [...new Set(konsoleFehler)].slice(0, 5);
   console.log(`Konsole: ${konsoleFehler.length} Fehler${duplikate.length ? " — " + duplikate.join(" | ") : ""}`);
-  const okRand = befunde.filter((b) => b.includes("ÜBER-RAND")).length === 0;
+  const okRand = befunde.filter((b) => b.includes("ÜBER-RAND")).length === 0 && kartenFehler === 0;
   const gesamt = konsoleFehler.length === 0 && okRand && befunde.some((b) => b.startsWith("Runde: läuft durch"))
     && befunde.some((b) => b.startsWith("Lexikon: geht auf"));
   console.log(gesamt ? "UI-TEST: BESTANDEN" : "UI-TEST: FEHLER");

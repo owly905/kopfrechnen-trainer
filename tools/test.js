@@ -20,6 +20,7 @@ const INDEX = path.join(ROOT, "index.html");
 
 /* ---------- Shims (minimal, nur was app.js/stats.js beim Laden anfassen) ---------- */
 
+const phantome = { insertBefore(c) { return c; }, appendChild(c) { return c; }, contains() { return false; } };
 function elementStub() {
   return {
     hidden: false,
@@ -43,6 +44,20 @@ function elementStub() {
     removeEventListener() {},
     appendChild(c) { return c; },
     removeChild() {},
+    insertBefore(c) { return c; },
+    after() {},
+    before() {},
+    append() {},
+    prepend() {},
+    replaceWith() {},
+    insertAdjacentHTML() {},
+    insertAdjacentElement(p, el) { return el; },
+    closest() { return null; },
+    contains() { return false; },
+    /* echtes DOM gibt es hier nicht — gemeinsames Phantom-Eltern-Objekt,
+       damit el.parentElement.insertBefore nicht crashen kann */
+    get parentElement() { return phantome; },
+    children: [],
     setAttribute() {},
     getAttribute() { return null; },
     removeAttribute() {},
@@ -182,11 +197,16 @@ const rundeRep = require("./test-runde.js").start(ROOT);
 rundeRep.fehler.forEach((x) => console.log("  " + x));
 console.log(`Runden-Tests (runde.js): ${rundeRep.anzahl} — FEHLER: ${rundeRep.fehler.length}`);
 
+/* ---------- Karten-Tests (P3: karte.js, siehe test-karte.js) ---------- */
+const karteRep = require("./test-karte.js").start();
+karteRep.fehler.forEach((x) => console.log(`  [Karten] ${x.key}: ${x.detail}${x.mal > 1 ? ` (x${x.mal})` : ""}`));
+console.log(`Karten-Tests (karte.js): ${karteRep.anzahl} — FEHLER: ${karteRep.fehler.length}`);
+
 const bestanden =
   rep.fehler.length === 0 && rep.ladefehler.length === 0 &&
   lesRep.fehler.length === 0 &&
   statsRep.fehler.length === 0 && lpRep.fehler.length === 0 &&
   stationRep.fehler.length === 0 && formelRep.fehler.length === 0 &&
-  rundeRep.fehler.length === 0;
-console.log(`GESAMT (Aufgaben + Statistik + Stationen + Formel + Runde): ${bestanden ? "BESTANDEN" : "FEHLGESCHLAGEN"}`);
+  rundeRep.fehler.length === 0 && karteRep.fehler.length === 0;
+console.log(`GESAMT (Aufgaben + Statistik + Stationen + Formel + Runde + Karten): ${bestanden ? "BESTANDEN" : "FEHLGESCHLAGEN"}`);
 process.exit(bestanden ? 0 : 1);

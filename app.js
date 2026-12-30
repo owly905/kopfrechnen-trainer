@@ -107,6 +107,12 @@ function zeige(name) {
   );
   if (name === "progress") renderFortschritt();
   if (name === "einstellungen") renderMeldungen();   /* Meldungen-Liste sitzt in den Optionen (Prüfer-Fund 3) */
+  /* P3 Punkt 6: von einer Karte kommend merkt sich technikOeffnen den
+     Stand — verlässt der Nutzer das Lexikon, ist er hinfällig. */
+  if (name !== "lexikon" && lexikonZurueckStand != null) {
+    lexikonZurueckStand = null;
+    byId("lexikonZurueck").hidden = true;
+  }
   /* M3 (Prüfer-Fund 2): der Hinweis bleibt nie über die Runde hinaus —
      erst verstecken, dann ggf. wieder zeigen (nur home/einstellungen). */
   byId("updateHinweis").hidden = true;
@@ -1058,7 +1064,13 @@ function renderFortschritt() {
         `Kann ich schon? — Station ${st.idx + 1} testen</button>`;
     }
   });
-  byId("progressLernpfad").innerHTML = `<h3>Lernpfad · Station ${LERNPFAD.aktuelleStation() + 1} von ${lpStationen.length}</h3>` + lpHtml;
+  /* P3: Übersicht aller Stationen unter den Balken, darunter der
+     Einschub, in den eine angetippte Station aufklappt (Punkt 5). */
+  byId("progressLernpfad").innerHTML =
+    `<h3>Lernpfad · Station ${LERNPFAD.aktuelleStation() + 1} von ${lpStationen.length}</h3>` + lpHtml +
+    `<div id="stationUebersicht" class="station-uebersicht">` +
+    KARTE.uebersichtHtml(LERNPFAD.aktuelleStation()) + `</div>` +
+    `<div id="stationDetail" class="station-detail"></div>`;
 
   /* Krypto-Kategorien */
   let katHtml = "";
@@ -1111,7 +1123,9 @@ function renderFortschritt() {
       startRunde(2);
     })
   );
-  byId("progress").querySelectorAll("button[data-station]").forEach((b) =>
+  /* Einstufungs-Buttons; die Übersichts-Kästchen (.u-kasten) tragen auch
+     data-station und klappten hier fälschlich eine Runde auf — ausnehmen. */
+  byId("progress").querySelectorAll("button[data-station]:not(.u-kasten)").forEach((b) =>
     b.addEventListener("click", () => {
       state.einstufung = Number(b.dataset.station);
       startRunde(2);
@@ -1119,10 +1133,39 @@ function renderFortschritt() {
   );
 }
 
+/* P3 Punkt 5: Station in der Übersicht antippen → dort klappt eine
+   Sektion mit Karte + Technikliste auf (dieselbe Bau-Funktion wie im
+   Lexikon „Nach Station"); erneut antippen klappt sie zu. */
+byId("progressLernpfad").addEventListener("click", (e) => {
+  const k = e.target.closest(".u-kasten");
+  if (!k) return;
+  const box = byId("stationDetail");
+  if (!box) return;
+  const idx = String(Number(k.dataset.station));
+  if (box.dataset.station === idx) {   /* schon offen: zuklappen */
+    box.innerHTML = "";
+    delete box.dataset.station;
+    return;
+  }
+  box.dataset.station = idx;
+  box.innerHTML = "";
+  const g = stationGruppeElement(Number(idx));
+  box.appendChild(g);
+  g.open = true;                       /* Toggle-Einschub: Karte + Pfeile */
+  box.scrollIntoView({ block: "start" });
+});
+
 /* ---------- Lexikon ---------- */
 
 let lexikonGerendert = false;
-let lexikonFilter = "0";
+/* P3 Punkt 3: "alle"|"offen"|"beherrscht"|"gesperrt"|"stern3" */
+let lexikonFilter = "alle";
+/* P3 Punkt 1: Ansicht über dem Lexikon; die Auswahl bleibt gespeichert. */
+let lexikonAnsicht =
+  localStorage.getItem("kr.lexAnsicht") === "station" ? "station" : "thema";
+/* P3 Punkt 6: Stand vor dem Öffnen aus einer Karte — „Zurück" stellt
+   Ansicht, Suche, Filter und Scrollposition wieder her. */
+let lexikonZurueckStand = null;
 
 function techStatHtml(key) {
   const e = STATS.daten.t[key];
@@ -1147,9 +1190,113 @@ function lexikonInhaltKonvertieren(d) {
   if (d.open) konvertiere();   /* z. B. der aktive Curriculum-Trick */
 }
 
+/* ---------- Lexikon-Bausteine (P3 Punkte 1/2, beide Ansichten) ---------- */
+
+/* Zeile je Technik: Name groß, darunter „Nr. · Station", rechts an
+   fester Stelle Sterne + Zustand (Zeichen sichtbar, Vorlese-Text
+   unsichtbar). Theorie: 📖 statt Sterne/🔒-Logik. */
+function lexZeileElement(tech) {
+  const theorie = !tech.gen || LERNPFAD.stationVonNr(tech.nr) < 0;
+  const station = LERNPFAD.stationVonNr(tech.nr) + 1;
+  const z = theorie
+    ? { klasse: "theorie", zeichen: "📖", text: "nur zum Lesen" }
+    : KARTE.zustand(tech.nr);
+  const d = document.createElement("details");
+  d.className = "trick lex-zeile";
+  d.dataset.tech = tech.nr;       /* Antippen/Ketten suchen genau das */
+  d.dataset.prio = tech.prio;
+  d.dataset.klasse = z.klasse;    /* für den Filter */
+  d.dataset.theorie = theorie ? "1" : "";
+  d.innerHTML =
+    `<summary>` +
+      `<span class="lex-zeile-text">` +
+        `<span class="lex-name">${formelHtml(tech.titel)}</span>` +
+        `<span class="lex-meta">Nr. ${tech.nr} · ${theorie ? "Theorie" : "Station " + station}</span>` +
+      `</span>` +
+      `<span class="lex-rechts">` +
+        (theorie ? "" : `<span class="stern-prio">${"★".repeat(tech.prio)}</span>`) +
+        `<span class="lex-zustand z-${z.klasse}" aria-hidden="true">${z.zeichen}</span>` +
+        `<span class="unsichtbar-text">${escapen(z.text)}</span>` +
+      `</span>` +
+    `</summary>` +
+    /* P3 Punkt 4: Kette vor dem Erklärungstext, immer sichtbar */
+    `<div class="trick-inhalt">${tech.gen ? KARTE.ketteHtml(tech.nr) : ""}${tech.html || ""}</div>`;
+  d.dataset.such = (tech.nr + " " + tech.titel + " " + tech.html).toLowerCase();
+  lexikonInhaltKonvertieren(d);
+  return d;
+}
+
+/* Zugeklappte Gruppe: Name + „x/y beherrscht" im Kopf. */
+function lexGruppeElement(name, zaehler, daten) {
+  const g = document.createElement("details");
+  g.className = "lex-gruppe";
+  Object.keys(daten || {}).forEach((k) => {
+    if (daten[k] !== "" && daten[k] != null) g.dataset[k] = String(daten[k]);
+  });
+  g.innerHTML =
+    `<summary>` +
+      `<span class="lex-gruppe-name">${escapen(name)}</span>` +
+      `<span class="lex-gruppe-zaehler">${escapen(zaehler)}</span>` +
+    `</summary>`;
+  return g;
+}
+
+/* Stations-Karte als Einschub unter dem Gruppenkopf: beim ersten
+   Aufklappen eingesetzt und vermessen (Punkte 1/5). Idempotent — auch
+   ein zusätzliches (manuelles) toggle-Ereignis füllt nichts doppelt. */
+function gruppeKarteEinschub(g, idx) {
+  const box = document.createElement("div");
+  box.className = "k-ebenen-box";
+  g.querySelector("summary").after(box);
+  g.addEventListener("toggle", () => {
+    if (!g.open) return;
+    if (!box.dataset.karte) {
+      box.dataset.karte = "1";
+      box.innerHTML = KARTE.stationHtml(idx);
+    }
+    KARTE.zeichnen(box);   /* idempotent: bei jedem Aufklappen neu messen */
+  });
+  return box;
+}
+
+/* Stations-Gruppe mit Karte-Einschub + Technik-Zeilen — dieselbe Bau-
+   Funktion für Lexikon „Nach Station" und die Fortschritts-Übersicht. */
+function stationGruppeElement(idx) {
+  const st = LERNPFAD.stationDaten()[idx];
+  const g = lexGruppeElement(`Station ${idx + 1}: ${st.titel}`,
+    `${st.beherrscht}/${st.gesamt} beherrscht`, { station: idx });
+  gruppeKarteEinschub(g, idx);
+  st.tech.forEach((nr) => {
+    if (LP_TECHNIKEN[nr]) g.appendChild(lexZeileElement(LP_TECHNIKEN[nr]));
+  });
+  return g;
+}
+
 function renderLexikon() {
   const inhalt = byId("lexikonInhalt");
   inhalt.innerHTML = "";
+
+  if (lexikonAnsicht === "station") {
+    /* P3 Punkt 1: 12 zugeklappte Stations-Gruppen; die Karte kommt beim
+       ersten Aufklappen in den Einschub. Reine Theorie (kein Generator
+       oder keine Station) als eigene Gruppe ganz unten. */
+    LERNPFAD.stationDaten().forEach((st) =>
+      inhalt.appendChild(stationGruppeElement(st.idx)));
+    const theorie = [];
+    KRYPTO_KATS.forEach((kat) => kat.techniken.forEach((t) => {
+      if (t.gen && LERNPFAD.stationVonNr(t.nr) >= 0) return;
+      theorie.push(t);
+    }));
+    if (theorie.length) {
+      const g = lexGruppeElement("Theorie", "nur zum Lesen", { theorie: "1" });
+      theorie.forEach((t) => g.appendChild(lexZeileElement(t)));
+      inhalt.appendChild(g);
+    }
+    byId("lexikonZurueck").hidden = !lexikonZurueckStand;
+    lexikonGerendert = true;
+    filterLexikon();
+    return;
+  }
 
   /* Curriculum-Abschnitt */
   const curDiv = document.createElement("div");
@@ -1173,80 +1320,183 @@ function renderLexikon() {
   });
   inhalt.appendChild(curDiv);
 
-  /* Krypto-Kategorien */
+  /* P3 Punkt 1: Kategorien als zugeklappte Gruppen, Zähler über den
+     Zustand (nur Generator-Techniken zählen). */
   KRYPTO_KATS.forEach((kat) => {
-    const katDiv = document.createElement("div");
-    katDiv.className = "lexikon-kat";
-    katDiv.dataset.katId = kat.id;
-    katDiv.innerHTML = `<h3>${kat.titel}</h3>`;
-    kat.techniken.forEach((tech) => {
-      const d = document.createElement("details");
-      d.className = "trick";
-      d.dataset.prio = tech.prio;
-      d.dataset.bereich = "krypto";
-      const sterne = `<span class="stern-prio">${"★".repeat(tech.prio)}</span>`;
-      const stat = tech.gen ? techStatHtml(`${kat.id}:${tech.nr}`) : `<span class="kein-gen">nur Theorie</span>`;
-      /* Lernpfad: gesperrte Techniken bleiben lesbar, zeigen 🔒 + was fehlt */
-      const gesperrt = tech.gen && !EINST.freiesUeben && !LERNPFAD.istFrei(tech.nr);
-      const fehltInfo = gesperrt ? LERNPFAD.fehlt(tech.nr) : null;
-      const vorTxt = fehltInfo
-        ? fehltInfo.vor.map((f) => `Technik ${f.nr} (${formelHtml(f.titel)})`).join(", ")
-        : "";
-      const lock = gesperrt ? ` <span class="gesperrt" title="noch nicht freigeschaltet">🔒</span>` : "";
-      let lockHinweis = "";
-      if (gesperrt) {
-        lockHinweis = fehltInfo.station != null
-          ? (fehltInfo.vor.length
-            ? `<p class="lock-hinweis">🔒 Im Lernpfad noch nicht freigeschaltet — Station ${fehltInfo.station + 1} zuerst, danach: ${vorTxt}.</p>`
-            : `<p class="lock-hinweis">🔒 Im Lernpfad noch nicht freigeschaltet — Station ${fehltInfo.station + 1} zuerst.</p>`)
-          : `<p class="lock-hinweis">🔒 Im Lernpfad noch nicht freigeschaltet — lerne zuerst: ${vorTxt}.</p>`;
-      }
-      d.innerHTML =
-        `<summary>${tech.nr}. ${formelHtml(tech.titel)} ${sterne} ${lock} ${stat}</summary>` +
-        lockHinweis +
-        `<div class="trick-inhalt">${tech.html}</div>`;
-      d.dataset.such = (tech.nr + " " + tech.titel + " " + tech.html).toLowerCase();
-      lexikonInhaltKonvertieren(d);
-      katDiv.appendChild(d);
+    let gesamt = 0, beherrscht = 0;
+    kat.techniken.forEach((t) => {
+      if (!t.gen) return;
+      gesamt++;
+      if (KARTE.zustand(t.nr).klasse === "beherrscht") beherrscht++;
     });
-    inhalt.appendChild(katDiv);
+    const g = lexGruppeElement(kat.titel, `${beherrscht}/${gesamt} beherrscht`, { kat: kat.id });
+    kat.techniken.forEach((t) => g.appendChild(lexZeileElement(t)));
+    inhalt.appendChild(g);
   });
 
+  byId("lexikonZurueck").hidden = !lexikonZurueckStand;
   lexikonGerendert = true;
   filterLexikon();
 }
 
+/* P3 Punkt 3: Suche und Filter wirken zusammen über beide Ansichten.
+   Bei aktivem Suchen/Filtern klappen Treffer auf, Nicht-Treffer zu;
+   Gruppen ohne sichtbare Technik verschwinden, passt gar nichts,
+   erscheint der Hinweis darunter. Curriculum-Tricks sind beherrscht-
+   neutral: nur Suche und „Alle"/„Nur ★★★" erreichen sie. */
 function filterLexikon() {
   const suche = byId("lexikonSuche").value.trim().toLowerCase();
-  document.querySelectorAll("#lexikonInhalt .trick").forEach((d) => {
+  const aktiv = !!suche || lexikonFilter !== "alle";
+  let treffer = 0;
+  document.querySelectorAll("#lexikonInhalt details.trick").forEach((d) => {
     const passtSuche = !suche || (d.dataset.such || "").includes(suche);
-    const passtPrio = lexikonFilter === "0" || d.dataset.bereich === "curriculum" ||
-      d.dataset.prio === lexikonFilter;
-    d.style.display = passtSuche && passtPrio ? "" : "none";
+    let passtFilter;
+    if (lexikonFilter === "alle") passtFilter = true;
+    else if (d.dataset.bereich === "curriculum") passtFilter = lexikonFilter === "stern3";
+    else if (d.dataset.theorie === "1") passtFilter = lexikonFilter === "stern3" && d.dataset.prio === "3";
+    else if (lexikonFilter === "stern3") passtFilter = d.dataset.prio === "3";
+    else passtFilter = d.dataset.klasse === lexikonFilter;
+    const passt = passtSuche && passtFilter;
+    d.style.display = passt ? "" : "none";
+    if (aktiv) d.open = passt;
+    if (passt) treffer++;
   });
-  document.querySelectorAll("#lexikonInhalt .lexikon-kat").forEach((kat) => {
-    const sichtbar = [...kat.querySelectorAll(".trick")].some((d) => d.style.display !== "none");
-    kat.style.display = sichtbar ? "" : "none";
+  document.querySelectorAll("#lexikonInhalt details.lex-gruppe, #lexikonInhalt .lexikon-kat").forEach((g) => {
+    const sichtbar = [...g.querySelectorAll("details.trick")].some((d) => d.style.display !== "none");
+    g.style.display = sichtbar ? "" : "none";
+    if (aktiv && sichtbar) g.open = true;
   });
+  byId("lexikonLeer").hidden = treffer > 0;
 }
 
 byId("lexikonSuche").addEventListener("input", filterLexikon);
 
-(function initLexikonFilter() {
-  const chips = byId("lexikonFilter");
-  [["0", "Alle"], ["3", "★★★"], ["2", "★★"], ["1", "★"]].forEach(([wert, label]) => {
+/* P3 Punkte 1/3/6: Kopf des Lexikons per JS aufbauen (index.html bleibt,
+   Suche bleibt wie sie ist): „Zurück"-Knopf (nur sichtbar, wenn von
+   einer Karte kommend), Umschalter Nach Thema/Nach Station, Hinweis,
+   wenn gar nichts passt. */
+(function initLexikonKopf() {
+  const suche = byId("lexikonSuche");
+
+  const leer = document.createElement("p");
+  leer.id = "lexikonLeer";
+  leer.className = "lex-leer";
+  leer.hidden = true;
+  leer.textContent = "Keine Treffer — Suche oder Filter ändern.";
+  byId("lexikonInhalt").after(leer);
+
+  const umschalter = document.createElement("div");
+  umschalter.id = "lexikonUmschalter";
+  umschalter.className = "chips lex-umschalter";
+  [["thema", "Nach Thema"], ["station", "Nach Station"]].forEach(([wert, label]) => {
     const b = document.createElement("button");
     b.textContent = label;
-    b.classList.toggle("gewaehlt", wert === "0");
+    b.dataset.ansicht = wert;
+    b.classList.toggle("gewaehlt", wert === lexikonAnsicht);
+    b.addEventListener("click", () => {
+      if (lexikonAnsicht === wert) return;
+      lexikonAnsicht = wert;
+      localStorage.setItem("kr.lexAnsicht", wert);
+      umschalterMarkieren();
+      renderLexikon();
+    });
+    umschalter.appendChild(b);
+  });
+  suche.parentElement.insertBefore(umschalter, suche);
+
+  const zurueck = document.createElement("button");
+  zurueck.id = "lexikonZurueck";
+  zurueck.className = "lex-zurueck secondary";
+  zurueck.hidden = true;
+  zurueck.textContent = "← Zurück";
+  suche.parentElement.insertBefore(zurueck, umschalter);
+})();
+
+function umschalterMarkieren() {
+  byId("lexikonUmschalter").querySelectorAll("button").forEach((b) =>
+    b.classList.toggle("gewaehlt", b.dataset.ansicht === lexikonAnsicht));
+}
+
+function filterChipsMarkieren() {
+  byId("lexikonFilter").querySelectorAll("button").forEach((b) =>
+    b.classList.toggle("gewaehlt", b.dataset.wert === lexikonFilter));
+}
+
+(function initLexikonFilter() {
+  const chips = byId("lexikonFilter");
+  [["alle", "Alle"], ["offen", "Offen"], ["beherrscht", "Beherrscht"],
+   ["gesperrt", "Gesperrt"], ["stern3", "Nur ★★★"]].forEach(([wert, label]) => {
+    const b = document.createElement("button");
+    b.textContent = label;
+    b.dataset.wert = wert;
+    b.classList.toggle("gewaehlt", wert === "alle");
     b.addEventListener("click", () => {
       lexikonFilter = wert;
-      chips.querySelectorAll("button").forEach((x) => x.classList.remove("gewaehlt"));
-      b.classList.add("gewaehlt");
+      filterChipsMarkieren();
       filterLexikon();
     });
     chips.appendChild(b);
   });
 })();
+
+/* P3 Punkt 6: Technik aus einer Karte oder Kette öffnen — Lexikon auf,
+   Suche/Filter zur Seite (Stand gemerkt), Zeile aufklappen, hinscrollen.
+   „Zurück" stellt Ansicht, Suche, Filter und Scrollposition wieder her. */
+function technikOeffnen(nr) {
+  lexikonZurueckStand = {
+    ansicht: lexikonAnsicht,
+    suche: byId("lexikonSuche").value,
+    filter: lexikonFilter,
+    scrollY: window.scrollY,
+  };
+  byId("lexikonZurueck").hidden = false;
+  if (!screens.lexikon.classList.contains("active")) {
+    lexikonAnsicht = "station";          /* Stations-Kontext aufschlagen */
+    localStorage.setItem("kr.lexAnsicht", "station");
+    umschalterMarkieren();
+  }
+  byId("lexikonSuche").value = "";
+  lexikonFilter = "alle";
+  filterChipsMarkieren();
+  zeige("lexikon");                      /* baut neu und filtert */
+  const d = document.querySelector(`#lexikonInhalt details.lex-zeile[data-tech="${nr}"]`);
+  if (d) {
+    const g = d.closest("details.lex-gruppe");
+    if (g && !g.open) g.open = true;     /* Toggle-Einschub: Karte + Pfeile */
+    d.open = true;
+    requestAnimationFrame(() => d.scrollIntoView({ block: "start" }));
+  }
+}
+
+byId("lexikonZurueck").addEventListener("click", () => {
+  const s = lexikonZurueckStand;
+  lexikonZurueckStand = null;
+  byId("lexikonZurueck").hidden = true;
+  if (!s) return;
+  byId("lexikonSuche").value = s.suche || "";
+  lexikonFilter = s.filter || "alle";
+  filterChipsMarkieren();
+  if (s.ansicht !== lexikonAnsicht) {
+    lexikonAnsicht = s.ansicht;
+    localStorage.setItem("kr.lexAnsicht", lexikonAnsicht);
+    umschalterMarkieren();
+    renderLexikon();                     /* versteckt den Knopf wieder */
+  } else {
+    filterLexikon();
+  }
+  window.scrollTo(0, Number(s.scrollY) || 0);
+});
+
+/* P3 Punkt 6: Klicks auf Kästchen der Stations-Karte und Kasten in
+   Ketten öffnen die Technik — Ereignis-Ausbreitung, beide Bildschirme. */
+function kartenKlick(e) {
+  const b = e.target.closest(".k-kasten, .kette-kasten, .kette-hier");
+  if (!b) return;
+  const nr = Number(b.dataset.tech);
+  if (Number.isInteger(nr) && LP_TECHNIKEN[nr]) technikOeffnen(nr);
+}
+byId("lexikon").addEventListener("click", kartenKlick);
+byId("progress").addEventListener("click", kartenKlick);
 
 /* ---------- Einstellungen ---------- */
 
