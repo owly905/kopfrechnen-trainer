@@ -54,12 +54,12 @@ KRYPTO_KATS.push({
         const a = -ri(2, stufe <= 2 ? 25 : 60);
         const k = Math.ceil(-a / m);
         return {
-          frage: `${a} mod ${m}`,
+          frage: `−${-a} mod ${m}`,
           antwort: mod(a, m),
           format: "int",
-          weg: `${a} + ${k} × ${m} = ${a + k * m} → ${mod(a, m)}`,
+          weg: `−${-a} + ${k} × ${m} = ${a + k * m} → ${mod(a, m)}`,
           html: `<p>Addiere Vielfache von ${m}, bis du im positiven Bereich bist:
-            ${a} + ${k}·${m} = ${a + k * m}. Ergebnis: ${mod(a, m)}.</p>
+            −${-a} + ${k}·${m} = ${a + k * m}. Ergebnis: ${mod(a, m)}.</p>
             <p><b>Sonderfall:</b> In der Krypto häufig bei Subtraktionen und Steigungen (EC, Technik 212) —
             der Repräsentant ist immer 0 … ${m - 1}.</p>`,
         };
@@ -118,8 +118,8 @@ KRYPTO_KATS.push({
           frage: `(${a} − ${b}) mod ${m}`,
           antwort: r,
           format: "int",
-          weg: d >= 0 ? `${a} − ${b} = ${d}` : `${a} − ${b} = ${d}; ${d} + ${m} = ${r}`,
-          html: `<p>${a} − ${b} = ${d}. ${d >= 0 ? `Bereits im Bereich 0…${m - 1}.` : `Negativ — ${m} dazuzählen: ${d} + ${m} = ${r}.`}</p>
+          weg: d >= 0 ? `${a} − ${b} = ${d}` : `${a} − ${b} = −${-d}; −${-d} + ${m} = ${r}`,
+          html: `<p>${a} − ${b} = ${d < 0 ? "−" + (-d) : d}. ${d >= 0 ? `Bereits im Bereich 0…${m - 1}.` : `Negativ — ${m} dazuzählen: −${-d} + ${m} = ${r}.`}</p>
             <p><b>Sonderfall:</b> Negative Ergebnisse sofort korrigieren — bei Kettenrechnungen sonst Folgefehler.</p>`,
         };
       },
@@ -218,8 +218,8 @@ KRYPTO_KATS.push({
           frage: `(${a} − ${b}) mod ${m}`,
           antwort: r,
           format: "int",
-          weg: `${a} ≡ ${r1}, ${b} ≡ ${r2} → ${r1} − ${r2} = ${r1 - r2} ≡ ${r}`,
-          html: `<p>Einzelne Reste: ${a} ≡ ${r1}, ${b} ≡ ${r2}. Differenz ${r1 - r2}
+          weg: `${a} ≡ ${r1}, ${b} ≡ ${r2} → ${r1} − ${r2} = ${r1 - r2 < 0 ? "−" + (r2 - r1) : r1 - r2} ≡ ${r}`,
+          html: `<p>Einzelne Reste: ${a} ≡ ${r1}, ${b} ≡ ${r2}. Differenz ${r1 - r2 < 0 ? "−" + (r2 - r1) : r1 - r2}
             ${r1 - r2 < 0 ? `ist negativ — ${m} dazuzählen: ${r}.` : `→ ${r}.`}</p>
             <p><b>Sonderfall:</b> a ≡ b (mod m) ⇔ m | (a − b) — die Definition der Kongruenz, überall in Beweisen.</p>`,
         };
@@ -283,7 +283,7 @@ KRYPTO_KATS.push({
       },
       html: `<p>Große Zahl mod 3/9/11: Ziffernweise reduzieren statt komplett teilen.</p>
         <p><b>Beispiel:</b> 12347 mod 9 = Quersumme 17 → 8.</p>
-        <p><b>Sonderfall:</b> Ziffern nacheinander: r = (r·10 + ziffer) mod m — funktioniert für jedes m (Horner, Technik 191).</p>`,
+        <p><b>Sonderfall:</b> Ziffern nacheinander: r = (r·10 + z) mod m — funktioniert für jedes m (Horner, Technik 191).</p>`,
     },
     {
       nr: 110, titel: "Symmetrische Restklassen", prio: 3,
@@ -296,11 +296,11 @@ KRYPTO_KATS.push({
           frage: `${n} in symmetrischer Restklasse mod ${m}`,
           antwort: sym,
           format: "int",
-          weg: `${n} mod ${m} = ${r}; ${sym === r ? `bereits klein genug` : `${r} − ${m} = ${sym}`}`,
+          weg: `${n} mod ${m} = ${r}; ${sym === r ? `bereits klein genug` : `${r} − ${m} = ${sym < 0 ? "−" + (-sym) : sym}`}`,
           html: `<p>${n} mod ${m} = ${r}.
             ${sym === r
               ? `Liegt schon in −${Math.floor(m / 2)}…${Math.floor(m / 2)} — fertig.`
-              : `Symmetrisch heißt bis ±${Math.floor(m / 2)}: ${r} − ${m} = ${sym}.`}
+              : `Symmetrisch heißt bis ±${Math.floor(m / 2)}: ${r} − ${m} = ${sym < 0 ? "−" + (-sym) : sym}.`}
             Negative Zahl mit „−“ eintippen.</p>
             <p><b>Sonderfall:</b> mod 17 mit −8…+8: Rechnungen bleiben klein — Standardtrick bei Fermat-Zahlen und EC.</p>`,
         };
@@ -365,7 +365,7 @@ KRYPTO_KATS.push({
           frage: `${a}⁻¹ mod ${n} (erweiterter Euklid)`,
           antwort: x,
           format: "int",
-          weg: `Bézout: ${a}·(${r.x}) + ${n}·(${r.y}) = ${r.g} → ${a}⁻¹ ≡ ${x}`,
+          weg: `Bézout: ${a}·(${r.x < 0 ? "−" + (-r.x) : r.x}) + ${n}·(${r.y < 0 ? "−" + (-r.y) : r.y}) = ${r.g} → ${a}⁻¹ ≡ ${x}`,
           html: `<p>Erweiterter Euklid liefert ${a}·${r.x} + ${n}·${r.y} = 1.
             Modulo ${n} fällt der ${n}-Term weg: ${a}·${r.x} ≡ 1 — also Inverses ${x}
             (falls ${r.x} negativ: ${x} = ${r.x} + ${n}).</p>
@@ -452,7 +452,7 @@ KRYPTO_KATS.push({
         };
       },
       html: `<p>ax ≡ b mod n lösbar ⇔ ggT(a, n) teilt b.</p>
-        <p><b>Beispiel:</b> 4x ≡ 1 mod 6: ggT(4,6) = 2 teilt 1 nicht → unlösbar.</p>
+        <p><b>Beispiel:</b> 4x ≡ 1 mod 6: ggT(4, 6) = 2 teilt 1 nicht → unlösbar.</p>
         <p><b>Sonderfall:</b> Bei ggT g > 1 und g | b gibt es g verschiedene Lösungen modulo n.</p>`,
     },
     {
@@ -474,12 +474,12 @@ KRYPTO_KATS.push({
           html: `<p>Durchlaufe ${r1}, ${r1 + m1}, ${r1 + 2 * m1}, …:
             bei k = ${(x - r1) / m1} erfüllt ${x} auch die zweite Bedingung
             (${x} mod ${m2} = ${x % m2}). Lösung ${x}, eindeutig mod ${m1 * m2}.</p>
-            <p><b>Sonderfall:</b> Formel: x = r1 + m1·((r2 − r1)·m1⁻¹ mod m2) — Rechnen statt Listen.</p>`,
+            <p><b>Sonderfall:</b> Formel: x = r₁ + m₁·((r₂ − r₁)·m₁⁻¹ mod m₂) — Rechnen statt Listen.</p>`,
         };
       },
       html: `<p>Simultane Kongruenzen: Vielfache des einen Moduls durchgehen, bis die zweite passt.</p>
         <p><b>Beispiel:</b> x ≡ 2 mod 3, x ≡ 3 mod 5 → x = 8.</p>
-        <p><b>Sonderfall:</b> Eindeutig modulo m1·m2 (bei teilerfremden Moduln) — RSA-Entschlüsselung nutzt das.</p>`,
+        <p><b>Sonderfall:</b> Eindeutig modulo m₁·m₂ (bei teilerfremden Moduln) — RSA-Entschlüsselung nutzt das.</p>`,
     },
     {
       nr: 118, titel: "CRT durch Auflisten", prio: 3,

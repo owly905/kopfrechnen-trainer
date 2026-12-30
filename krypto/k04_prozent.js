@@ -242,14 +242,14 @@ KRYPTO_KATS.push({
           html: `<p>Natürliche Häufigkeiten statt Formel:
             ${krank} Kranke → davon ${tp} richtig positiv, ${fn} falsch negativ.
             ${gesund} Gesunde → davon ${fp} falsch positiv, ${tn} richtig negativ.
-            Unter allen ${tp + fp} Positiven sind ${tp} wirklich krank: P(krank|pos) = ${tp}/${tp + fp}.</p>
+            Unter allen ${tp + fp} Positiven sind ${tp} wirklich krank — Anteil ${tp}/${tp + fp}.</p>
             <p><b>Sonderfall:</b> Basisraten-Verwirrung: bei seltener Krankheit überwiegen
             falsch Positive — deshalb immer die Häufigkeiten hinschreiben.</p>`,
         };
       },
       html: `<p>Mit natürlichen Häufigkeiten: Baum aus krank/gesund × Testergebnis aufschreiben, Anteil am Ende ablesen.</p>
         <p><b>Beispiel:</b> 20.000 Fälle, TPR 95 %, FPR 3 %: 95 richtig positiv vs. 597 falsch positiv → P = 95/692.</p>
-        <p><b>Sonderfall:</b> Bayes ohne Baum: P(A|B) = TPR·P(A) / (TPR·P(A) + FPR·P(¬A)).</p>`,
+        <p><b>Sonderfall:</b> Bayes ohne Baum: P(A|B) = P(B|A)·P(A) / P(B).</p>`,
     },
     {
       nr: 64, titel: "Natürliche Häufigkeiten", prio: 3,
@@ -285,7 +285,7 @@ KRYPTO_KATS.push({
             <p><b>Sonderfall:</b> Umgekehrt: Wahrscheinlichkeit p = z/n → Odds z:(n−z).</p>`,
         };
       },
-      html: `<p>Odds a:b ⇒ Wahrscheinlichkeit a/(a+b).</p>
+      html: `<p>Odds a : b ⇒ Wahrscheinlichkeit a/(a+b).</p>
         <p><b>Beispiel:</b> 1:4 entspricht 1/5.</p>
         <p><b>Sonderfall:</b> Odds verdoppeln ≠ Wahrscheinlichkeit verdoppeln —
         nur bei kleinen Wahrscheinlichkeiten fast gleich.</p>`,
@@ -306,7 +306,7 @@ KRYPTO_KATS.push({
             <p><b>Sonderfall:</b> Kehrwert-Muster: (1/2)^k = 1/2^k — die Zweierpotenzen-Tabelle (Technik 126) liefert den Nenner.</p>`,
         };
       },
-      html: `<p>(p)^k = Zähler^k / Nenner^k — Unabhängigkeit über k Wiederholungen.</p>
+      html: `<p>(p)^k gilt für Zähler und Nenner einzeln — Unabhängigkeit über k Wiederholungen.</p>
         <p><b>Beispiel:</b> (1/2)^4 = 1/16.</p>
         <p><b>Sonderfall:</b> Zweierpotenz-Nenner direkt ablesen: 2, 4, 8, 16, 32 …</p>`,
     },

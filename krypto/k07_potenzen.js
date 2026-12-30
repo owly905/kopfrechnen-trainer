@@ -40,9 +40,9 @@ KRYPTO_KATS.push({
             <p><b>Sonderfall:</b> Die drei Blöcke einzeln halten — Zehnerquadrat, Doppeltes, Einerquadrat.</p>`,
         };
       },
-      html: `<p>(a + b)² = a² + 2ab + b² — Zehner und Einer getrennt quadrieren.</p>
+      html: `<p>(a + b)² = a² + 2·a·b + b² — Zehner und Einer getrennt quadrieren.</p>
         <p><b>Beispiel:</b> 23² = 400 + 120 + 9 = 529.</p>
-        <p><b>Sonderfall:</b> 2ab ist der häufigste Fehler — verdoppeln nicht vergessen.</p>`,
+        <p><b>Sonderfall:</b> 2·a·b ist der häufigste Fehler — verdoppeln nicht vergessen.</p>`,
     },
     {
       nr: 121, titel: "Quadrieren durch Ausgleich", prio: 3,
@@ -64,7 +64,7 @@ KRYPTO_KATS.push({
             <p><b>Sonderfall:</b> 2. binomische Formel — bei „minus“ nur das mittlere Vorzeichen umdrehen, das letzte bleibt plus.</p>`,
         };
       },
-      html: `<p>(a ± d)² = a² ± 2ad + d² — zur nächsten runden Zahl ausweichen.</p>
+      html: `<p>(a ± d)² = a² ± 2·a·d + d² — zur nächsten runden Zahl ausweichen.</p>
         <p><b>Beispiel:</b> 19² = 400 − 40 + 1 = 361.</p>
         <p><b>Sonderfall:</b> Spezialfall von Technik 120 mit b = ±d — dieselbe Formel, runderer Weg.</p>`,
     },
@@ -359,12 +359,12 @@ KRYPTO_KATS.push({
           weg: `${b}^(${m}/${n}) = (${b}^(1/${n}))^${m} = ${wurzel}^${m} = ${erg}`,
           html: `<p>Erst die Wurzel, dann die Potenz: ${b}^(1/${n}) = ${wurzel} (denn ${wurzel}^${n} = ${b}).
             Dann hoch ${m}: ${wurzel}^${m} = ${erg}.</p>
-            <p><b>Sonderfall:</b> a^(m/n) = (n-te Wurzel aus a)^m — Wurzel zuerst ist meist leichter.</p>`,
+            <p><b>Sonderfall:</b> a^(m/n) heißt: erst n-te Wurzel aus a, dann hoch m — Wurzel zuerst ist meist leichter.</p>`,
         };
       },
-      html: `<p>a^(m/n) = (n-te Wurzel)^m — erst Wurzel, dann Potenz.</p>
+      html: `<p>a^(m/n) heißt: erst n-te Wurzel, dann hoch m.</p>
         <p><b>Beispiel:</b> 8^(2/3) = (∛8)² = 4.</p>
-        <p><b>Sonderfall:</b> 4^(3/2) = 2³ = 8 — Wurzel zuerst halten die Zwischenwerte klein.</p>`,
+        <p><b>Sonderfall:</b> 4^(3/2) = 2³ = 8 — Wurzel zuerst hält die Zwischenwerte klein.</p>`,
     },
     {
       nr: 133, titel: "Wurzeln eingrenzen", prio: 3,
@@ -377,7 +377,7 @@ KRYPTO_KATS.push({
           frage: `√${n} liegt zwischen welchen zwei ganzen Zahlen? (kleinere, größere)`,
           antwort: [k, k + 1],
           format: "paar",
-          weg: `${k}² = ${k * k} ≤ ${n} < ${(k + 1) ** 2} = ${(k + 1) ** 2} → zwischen ${k} und ${k + 1}`,
+          weg: `${k}² = ${k * k} ≤ ${n} < ${(k + 1)}² = ${(k + 1) ** 2} → zwischen ${k} und ${k + 1}`,
           html: `<p>Suche die umgebenden Quadrate: ${k}² = ${k * k} und ${k + 1}² = ${(k + 1) ** 2}.
             ${n} liegt dazwischen → √${n} zwischen ${k} und ${k + 1}.
             (Eingabe: „${k}, ${k + 1}“)</p>
@@ -406,7 +406,7 @@ KRYPTO_KATS.push({
           weg: `√(${a}² + ${d}) ≈ ${a} + ${d}/(2·${a}) = ${a} + ${deziFix(d / (2 * a), 3)} ≈ ${deziFix(appr, 2)}`,
           html: `<p>${n} liegt ${d} über ${a}² = ${a * a}. Korrekturregel:
             √(${a}² + ${d}) ≈ ${a} + ${d}/(2·${a}) = ${a} + ${deziFix(d / (2 * a), 3)} ≈ ${deziFix(appr, 2)}.</p>
-            <p><b>Sonderfall:</b> Warum: (a + x)² ≈ a² + 2ax — linearisieren; der Fehler ist d²/(8a³), hier winzig.</p>`,
+            <p><b>Sonderfall:</b> Warum: (a + x)² ≈ a² + 2·a·x — linearisieren; der Fehler ist d²/(8a³), hier winzig.</p>`,
         };
       },
       html: `<p>√(a² + d) ≈ a + d/(2a) — Taylor-/Linearisierungs-Näherung.</p>

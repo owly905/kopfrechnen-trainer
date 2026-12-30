@@ -127,7 +127,7 @@ KRYPTO_KATS.push({
             <p><b>Warum:</b> ${n} = ((…(z₁·10+z₂)·10+z₃)…) — Ziffern sind ein Polynom in 10.</p>`,
         };
       },
-      html: `<p>Ziffernweise reduzieren: r = (r·B + Ziffer) mod m — Basis B (hier 10), nie große Zwischenwerte.</p>
+      html: `<p>Ziffernweise reduzieren: r = (r·B + z) mod m — Basis B (hier 10), nie große Zwischenwerte.</p>
         <p><b>Beispiel:</b> 1234 mod 7: 1 → 12→5 → 53→4 → 44→2.</p>
         <p><b>Sonderfall:</b> Basis 2 für Bits (Technik 109) — Hashing und Seriennummern-Checks laufen so.</p>`,
     },

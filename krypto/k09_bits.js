@@ -164,7 +164,7 @@ KRYPTO_KATS.push({
       },
       html: `<p>Stellenweise addieren; 1+1 = 0 mit Übertrag 1.</p>
         <p><b>Beispiel:</b> 1011 + 0110 = 10001.</p>
-        <p><b>Sonderfall:</b> Doppelte Überträge (1+1+Übertrag) kommen von rechts nach links seltener vor als gedacht.</p>`,
+        <p><b>Sonderfall:</b> Doppelte Überträge (1+1 plus Übertrag) kommen von rechts nach links seltener vor als gedacht.</p>`,
     },
     {
       nr: 171, titel: "Binäre Subtraktion", prio: 2,
@@ -196,7 +196,7 @@ KRYPTO_KATS.push({
           frage: `${a.toString(2)}₂ ⊕ ${b.toString(2)}₂`,
           antwort: erg.toString(2),
           format: "bin",
-          weg: `stelleweise: 1⊕1=0, 0⊕0=0, unterschiedlich=1 → ${erg.toString(2)}`,
+          weg: `stelleweise: 1⊕1=0, 0⊕0=0, bei unterschiedlichen Stellen 1 → ${erg.toString(2)}`,
           html: `<p>XOR: gleich → 0, unterschiedlich → 1.
             ${a.toString(2)} ⊕ ${b.toString(2)} = ${erg.toString(2)} (dezimal ${a} ^ ${b} = ${erg}).</p>
             <p><b>Sonderfall:</b> XOR mit sich selbst löscht: a ⊕ a = 0 — Grundlage von One-Time-Pad und Parität.</p>`,
@@ -453,7 +453,7 @@ KRYPTO_KATS.push({
       },
       html: `<p>Masken: AND extrahiert Bits (n & (2^k−1) = n mod 2^k), Bit-Test via n & 2^k.</p>
         <p><b>Beispiel:</b> 11010110 & 00001111 = 0110.</p>
-        <p><b>Sonderfall:</b> Flags prüfen, Bits löschen (& ~maske), setzen (| maske), umschalten (^ maske).</p>`,
+        <p><b>Sonderfall:</b> Flags prüfen, Bits löschen (&amp; ~maske), setzen (| maske), umschalten (⊕ maske).</p>`,
     },
     {
       nr: 184, titel: "Einerkomplement", prio: 2,

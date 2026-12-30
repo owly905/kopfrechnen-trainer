@@ -37,7 +37,7 @@ KRYPTO_KATS.push({
       },
       html: `<p>Exponent binär zerlegen; quadrieren nach jedem Bit, multiplizieren bei Bit 1.</p>
         <p><b>Beispiel:</b> 3^13 mod 17: 13 = 1101; 3²≡9, 3⁴≡13, 3⁸≡16; 16×13×3 ≡ (−1)(−4)·3 = 12.</p>
-        <p><b>Sonderfall:</b> Der Standard-Algorithmus für RSA- und DH-Operationen — negativen Repräsentanten (Technik 99) sparen Schritte.</p>`,
+        <p><b>Sonderfall:</b> Der Standard-Algorithmus für RSA- und DH-Operationen — negative Repräsentanten (Technik 99) sparen Schritte.</p>`,
     },
     {
       nr: 142, titel: "Wiederholtes modulares Quadrieren", prio: 3,
@@ -202,7 +202,7 @@ KRYPTO_KATS.push({
       },
       html: `<p>a^φ(n) ≡ 1 mod n bei ggT(a, n) = 1 — Verallgemeinerung von Fermat auf zusammengesetzte n.</p>
         <p><b>Beispiel:</b> 3^6 mod 7 = 1 (φ(7) = 6); 2^14 mod 21: φ(21) = 12, 14 = 12 + 2 → 2² = 4.</p>
-        <p><b>Sonderfall:</b> RSA: ed ≡ 1 mod φ(n) — deshalb „funktioniert“ die Entschlüsselung.</p>`,
+        <p><b>Sonderfall:</b> RSA: e·d ≡ 1 mod φ(n) — deshalb „funktioniert“ die Entschlüsselung.</p>`,
     },
     {
       nr: 148, titel: "φ(p) = p − 1", prio: 3,
@@ -393,7 +393,7 @@ KRYPTO_KATS.push({
         };
       },
       html: `<p>ord(g^k) = ord(g) / ggT(ord(g), k).</p>
-        <p><b>Beispiel:</b> ord(g) = 12, k = 8: ggT(12,8) = 4 → ord(g⁸) = 3.</p>
+        <p><b>Beispiel:</b> ord(g) = 12, k = 8: ggT(12, 8) = 4 → ord(g⁸) = 3.</p>
         <p><b>Sonderfall:</b> k teilerfremd zu ord(g) ⇒ Potenz bleibt Generator.</p>`,
     },
     {

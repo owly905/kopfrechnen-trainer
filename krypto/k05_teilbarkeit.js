@@ -140,7 +140,7 @@ KRYPTO_KATS.push({
       },
       html: `<p>Quersumme durch 3 teilbar ⇒ Zahl durch 3 teilbar.</p>
         <p><b>Beispiel:</b> 3465 → 3+4+6+5 = 18 → teilbar.</p>
-        <p><b>Sonderfall:</b> Quersumme dürfen Sie weiter reduzieren: 18 → 9. Grund: 10 ≡ 1 mod 3.</p>`,
+        <p><b>Sonderfall:</b> Die Quersumme darfst du weiter reduzieren: 18 → 9. Grund: 10 ≡ 1 mod 3.</p>`,
     },
     {
       nr: 77, titel: "Teilbarkeit durch 4 (letzte zwei Ziffern)", prio: 3,
@@ -210,9 +210,16 @@ KRYPTO_KATS.push({
         return teilbarAufgabe(7, stufe, (n, ja) => {
           const k = stellenKette(n, -2);
           const spur = k.texte.length ? `${k.texte.join(" → ")} → ` : "";
+          /* R11 (L6): die Kette endet mit dem Endwert — ihn nicht noch
+             einmal voranstellen („= 21 → 21“ → „= 21 →“). */
+          const kopf = k.texte.length ? "" : `${MINUS(k.ende)} → `;
+          let rest = restBegruendung(k.ende, 7);
+          if (k.texte.length) {
+            rest = rest.replace(`${k.ende} ist kleiner als`, "ist kleiner als");
+          }
           const ziel = ja
-            ? `${MINUS(k.ende)} → durch 7 teilbar`
-            : `${MINUS(k.ende)} → ${restBegruendung(k.ende, 7)} → nicht durch 7`;
+            ? `${kopf}durch 7 teilbar`
+            : `${kopf}${rest} → nicht durch 7`;
           return `Letzte Ziffer verdoppeln und abziehen, bis erkennbar: ${spur}${ziel}`;
         }, (n, ja) => {
           const k = stellenKette(n, -2);
@@ -312,7 +319,7 @@ KRYPTO_KATS.push({
       },
       html: `<p>Quersumme abwechselnd plus/minus; 0 oder Vielfaches von 11 ⇒ teilbar.</p>
         <p><b>Beispiel:</b> 9183: 9−1+8−3 = 13 → nein. 1089: 1−0+8−9 = 0 → ja.</p>
-        <p><b>Sonderfall:</b> Grund: 10 ≡ −1 mod 11 — Nachbarn ziffern zählen entgegengesetzt.</p>`,
+        <p><b>Sonderfall:</b> Grund: 10 ≡ −1 mod 11 — Nachbarziffern zählen entgegengesetzt.</p>`,
     },
     {
       nr: 84, titel: "Teilbarkeit durch 13", prio: 2,
@@ -320,9 +327,16 @@ KRYPTO_KATS.push({
         return teilbarAufgabe(13, stufe, (n, ja) => {
           const k = stellenKette(n, 4);
           const spur = k.texte.length ? `${k.texte.join(" → ")} → ` : "";
+          /* R11 (L6): die Kette endet mit dem Endwert — ihn nicht noch
+             einmal voranstellen („= 26 → 26“ → „= 26 →“). */
+          const kopf = k.texte.length ? "" : `${MINUS(k.ende)} → `;
+          let rest = restBegruendung(k.ende, 13);
+          if (k.texte.length) {
+            rest = rest.replace(`${k.ende} ist kleiner als`, "ist kleiner als");
+          }
           const ziel = ja
-            ? `${MINUS(k.ende)} → durch 13 teilbar`
-            : `${MINUS(k.ende)} → ${restBegruendung(k.ende, 13)} → nicht durch 13`;
+            ? `${kopf}durch 13 teilbar`
+            : `${kopf}${rest} → nicht durch 13`;
           return `Letzte Ziffer mal 4 dazu, bis erkennbar: ${spur}${ziel}`;
         }, (n, ja) => {
           const k = stellenKette(n, 4);
@@ -384,7 +398,7 @@ KRYPTO_KATS.push({
       },
       html: `<p>Zahl schrittweise durch die kleinsten Primzahlen teilen.</p>
         <p><b>Beispiel:</b> 195 = 3 × 5 × 13.</p>
-        <p><b>Sonderfall:</b> Basis fürs Kürzen (Technik 43), ggT/kgV und φ(n) (Technik 148).</p>`,
+        <p><b>Sonderfall:</b> Basis fürs Kürzen (Technik 43), für ggT, kgV und φ(n) (Technik 148).</p>`,
     },
     {
       nr: 87, titel: "Zweierpotenzen ausklammern", prio: 3,
@@ -578,7 +592,7 @@ KRYPTO_KATS.push({
            startet wirklich bei ⌈√n⌉ und zählt hoch */
         const p = paarNaheWurzel(n);
         return {
-          frage: `${n} per Fermat faktorisieren: ? × ? (Paar am nächsten an √${n})`,
+          frage: `${n} = ? × ? (Faktorpaar per Fermat, am nächsten an √${n})`,
           antwort: [p.x, p.y],
           format: "faktoren",
           weg: `Start bei ⌈√${n}⌉ = ${p.a0}${p.kette.length ? `: ${p.kette.join(", ")} — ` : `: `}` +

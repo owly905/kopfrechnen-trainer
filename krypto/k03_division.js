@@ -303,18 +303,21 @@ KRYPTO_KATS.push({
         const a = Math.ceil(b / 10) + ri(2, stufe <= 2 ? 25 : 45);
         const rest = a - b / 10;
         const antw = +(a / b).toFixed(3);
+        /* R10 (L6): Nullen am Ende weg (14,5 statt 14,500) — deziFix
+           rundet und padded, dann trailing zeros abschneiden. */
+        const kz = (x) => deziFix(x, 3).replace(/,?0+$/, "");
         return {
           frage: `${a}/${b} (auf 3 Nachkommastellen)`,
           antwort: antw,
           format: "dec",
           toleranz: 0.005,
-          weg: `0,1 × ${b} = ${dezi(b / 10)}, Rest ${deziFix(rest, 3)} ≈ ${deziFix(rest / b, 3)} →
-            0,1 + ${deziFix(rest / b, 3)} = ${deziFix(antw, 3)}`,
+          weg: `0,1 × ${b} = ${dezi(b / 10)}, Rest ${kz(rest)}; ${kz(rest)} / ${b} ≈ ${kz(rest / b)} →
+            0,1 + ${kz(rest / b)} = ${kz(antw)}`,
           html: `<p>Schritt 1 — Ausgangswert: 0,1 × ${b} = ${dezi(b / 10)}.
-            Schritt 2 — Rest: ${a} − ${dezi(b / 10)} = ${deziFix(rest, 3)}.
-            Schritt 3 — Korrektur: ${deziFix(rest, 3)} / ${b} ≈ ${deziFix(rest / b, 3)}
+            Schritt 2 — Rest: ${a} − ${dezi(b / 10)} = ${kz(rest)}.
+            Schritt 3 — Korrektur: ${kz(rest)} / ${b} ≈ ${kz(rest / b)}
             (ein Hundertstel von ${b} ist ${dezi(b / 100)}, daraus abschätzen).
-            Ergebnis: 0,1 + ${deziFix(rest / b, 3)} ≈ ${deziFix(antw, 3)}</p>
+            Ergebnis: 0,1 + ${kz(rest / b)} ≈ ${kz(antw)}</p>
             <p><b>Sonderfall:</b> Genau so rechnet man Anteile wie 95/692 ≈ 13,7 % in Bayes-Aufgaben (Technik 63).</p>`,
         };
       },
@@ -434,7 +437,7 @@ KRYPTO_KATS.push({
         };
       },
       html: `<p>Statt Primfaktoren: ggT mit dem euklidischen Algorithmus bestimmen und einmal wegkürzen.</p>
-        <p><b>Beispiel:</b> ggT(84,126) = 42 → 84/126 = 2/3.</p>
+        <p><b>Beispiel:</b> ggT(84, 126) = 42 → 84/126 = 2/3.</p>
         <p><b>Sonderfall:</b> Euklid: 692 = 7·95+27; 95 = 3·27+14; 27 = 14+13; 14 = 13+1 → ggT 1 (nicht kürzbar).</p>`,
     },
     {
