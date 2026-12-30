@@ -105,8 +105,11 @@ function zeige(name) {
   document.querySelectorAll("header button").forEach((b) =>
     b.setAttribute("aria-current", b.dataset.nav === tab ? "true" : "false")
   );
-  if (name === "progress") { renderFortschritt(); renderMeldungen(); }
-  /* M3: wartet eine neue Version, erscheint der Hinweis sobald die Runde aus ist */
+  if (name === "progress") renderFortschritt();
+  if (name === "einstellungen") renderMeldungen();   /* Meldungen-Liste sitzt in den Optionen (Prüfer-Fund 3) */
+  /* M3 (Prüfer-Fund 2): der Hinweis bleibt nie über die Runde hinaus —
+     erst verstecken, dann ggf. wieder zeigen (nur home/einstellungen). */
+  byId("updateHinweis").hidden = true;
   neueVersionZeigen();
   if (name === "lexikon") renderLexikon();
 }
@@ -380,6 +383,16 @@ function zeigeAufgabe() {
   const a = aktuelleAufgabe();
   state.eingabe = "";
   byId("lernkarte").hidden = true;
+  /* Aufräumen der Voraufgabe — VOR dem Lernkarten-Zweig (Prüfer-Fund 1):
+     sonst bleiben im Lernkarten-Fenster altes Feedback und die Knöpfe
+     „Weiter"/„Aufgabe melden" klickbar; Melden würde dann die unbeantwortete
+     neue Aufgabe mit Antwortdaten der alten paaren. */
+  const fb = byId("feedback");
+  fb.hidden = true;
+  fb.className = "feedback";
+  byId("weiterBtn").hidden = true;
+  byId("meldenBtn").hidden = true;
+  byId("meldenBox").hidden = true;
 
   /* Lernkarte vor der ersten Aufgabe einer neuen Technik (nur Hauptteil):
      Idee + vorgerechnetes Beispiel, „Verstanden" startet die Aufgabe. */
@@ -421,13 +434,6 @@ function zeigeAufgabe() {
   requestAnimationFrame(frageSchriftPassen);
 
   byId("antwortAnzeige").textContent = "–";
-  const fb = byId("feedback");
-  fb.hidden = true;
-  fb.className = "feedback";
-  byId("weiterBtn").hidden = true;
-  /* M2: Melden-Zustand der Voraufgabe weg */
-  byId("meldenBtn").hidden = true;
-  byId("meldenBox").hidden = true;
 
   const istBool = a.format === "bool";
   byId("jaNein").hidden = !istBool;
@@ -782,13 +788,19 @@ function meldungenLaden() {
 }
 
 function meldungenSpeichern(liste) {
-  localStorage.setItem("kr.meldungen", JSON.stringify(liste));
+  try {
+    localStorage.setItem("kr.meldungen", JSON.stringify(liste));
+    return true;
+  } catch (e) {
+    return false;   /* voller Speicher: Aufrufer entscheidet (H2) */
+  }
 }
 
 function meldenOeffnen() {
   const a = aktuelleAufgabe();
   if (!a) return;
   byId("meldenBox").hidden = false;
+  byId("meldenFehler").textContent = "Bitte einen Grund wählen oder eine Notiz schreiben.";
   byId("meldenFehler").hidden = true;
   byId("meldenNotiz").value = "";
   byId("meldenGruende").querySelectorAll("button").forEach((b) => {
@@ -804,6 +816,7 @@ function meldenSchliessen() {
   byId("meldenBox").hidden = true;
   byId("weiterBtn").hidden = false;    /* Feedback ist ja noch offen */
   byId("meldenBtn").hidden = false;
+  byId("meldenBtn").focus();           /* H6: Tastatur bleibt im Fluss */
 }
 
 function meldenAbbrechen() { meldenSchliessen(); }
@@ -820,7 +833,6 @@ function meldenSpeichernAktion() {
   const m = {
     datum: new Date().toISOString(),
     version: APP_VERSION,
-    kat: a.kat != null ? String(a.kat) : "",
     technikNr: a.nr,
     technikTitel: a.titel,
     stufe: a.stufe,
@@ -831,7 +843,12 @@ function meldenSpeichernAktion() {
     auswahl: gruende,
     notiz,
   };
-  meldungenSpeichern(RUNDE.meldeSpeichern(meldungenLaden(), m));
+  if (!meldungenSpeichern(RUNDE.meldeSpeichern(meldungenLaden(), m))) {
+    /* H2: voller Speicher — Dialog bleibt offen, Notiz geht nicht verloren */
+    byId("meldenFehler").textContent = "Speichern fehlgeschlagen — Browser-Speicher voll?";
+    byId("meldenFehler").hidden = false;
+    return;
+  }
   byId("meldenBtn").disabled = true;    /* je Aufgabe einmal melden */
   byId("meldenBtn").textContent = "Gemeldet ✓";
   meldenSchliessen();
@@ -1278,7 +1295,7 @@ document.addEventListener("keydown", (e) => {
   const a = aktuelleAufgabe();
   if (!a) return;
   const erlaubt = new Set(LAYOUTS[a.format] || LAYOUTS.int);
-  if (/^[0-9]$/.test(e.key)) taste(e.key);
+  if (/^[0-9]$/.test(e.key) && erlaubt.has(e.key)) taste(e.key);   /* Prüfer-Fund 4: Ja/Nein hat keine Tasten */
   else if (e.key === "Backspace") taste("⌫");
   else if (e.key === "Enter") { e.preventDefault(); taste("OK"); }
   else if ((e.key === "," || e.key === ".") && erlaubt.has(",")) taste(",");
@@ -1298,8 +1315,10 @@ let ersterBesuch = "serviceWorker" in navigator && location.protocol.startsWith(
 
 function neueVersionZeigen() {
   if (!neueVersionBereit) return;
-  /* Nie während einer Runde — der Hinweis kommt beim nächsten Bildschirmwechsel */
+  /* Nie während einer Runde; Spec M3: nur Startseite und Optionen */
   if (screens.practice.classList.contains("active")) return;
+  if (!screens.home.classList.contains("active") &&
+      !screens.einstellungen.classList.contains("active")) return;
   byId("updateHinweis").hidden = false;
 }
 
