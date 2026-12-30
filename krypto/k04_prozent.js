@@ -436,13 +436,21 @@ KRYPTO_KATS.push({
     {
       nr: 64, titel: "Natürliche Häufigkeiten", prio: 3,
       gen(stufe) {
-        const proz = wahle([0.5, 1, 2, 5, 10]);
-        const N = wahle([200, 2000, 20000, 100000]);
+        /* N5 (AUFTRAG 227): Stufen unterscheiden sich — „leicht" kleine
+           Fallzahlen und grobe Prozentsätze, „normal" 20.000 Fälle,
+           „schwer" 100.000 mit der größten Spanne. 10 % direkt als
+           Zehntel, nicht als Zehnfaches von 1 %. */
+        const N = stufe <= 1 ? wahle([200, 2000]) : stufe === 2 ? 20000 : 100000;
+        const proz = stufe <= 1 ? wahle([1, 5, 10, 20])
+          : stufe === 2 ? wahle([0.5, 1, 2, 5, 10, 25])
+          : wahle([0.5, 1, 2, 5, 10, 20, 25, 50]);
         const antw = Math.round(N * proz / 100);
         const schritte = [
           { text: `Erst 1 % von ${N} bilden: ${N} / 100 = ${N / 100}.`, nr: 64 },
         ];
-        if (proz === 0.5) {
+        if (proz === 10) {
+          schritte.push({ text: `10 % direkt als Zehntel: ${N} / 10 = ${antw}.` });
+        } else if (proz === 0.5) {
           schritte.push({ text: `0,5 % ist die Hälfte von 1 %: ${N / 100} / 2 = ${antw}.` });
         } else if (proz === 1) {
           schritte.push({ text: `Das ist schon 1 % — fertig.` });
@@ -629,16 +637,30 @@ KRYPTO_KATS.push({
     {
       nr: 70, titel: "Geometrische Wartezeit", prio: 3,
       gen(stufe) {
-        const p = wahle(stufe <= 2 ? [0.5, 0.25, 0.2, 0.1] : [0.05, 0.04, 0.02]);
-        const antw = +(1 / p).toFixed(1);
+        /* N5 (AUFTRAG 227): mehr als 4 Aufgaben — p steht abwechselnd
+           als Bruch 1/n und als Dezimalzahl in der frage, auf „schwer"
+           auch 3/20. */
+        const [bruch, dez] = stufe <= 2
+          ? wahle([["1/2", "0,5"], ["1/4", "0,25"], ["1/5", "0,2"], ["1/10", "0,1"]])
+          : wahle([["1/20", "0,05"], ["1/25", "0,04"], ["1/50", "0,02"], ["3/20", "0,15"]]);
+        const p = +dez.replace(",", ".");
+        /* N5-Nachtrag: auf 2 Nachkommastellen runden — bei 3/20 (0,15) ergibt
+           1 Nachkommastelle 6,7 und die unabhängige Nachrechnung (6,667)
+           springt darüber hinaus. Alle anderen p geben ganze oder exakte
+           Werte, die Rundung greift nur bei 0,15. */
+        const antw = +(1 / p).toFixed(2);
+        const alsBruch = Math.random() < 0.5;
         const schritte = [
           { text: `Merksatz: erwartete Wartezeit ist Eins durch p.`, nr: 70 },
-          { text: `Eins durch ${dezi(p)} — das sind im Mittel ${dezi(antw)} Versuche.` },
+          ...(alsBruch ? [{ text: `${bruch} = ${dez} — als Dezimalzahl.` }] : []),
+          { text: `Eins durch ${dez} — das sind im Mittel ${dezi(antw)}${antw !== 1 / p ? " (auf 2 Nachkommastellen gerundet)" : ""} Versuche.` },
           { text: `Ergebnis: ${dezi(antw)}` },
         ];
         const weg = schritte.map((s) => s.text).join(" ");
         return {
-          frage: `Erfolgs-W'keit ${dezi(p)} pro Versuch — erwartete Wartezeit bis zum ersten Erfolg?`,
+          frage: alsBruch
+            ? `Erfolgs-W'keit ${bruch} pro Versuch — erwartete Wartezeit bis zum ersten Erfolg?`
+            : `Erfolgs-W'keit ${dez} pro Versuch — erwartete Wartezeit bis zum ersten Erfolg?`,
           antwort: antw,
           format: "dec",
           weg,
