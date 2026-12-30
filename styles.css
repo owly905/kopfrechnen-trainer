@@ -549,3 +549,119 @@ details.lex-zeile summary {
 .u-pfeil { color: var(--gedimmt); text-align: center; }
 .station-detail { margin-top: 10px; }
 .station-detail details.lex-gruppe { margin-top: 0; }
+
+/* ---- P4: Drei Ebenen (ERKLAERUNGEN), Schild, Bild-Bausteine ---- */
+
+/* Ergebnisart-Schild: kleiner Rand-Kasten, Text trägt die Bedeutung
+   (Farbe nie allein) */
+.schild {
+  display: inline-block;
+  padding: 2px 8px;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  border: 1px solid var(--akzent2);
+  border-radius: 999px;
+  color: var(--akzent2);
+  background: rgba(129, 140, 248, 0.12);
+  white-space: nowrap;
+}
+.ekl-kopf { margin-bottom: 10px; }
+
+/* Ebene-1/2-Blöcke: kompakt, Stichwort gedimmt, Lesbarkeit bei 360 px */
+.ekl { margin-top: 4px; }
+.ekl-block { margin-top: 10px; line-height: 1.5; overflow-wrap: anywhere; }
+.ekl-stich { color: var(--gedimmt); font-weight: 700; }
+.ekl-block .ekl-stich { margin-right: 4px; }
+.ekl-liste { margin: 6px 0 0 20px; }
+.ekl-liste li { margin-top: 4px; }
+
+/* Beispiel: Formel stark, Gedanke klein daneben */
+.ekl-beispiel-schritte { margin: 6px 0 0 20px; }
+.ekl-beispiel-schritt { margin-top: 6px; line-height: 1.5; overflow-wrap: anywhere; }
+.ekl-formel { font-weight: 700; }
+.ekl-gedanke { display: block; font-size: 0.85rem; color: var(--gedimmt); }
+
+/* Aufpassen: falsch/richtig je Zeile; Zeichen + Farbe, nie Farbe allein */
+.ekl-falsch, .ekl-richtig {
+  margin-top: 6px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--rand);
+  overflow-wrap: anywhere;
+}
+.ekl-falsch { border-color: var(--falsch); text-decoration: line-through; }
+.ekl-falsch .ekl-zeichen { color: var(--falsch); font-weight: 700; text-decoration: none; display: inline-block; }
+.ekl-richtig { border-color: var(--ok); }
+.ekl-richtig .ekl-zeichen { color: var(--ok); font-weight: 700; }
+
+/* Merksatz hervorgehoben */
+.ekl-merksatz {
+  padding: 8px 10px;
+  border: 1px solid var(--akzent2);
+  border-radius: 10px;
+  background: rgba(129, 140, 248, 0.08);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.ekl-merksatz .ekl-stich { font-weight: 700; }
+
+/* Ebene 3: Beweis zugeklappt, summary mit Pfeil, nummerierte Liste */
+.ekl-beweis {
+  margin-top: 14px;
+  border: 1px solid var(--rand);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+.ekl-beweis > summary {
+  cursor: pointer;
+  color: var(--gedimmt);
+  font-weight: 600;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.ekl-beweis > summary::before {
+  content: "▸";
+  margin-right: 8px;
+  color: var(--gedimmt);
+}
+.ekl-beweis[open] > summary::before { content: "▾"; }
+.ekl-beweis[open] > summary { margin-bottom: 4px; }
+.ekl-beweis-liste { margin: 6px 0 0 20px; }
+.ekl-beweis-liste li { margin-top: 8px; line-height: 1.5; overflow-wrap: anywhere; }
+.ekl-grund { color: var(--gedimmt); font-size: 0.85rem; }
+.ekl-bedingungen-wo { margin-top: 10px; }
+.ekl-bedingung { font-weight: 600; }
+
+/* tex-Felder: fertiges LaTeX, als Block zentriert */
+.ekl-tex { display: block; margin: 6px 0; }
+.ekl-tex .katex-display { margin: 4px 0; text-align: center; }
+.ekl-tex .katex-display > .katex { text-align: center; }
+.ekl-tex code { display: block; text-align: center; overflow-wrap: anywhere; }
+
+/* Bild-Bausteine: Zahlenstrahl (statisch) und Kette (Schritte) —
+   skalierbar, Knöpfe groß genug, keine Animation */
+.bild {
+  margin: 10px 0;
+  border: 1px solid var(--rand);
+  border-radius: 12px;
+  padding: 10px 8px;
+  width: 100%;
+}
+.bild, .bild * { max-width: 100%; }
+.bild-zahlenstrahl { width: 100%; height: auto; display: block; }
+.bild-zahlenstrahl svg, .bild svg { max-width: 100%; height: auto; }
+.bild-schritte { display: block; }
+.bild-schritt[hidden] { display: none !important; }
+.bild-schritt { overflow-wrap: anywhere; }
+.bild-steuerung {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 8px;
+}
+.bild-btn { min-width: 44px; min-height: 44px; padding: 8px 12px; }
+.bild-zaehler { font-size: 0.9rem; color: var(--gedimmt); min-width: 3.2em; text-align: center; }
+.bild-satz { margin-top: 8px; font-size: 0.85rem; color: var(--gedimmt); text-align: center; }
+

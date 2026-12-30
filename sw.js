@@ -17,6 +17,7 @@ const DATEIEN = [
   "lernpfad.js",
   "stats.js",
   "karte.js",
+  "erklaerungen.js",
   "app.js",
   "manifest.webmanifest",
   "icons/icon-192.png",

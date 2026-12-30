@@ -124,7 +124,7 @@ const PRUEF = (() => {
       }
       if (s.startsWith("log₂", i)) { tokens.push({ t: "log", a: a0, b: i + 4 }); i += 4; continue; }
       if (z === "²" || z === "³") { tokens.push({ t: z, a: a0, b: a0 + 1 }); i++; continue; }
-      if ("+×·*/:^%()=≈≡⊕-".includes(z)) {
+      if ("+×·*/÷:^%()=≈≡⊕-".includes(z)) {
         if (z === ":") {
           const vor = s.slice(0, i).replace(/\s+$/, "");
           if (!/\d$/.test(vor)) { tokens.push({ t: "x", roh: ":", a: a0, b: a0 + 1 }); i++; continue; }
@@ -179,7 +179,7 @@ const PRUEF = (() => {
       while (i < bis) {
         const t = tokens[i];
         if (t.t === "×" || t.t === "·" || t.t === "*") { i++; v *= potenz(); }
-        else if (t.t === "/" || t.t === ":") {
+        else if (t.t === "/" || t.t === ":" || t.t === "÷") {
           i++;
           const d = potenz();
           if (d === 0) unlesbar("Division durch 0");
@@ -257,7 +257,7 @@ const PRUEF = (() => {
 
   function plausibel(t) {
     return t.t === "z" || t.t === "log" || t.t === "-" ||
-      "+×·*/:^%²³()⊕".includes(t.t) ||
+      "+×·*/÷:^%²³()⊕".includes(t.t) ||
       (t.t === "w" && (t.w === "AND" || t.w === "OR" || t.w.toLowerCase() === "von"));
   }
 
@@ -506,6 +506,7 @@ const PRUEF = (() => {
       "40/100 × 3/10 = 120/1000", "40/100 = 2/5", "3 × 4 + 5 = 17",
       "39 = 4 × 8 + 7", "1 = 5 × 8 − 39", "7 / 2 = 3,5", "480 : 2 = 240",
       "log₂(8) = 3", "15 ≡ 1 (mod 7)", "8 × 5 ≡ 1 (mod 39)",
+      "84 ÷ 7 = 12",
       "10 × 2 = 20 ≡ 6 (mod 7)", "1101 ⊕ 0111 = 1010",
       "1010 AND 0011 = 0010", "1001 OR 0110 = 1111", "33 ⊕ 9 = 40",
       "23,75 ≈ 23,8", "0,1 + 0,035 = 0,135",
@@ -518,6 +519,7 @@ const PRUEF = (() => {
       "40/100 × 3/10 = 120/100", "40/100 = 2/3", "3 × 4 + 5 = 16",
       "3 + 4 × 2 = 14", "39 = 4 × 8 + 6", "7 / 2 = 3,6", "480 : 2 = 241",
       "log₂(8) = 4", "15 ≡ 2 (mod 7)", "8 × 5 ≡ 2 (mod 39)",
+      "84 ÷ 7 = 11",
       "1101 ⊕ 0111 = 1011", "1010 AND 0011 = 1010", "1001 OR 0110 = 1001",
       "33 ⊕ 9 = 41", "1 + 1 = 10", "0,1 + 0,04 = 0,135", "5 ≈ 5",
       "Ergebnis 10,0.", "Rest 0,300 genau.", "148,40 bleibt.",
@@ -574,7 +576,7 @@ const PRUEF = (() => {
     "+": (x, y) => x + y,
     "-": (x, y) => x - y, "−": (x, y) => x - y,
     "×": (x, y) => x * y, "*": (x, y) => x * y, "·": (x, y) => x * y,
-    "/": (x, y) => (y === 0 ? NaN : x / y), ":": (x, y) => (y === 0 ? NaN : x / y),
+    "/": (x, y) => (y === 0 ? NaN : x / y), ":": (x, y) => (y === 0 ? NaN : x / y), "÷": (x, y) => (y === 0 ? NaN : x / y),
   };
   function pruefeBild(bild, nr) {
     const feld = `Schritt ${nr}: bild`;
@@ -681,6 +683,108 @@ const PRUEF = (() => {
       if (y < 6) return `b = ${m[2]} endet auf ${y} — mehr als 4 bis zum Zehner, Verschieben um ${10 - y} macht es schwerer`;
     }
     return null;
+  }
+
+  /* ---------- P4: erklaerungen.js — drei Ebenen nach Lexikon-Vorlage ----------
+     Struktur (Schild, Ebene 1/2/3), tex-Felder mit KaTeX, und ALLE
+     Zahlenbeispiele in den Texten: der Formel-Leser liest jede
+     Gleichung und formelPruefen rechnet sie nach. */
+  function erklPruefen(fehler) {
+    const SOLL = [1, 4, 34, 113, 117, 134];
+    const BEWEIS_NR = [113, 117, 134];
+    const ARTEN = { exakt: 1, naeherung: 1, schranke: 1, "ja-nein": 1, merkswert: 1 };
+    if (typeof ERKLAERUNGEN === "undefined") { fehler.push("ERKLAERUNGEN ist nicht geladen"); return 0; }
+    const schluessel = Object.keys(ERKLAERUNGEN).map(Number).sort((a, b) => a - b);
+    if (schluessel.join(",") !== SOLL.join(",")) {
+      fehler.push(`Schlüssel ${schluessel.join(", ")} statt ${SOLL.join(", ")}`);
+    }
+    let gleichungen = 0;
+
+    const stringSammeln = (x, ort, sammel) => {
+      if (typeof x === "string") { sammel.push({ s: x, ort }); return; }
+      if (Array.isArray(x)) { x.forEach((y, i) => stringSammeln(y, `${ort}[${i + 1}]`, sammel)); return; }
+      if (x && typeof x === "object") {
+        for (const k of Object.keys(x)) stringSammeln(x[k], `${ort}.${k}`, sammel);
+      }
+    };
+
+    for (const nr of SOLL) {
+      const e = ERKLAERUNGEN[nr];
+      if (!e || typeof e !== "object") { fehler.push(`Eintrag ${nr} fehlt`); continue; }
+      if (!ARTEN[e.art]) fehler.push(`Technik ${nr}: unbekannte art "${e.art}"`);
+      /* Bild-Bausteine: Zahlenstrahl bei 1/4/134, Kette bei 113 — nur dort Pflicht */
+      if ([1, 4, 113, 134].includes(nr) && (typeof e.bildHtml !== "string" || e.bildHtml.length < 10)) {
+        fehler.push(`Technik ${nr}: bildHtml fehlt (Bild-Baustein)`);
+      }
+
+      const e1 = e.e1;
+      if (!e1 || typeof e1 !== "object") fehler.push(`Technik ${nr}: Ebene 1 fehlt`);
+      else {
+        for (const f of ["idee", "erkennen", "merksatz"]) if (!e1[f]) fehler.push(`Technik ${nr}: Ebene 1.${f} leer`);
+        if (!Array.isArray(e1.beispiel) || !e1.beispiel.length) fehler.push(`Technik ${nr}: Ebene 1 Beispiel fehlt`);
+        else e1.beispiel.forEach((s, i) => {
+          if (!s || !s.schritt || !s.gedanke) fehler.push(`Technik ${nr}: Ebene 1 Beispiel Schritt ${i + 1} unvollständig`);
+        });
+        const ap = e1.aufpassen;
+        if (!ap || !ap.falsch || !ap.richtig) fehler.push(`Technik ${nr}: Ebene 1 Aufpassen unvollständig`);
+        else if (ap.falsch === ap.richtig) fehler.push(`Technik ${nr}: Aufpassen — falsch und richtig gleich`);
+      }
+
+      const e2 = e.e2;
+      if (!e2 || typeof e2 !== "object") fehler.push(`Technik ${nr}: Ebene 2 fehlt`);
+      else {
+        for (const f of ["regel", "bedingungen", "kontrolle"]) if (!e2[f]) fehler.push(`Technik ${nr}: Ebene 2.${f} leer`);
+        if (!e2.warum || !e2.warum.length) fehler.push(`Technik ${nr}: Ebene 2 „Warum“ leer`);
+        if ((e.art === "naeherung" || e.art === "schranke") && !e2.genau) {
+          fehler.push(`Technik ${nr}: art ${e.art}, aber Ebene 2 „Genau oder genähert“ fehlt`);
+        }
+      }
+
+      if (BEWEIS_NR.includes(nr)) {
+        const e3 = e.e3;
+        if (!e3 || typeof e3 !== "object") { fehler.push(`Technik ${nr}: Ebene 3 (Beweis) fehlt`); continue; }
+        for (const f of ["aussage", "idee"]) if (!e3[f]) fehler.push(`Technik ${nr}: Ebene 3.${f} leer`);
+        const n = Array.isArray(e3.beweis) ? e3.beweis.length : 0;
+        if (n < 3) fehler.push(`Technik ${nr}: Beweis nur ${n} Schritte`);
+        if (typeof katex === "undefined") fehler.push(`Technik ${nr}: KaTeX fehlt — tex-Felder nicht prüfbar`);
+        (e3.beweis || []).forEach((s, i) => {
+          if (s && s.tex) {
+            try { katex.renderToString(s.tex, { throwOnError: true, displayMode: true }); }
+            catch (err) {
+              fehler.push(`Technik ${nr}: Beweis Schritt ${i + 1} (tex) KaTeX-Fehler: ${String(err.message).slice(0, 120)}`);
+            }
+          } else if (!s || !s.schritt || !s.grund) {
+            fehler.push(`Technik ${nr}: Beweis Schritt ${i + 1} unvollständig (schritt+grund oder tex+grund)`);
+          }
+        });
+        const b = Array.isArray(e3.bedingungen) ? e3.bedingungen.length : 0;
+        if (b < 1) fehler.push(`Technik ${nr}: „Wo wird welche Bedingung benutzt?“ fehlt`);
+        else e3.bedingungen.forEach((bd) => {
+          if (!bd || !bd.bedingung || !(bd.schritt >= 1 && bd.schritt <= n)) {
+            fehler.push(`Technik ${nr}: Bedingung ohne gültige Schritt-Nummer`);
+          }
+        });
+      } else if (e.e3) {
+        fehler.push(`Technik ${nr}: Ebene 3 nicht vorgesehen (nur bei ${BEWEIS_NR.join(", ")})`);
+      }
+
+      /* Zahlenbeispiele: alle Text-Strings nachrechnen (tex-Felder ausgeschlossen) */
+      const texte = [];
+      stringSammeln(e, `T${nr}`, texte);
+      const lauf = texte.filter((x) => !x.ort.endsWith(".tex"));
+      let hier = 0;
+      for (const { s, ort } of lauf) {
+        formelPruefen(s).fehler.forEach((f) => fehler.push(`Technik ${nr} (${ort}): ${f}`));
+        try {
+          formelGleichungen(s).forEach((it) => {
+            if (it.art === "gleichung" && !it.unlesbar && it.wl != null && it.wr != null) hier++;
+          });
+        } catch { /* Zähler nur best effort */ }
+      }
+      if (hier < 1) fehler.push(`Technik ${nr}: keine nachrechenbare Zahlen-Gleichung im Text`);
+      gleichungen += hier;
+    }
+    return gleichungen;
   }
 
   function start(opts) {
@@ -896,6 +1000,18 @@ const PRUEF = (() => {
       }
     }
 
+    /* ---------- P4: erklaerungen.js (drei Ebenen) ---------- */
+    const erklFehler = [];
+    const erklGleichungen = erklPruefen(erklFehler);
+    erklFehler.forEach((detail) => {
+      const key = `ERKLAERUNGEN|${detail.slice(0, 80)}`;
+      const alt = gesehen.get(key);
+      if (alt) { alt.mal++; return; }
+      const e = { name: "ERKLAERUNGEN", stufe: 0, art: "Erkl", detail: String(detail).slice(0, 300), mal: 1 };
+      gesehen.set(key, e);
+      fehler.push(e);
+    });
+
     const kats = KRYPTO_KATS.map((k) => k.id);
     const fehlendeKats = ERWARTETE_KATS.filter((id) => !kats.includes(id));
     return {
@@ -909,6 +1025,7 @@ const PRUEF = (() => {
       schritteGeprueft,
       schritteTech: schritteTech.size,
       bildGeprueft,
+      erklGleichungen,
       unlesbar: { anzahl: unlesbarAnzahl, variabel: unlesbarVariabel, beispiele: unlesbarBeispiele },
       fehler,
       ladefehler,
@@ -927,6 +1044,9 @@ const PRUEF = (() => {
     L.push(`Unabhängig nachgerechnet: ${z(rep.nachgerechnet)} — nicht prüfbar: ${z(rep.nichtNachgerechnet)}`);
     L.push(`Schritte geprüft (fertige Stationen): ${z(rep.schritteGeprueft)} Aufgaben in ${rep.schritteTech} Techniken` +
       ` — bild nachgerechnet: ${z(rep.bildGeprueft)} Schritte`);
+    if (rep.erklGleichungen != null) {
+      L.push(`Erklärungen (P4): ${z(rep.erklGleichungen)} Zahlen-Gleichungen aus erklaerungen.js nachgerechnet`);
+    }
     if (rep.unlesbar && rep.unlesbar.anzahl > 0) {
       L.push(`Nicht lesbar (N1-Zählung, kein Fehler): ${z(rep.unlesbar.anzahl)}` +
         ` — davon Variablen-Gleichungen: ${z(rep.unlesbar.variabel)}`);

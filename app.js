@@ -401,14 +401,17 @@ function zeigeAufgabe() {
   byId("meldenBox").hidden = true;
 
   /* Lernkarte vor der ersten Aufgabe einer neuen Technik (nur Hauptteil):
-     Idee + vorgerechnetes Beispiel, „Verstanden" startet die Aufgabe. */
-  if (!state.wied.aktiv && a.lerneKarte && a.lernkarteHtml && !LERNPFAD.karteGesehen(a.nr)) {
+     Idee + vorgerechnetes Beispiel, „Verstanden" startet die Aufgabe.
+     P4: Mit ERKLAERUNGEN-Eintrag kommt Ebene 1 (ebene1Html) statt des
+     alten html-Felds; ohne Eintrag bleibt alles wie bisher. */
+  if (!state.wied.aktiv && a.lerneKarte && (erk(a.nr) || a.lernkarteHtml) &&
+      !LERNPFAD.karteGesehen(a.nr)) {
     const karte = byId("lernkarte");
     karte.innerHTML =
       `<h3>Neu: ${formelHtml(a.titel)}</h3>` +
-      `<div class="lernkarte-inhalt">${a.lernkarteHtml}</div>` +
+      `<div class="lernkarte-inhalt">${erk(a.nr) ? ebene1Html(a.nr) : a.lernkarteHtml}</div>` +
       `<button id="karteVerstanden" class="primary">Verstanden — Aufgabe starten</button>`;
-    /* Paket L: Idee + Beispiel (html-Feld) in-place umwandeln */
+    /* Paket L: Idee + Beispiel (html-Feld bzw. Ebene 1) in-place umwandeln */
     formelElement(karte.querySelector(".lernkarte-inhalt"));
     karte.hidden = false;
     byId("karteVerstanden").addEventListener("click", () => {
@@ -1207,6 +1210,14 @@ function lexZeileElement(tech) {
   d.dataset.prio = tech.prio;
   d.dataset.klasse = z.klasse;    /* für den Filter */
   d.dataset.theorie = theorie ? "1" : "";
+  /* P4: Mit ERKLAERUNGEN-Eintrag stehen die drei Ebenen im Detail
+     (das alte tech.html entfällt ganz) und das Ergebnisart-Schild steht
+     in der Zeile wie im Kopf des Details; ohne Eintrag wie bisher. */
+  const erkE = erk(tech.nr);
+  const inhalte = erkE
+    ? `<p class="ekl-kopf">${schildHtml(tech.nr)}</p>` +
+      ebene1Html(tech.nr) + ebene2Html(tech.nr) + ebene3Html(tech.nr)
+    : tech.html || "";
   d.innerHTML =
     `<summary>` +
       `<span class="lex-zeile-text">` +
@@ -1217,11 +1228,16 @@ function lexZeileElement(tech) {
         (theorie ? "" : `<span class="stern-prio">${"★".repeat(tech.prio)}</span>`) +
         `<span class="lex-zustand z-${z.klasse}" aria-hidden="true">${z.zeichen}</span>` +
         `<span class="unsichtbar-text">${escapen(z.text)}</span>` +
+        schildHtml(tech.nr) +
       `</span>` +
     `</summary>` +
     /* P3 Punkt 4: Kette vor dem Erklärungstext, immer sichtbar */
-    `<div class="trick-inhalt">${tech.gen ? KARTE.ketteHtml(tech.nr) : ""}${tech.html || ""}</div>`;
-  d.dataset.such = (tech.nr + " " + tech.titel + " " + tech.html).toLowerCase();
+    `<div class="trick-inhalt">${tech.gen ? KARTE.ketteHtml(tech.nr) : ""}${inhalte}</div>`;
+  /* Suche: P4 — die ERKLAERUNGEN-Texte flach dazu, sonst das html-Feld */
+  const erkTexte = [];
+  if (erkE) erkSuchText(erkE, erkTexte);
+  d.dataset.such = (tech.nr + " " + tech.titel + " " +
+    (erkE ? erkTexte.join(" ") : tech.html)).toLowerCase();
   lexikonInhaltKonvertieren(d);
   return d;
 }
@@ -1497,6 +1513,172 @@ function kartenKlick(e) {
 }
 byId("lexikon").addEventListener("click", kartenKlick);
 byId("progress").addEventListener("click", kartenKlick);
+
+/* ---------- P4: Drei Ebenen (ERKLAERUNGEN, erklaerungen.js) ---------- */
+
+/* Eintrag holen. erklaerungen.js fehlt (alter Cache) → null; alle
+   Renderer fällen dann auf das alte Verhalten zurück. */
+function erk(nr) {
+  return (typeof ERKLAERUNGEN !== "undefined" && ERKLAERUNGEN && ERKLAERUNGEN[nr]) || null;
+}
+
+/* Ergebnisart als kleines Schild; nur bei den Techniken mit Eintrag
+   (kein Eintrag → kein Schild). */
+const SCHILD_TEXT = {
+  exakt: "Exakt", naeherung: "Näherung", schranke: "Schranke",
+  "ja-nein": "Ja/Nein", merkswert: "Merkwert",
+};
+
+function schildHtml(nr) {
+  const e = erk(nr);
+  if (!e) return "";
+  return `<span class="schild">${escapen(SCHILD_TEXT[e.art] || e.art)}</span>`;
+}
+
+/* Ebene 1 — kompakt (Lernkarte, etwa 1 Minute). Textbausteine escapen
+   und als Text einsetzen; formelElement wandelt hinterher in-place
+   (Textnotation → KaTeX), gleich wie beim .trick-inhalt. bildHtml ist
+   fertiges HTML (erklaerungen.js) und kommt direkt unter der Idee. */
+function ebene1Html(nr) {
+  const e = erk(nr);
+  if (!e || !e.e1) return "";
+  const t = e.e1;
+  let h = `<div class="ekl">`;
+  if (t.idee) h += `<p class="ekl-block ekl-idee"><span class="ekl-stich">Idee:</span> ${escapen(t.idee)}</p>`;
+  if (e.bildHtml) h += e.bildHtml;
+  if (t.erkennen) h += `<p class="ekl-block ekl-erkennen"><span class="ekl-stich">Erkennen:</span> ${escapen(t.erkennen)}</p>`;
+  if (Array.isArray(t.beispiel) && t.beispiel.length) {
+    h += `<div class="ekl-block ekl-beispiel"><span class="ekl-stich">Beispiel:</span><ol class="ekl-beispiel-schritte">`;
+    t.beispiel.forEach((b) => {
+      h += `<li class="ekl-beispiel-schritt">` +
+        `<span class="ekl-formel">${escapen(String((b && b.schritt) || ""))}</span>` +
+        (b && b.gedanke ? ` <span class="ekl-gedanke">${escapen(b.gedanke)}</span>` : "") +
+        `</li>`;
+    });
+    h += `</ol></div>`;
+  }
+  if (t.aufpassen) {
+    h += `<div class="ekl-block ekl-aufpassen"><span class="ekl-stich">Aufpassen:</span>` +
+      `<p class="ekl-falsch"><span class="ekl-zeichen" aria-hidden="true">✗</span> ${escapen(t.aufpassen.falsch || "")}</p>` +
+      `<p class="ekl-richtig"><span class="ekl-zeichen" aria-hidden="true">✓</span> ${escapen(t.aufpassen.richtig || "")}</p></div>`;
+  }
+  if (t.merksatz) h += `<p class="ekl-block ekl-merksatz"><span class="ekl-stich">Merksatz:</span> ${escapen(t.merksatz)}</p>`;
+  return h + `</div>`;
+}
+
+/* Ebene 2 — Begründen. Fehlende optionale Felder bleiben weg. */
+function eklListe(items) {
+  if (!Array.isArray(items) || !items.length) return "";
+  return `<ul class="ekl-liste">` +
+    items.map((s) => `<li>${escapen(String(s))}</li>`).join("") + `</ul>`;
+}
+
+function ebene2Html(nr) {
+  const e = erk(nr);
+  if (!e || !e.e2) return "";
+  const t = e.e2;
+  let h = `<div class="ekl ekl-e2">`;
+  if (t.regel) h += `<p class="ekl-block ekl-regel"><span class="ekl-stich">Regel:</span> ${escapen(t.regel)}</p>`;
+  const warum = eklListe(t.warum);
+  if (warum) h += `<div class="ekl-block ekl-warum"><span class="ekl-stich">Warum gilt sie?</span>${warum}</div>`;
+  if (t.bedingungen) h += `<p class="ekl-block ekl-bedingungen"><span class="ekl-stich">Bedingungen:</span> ${escapen(t.bedingungen)}</p>`;
+  if ((e.art === "naeherung" || e.art === "schranke") && t.genau) {
+    h += `<div class="ekl-block ekl-genau"><span class="ekl-stich">Genau oder genähert?</span> ${escapen(t.genau)}</div>`;
+  }
+  if (t.sonderfaelle) h += `<p class="ekl-block ekl-sonderfaelle"><span class="ekl-stich">Sonderfälle:</span> ${escapen(t.sonderfaelle)}</p>`;
+  if (t.grenzen) h += `<p class="ekl-block ekl-grenzen"><span class="ekl-stich">Grenzen:</span> ${escapen(t.grenzen)}</p>`;
+  if (t.kontrolle) h += `<p class="ekl-block ekl-kontrolle"><span class="ekl-stich">Kontrolle:</span> ${escapen(t.kontrolle)}</p>`;
+  if (t.kryptografie) h += `<p class="ekl-block ekl-krypto"><span class="ekl-stich">Kryptografie:</span> ${escapen(t.kryptografie)}</p>`;
+  return h + `</div>`;
+}
+
+/* tex-Felder (fertiges LaTeX) NUR per KaTeX — nie durch formelElement,
+   das würde das LaTeX selbst als Textnotation anfassen. Fehlschlag →
+   roher Text in <code>, nie eine leere Anzeige. */
+function eklTexHtml(tex) {
+  let innen = "";
+  try {
+    if (typeof katex !== "undefined" && katex && typeof katex.renderToString === "function") {
+      innen = katex.renderToString(tex, { throwOnError: true, strict: false, displayMode: true });
+    }
+  } catch (e) { /* fällt auf den rohen Text zurück */ }
+  return `<span class="ekl-tex">${innen || `<code>${escapen(tex)}</code>`}</span>`;
+}
+
+/* Ebene 3 — Beweisen, als details ZUGEKLAPPT (nur 113, 117, 134). */
+function ebene3Html(nr) {
+  const e = erk(nr);
+  if (!e || !e.e3) return "";
+  const t = e.e3;
+  let h = `<details class="ekl-beweis">` +
+    `<summary>Warum das gilt — Beweis (aufklappen)</summary>` +
+    `<div class="ekl-beweis-inhalt">`;
+  if (t.aussage) h += `<p class="ekl-block ekl-aussage"><span class="ekl-stich">Aussage:</span> ${escapen(t.aussage)}</p>`;
+  if (t.idee) h += `<p class="ekl-block ekl-beweis-idee"><span class="ekl-stich">Beweisidee:</span> ${escapen(t.idee)}</p>`;
+  if (Array.isArray(t.beweis) && t.beweis.length) {
+    h += `<ol class="ekl-beweis-liste">`;
+    t.beweis.forEach((s) => {
+      if (!s) return;
+      const kern = s.tex != null && s.tex !== ""
+        ? eklTexHtml(s.tex)
+        : escapen(String(s.schritt || ""));
+      h += `<li>${kern}` +
+        (s.grund ? ` <span class="ekl-grund">— ${escapen(String(s.grund))}</span>` : "") +
+        `</li>`;
+    });
+    h += `</ol>`;
+  }
+  if (Array.isArray(t.bedingungen) && t.bedingungen.length) {
+    h += `<div class="ekl-block ekl-bedingungen-wo">` +
+      `<span class="ekl-stich">Wo wird welche Bedingung benutzt?</span><ul class="ekl-liste">` +
+      t.bedingungen.map((b) =>
+        `<li><span class="ekl-bedingung">${escapen(String((b && b.bedingung) || ""))}</span>` +
+        (b && b.schritt != null && b.schritt !== "" ? ` → Schritt ${escapen(String(b.schritt))}` : "") +
+        `</li>`).join("") +
+      `</ul></div>`;
+  }
+  if (t.zahlenbeispiel) h += `<p class="ekl-block ekl-zahlenbeispiel"><span class="ekl-stich">Am Zahlenbeispiel:</span> ${escapen(t.zahlenbeispiel)}</p>`;
+  if (t.folgerungen) h += `<p class="ekl-block ekl-folgerungen"><span class="ekl-stich">Folgerungen:</span> ${escapen(t.folgerungen)}</p>`;
+  return h + `</div></details>`;
+}
+
+/* Suche: ERKLAERUNGEN-Texte flach als String (bildHtml ausgenommen). */
+function erkSuchText(wert, out) {
+  if (wert == null) return;
+  if (typeof wert === "string") { out.push(wert); return; }
+  if (Array.isArray(wert)) { wert.forEach((w) => erkSuchText(w, out)); return; }
+  if (typeof wert === "object") {
+    for (const k in wert) {
+      if (k === "bildHtml") continue;
+      erkSuchText(wert[k], out);
+    }
+    return;
+  }
+  out.push(String(wert));
+}
+
+/* P4 Punkt 5: Bild-Bausteine — die Kette (bei 113) wechselt Schritte
+   mit „Weiter"/„Zurück" (genau einer sichtbar; „Weiter" am letzten
+   bleibt, „Zurück" am ersten ebenfalls), der Zähler zeigt k/n.
+   Ereignis-Ausbreitung, gilt in Lernkarte und Lexikon. Keine
+   Animation, also funktioniert es auch bei „Bewegung reduzieren";
+   der Zahlenstrahl ist statisch und braucht keinen Code. */
+document.addEventListener("click", (e) => {
+  const b = e.target.closest(".bild-btn[data-bild-richtung]");
+  if (!b) return;
+  const bild = b.closest(".bild");
+  if (!bild) return;
+  const schritte = bild.querySelectorAll(".bild-schritt[data-bildschritt]");
+  if (!schritte.length) return;
+  let sichtbar = 0;
+  schritte.forEach((s, i) => { if (!s.hidden) sichtbar = i; });
+  sichtbar = b.dataset.bildRichtung === "zurueck"
+    ? Math.max(0, sichtbar - 1)
+    : Math.min(schritte.length - 1, sichtbar + 1);
+  schritte.forEach((s, i) => { s.hidden = i !== sichtbar; });
+  const z = bild.querySelector(".bild-zaehler");
+  if (z) z.textContent = (sichtbar + 1) + "/" + schritte.length;
+});
 
 /* ---------- Einstellungen ---------- */
 
