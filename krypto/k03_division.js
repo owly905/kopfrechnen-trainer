@@ -625,7 +625,13 @@ KRYPTO_KATS.push({
       gen(stufe) {
         /* Kehrbruch-Weg: zweiter Bruch umdrehen, dann Zähler und Nenner
            getrennt multiplizieren, zuletzt kürzen. */
-        const a = ri(2, stufe <= 2 ? 9 : 15), b = ri(2, 9), c = ri(2, 9), d = ri(2, stufe <= 2 ? 9 : 15);
+        /* N5: keine trivialen Brüche — Zähler nie gleich Nenner in einem
+           der beteiligten Brüche (kein 2/2, kein 8/8) und Produktbruch nie
+           1/1 (a·d = b·c); sonst neu ziehen. */
+        let a, b, c, d;
+        do {
+          a = ri(2, stufe <= 2 ? 9 : 15); b = ri(2, 9); c = ri(2, 9); d = ri(2, stufe <= 2 ? 9 : 15);
+        } while (a === b || c === d || a * d === b * c);
         const [az, an] = kuerze(a * d, b * c);
         const gek = az !== a * d || an !== b * c;
         return {
@@ -760,8 +766,13 @@ KRYPTO_KATS.push({
     {
       nr: 51, titel: "Periodische Dezimalzahlen", prio: 2,
       gen(stufe) {
-        const len = stufe <= 1 ? 1 : 2;
-        let ziffern = len === 1 ? String(ri(1, 8)) : String(ri(11, 98)); /* nie 9 bzw. 99 */
+        /* N5: „leicht“ über 8 verschiedene Aufgaben — neben dem Nenner 9
+           (einstellige Periode 1 bis 8) auch der Nenner 99 mit
+           gleiche-Ziffern-Perioden 11, 22, … 88 (11/99 = 1/9 und so fort). */
+        const len = stufe <= 1 ? (Math.random() < 0.6 ? 1 : 2) : 2;
+        let ziffern = stufe <= 1
+          ? (len === 1 ? String(ri(1, 8)) : String(ri(1, 8) * 11))
+          : String(ri(11, 98)); /* nie 9 bzw. 99 */
         if (stufe === 3) {
           /* NACHT: zwei verschiedene Ziffern, Mehrheit kürzbar (3 von 4) */
           while (ziffern[0] === ziffern[1]) ziffern = String(ri(11, 98));

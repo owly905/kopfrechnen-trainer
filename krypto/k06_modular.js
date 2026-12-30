@@ -158,23 +158,21 @@ KRYPTO_KATS.push({
       nr: 101, titel: "Modulare Subtraktion", prio: 3,
       gen(stufe) {
         const m = stufe <= 1 ? ri(7, 12) : stufe === 2 ? ri(13, 19) : ri(20, 31);
-        let a = ri(0, m - 1), b = ri(0, m - 1);
-        if (a === b) b = (b + 1) % m;
+        /* N5: kein Operand ≡ 0 — beide Reste ab 1 ziehen (und
+           verschieden), dann steht nie „− 0“ in den Schritten. */
+        let a = ri(1, m - 1), b = ri(1, m - 1);
+        while (b === a) b = ri(1, m - 1);
         const d = a - b, r = mod(d, m);
         /* NACHT: Differenz in positiver Richtung rechnen; fällt sie
            negativ aus, einmal m abziehen statt addieren. */
         const schritte = d >= 0
           ? [
-              b === 0
-                ? { text: `Nichts abziehen — ${a} bleibt.`, nr: 101 }
-                : { text: `${a} − ${b} = ${d}.`, nr: 101 },
+              { text: `${a} − ${b} = ${d}.`, nr: 101 },
               { text: `Im Bereich 0 bis ${m - 1} — fertig.` },
               { text: `Ergebnis: ${d}` },
             ]
           : [
-              a === 0
-                ? { text: `Nichts abzuziehen — ${b} bleibt, die Differenz fällt negativ aus.`, nr: 101 }
-                : { text: `${b} − ${a} = ${-d} — die Differenz fällt negativ aus.`, nr: 101 },
+              { text: `${b} − ${a} = ${-d} — die Differenz fällt negativ aus.`, nr: 101 },
               { text: `${m} − ${-d} = ${r} — der Rest.` },
               { text: `Ergebnis: ${r}` },
             ];
@@ -425,20 +423,32 @@ KRYPTO_KATS.push({
       nr: 108, titel: "Modulo Zweierpotenz", prio: 3,
       gen(stufe) {
         const k = stufe <= 1 ? ri(2, 3) : stufe === 2 ? ri(3, 5) : ri(5, 7);
-        const n = ri(2 ** k + 1, 2 ** (k + 4));
-        const r = n % 2 ** k;
-        const schritte = [
-          { text: `${n} binär: ${inBin(n)}.`, nr: 108 },
-          { text: `Letzte ${k} Bit${k > 1 ? "s" : ""}: ${inBin(r, k)} — als Zahl ${r}.` },
-          { text: `Ergebnis: ${r}` },
-        ];
+        const m = 2 ** k;
+        /* N5: n mindestens doppelt so gross wie der Modul (n ≥ 2·m), sonst
+           neu ziehen; Vielfache von m ausgeschlossen (Rest 0 wäre trivial).
+           Der Weg ist das Abziehen von Zweierpotenzen — Bits nur in der
+           Erklärung. */
+        let n;
+        do { n = ri(2 * m + 1, 2 ** (k + 4)); } while (n % m === 0);
+        let x = n;
+        const schritte = [];
+        while (x >= m) {
+          const p = 2 ** Math.floor(Math.log2(x));
+          schritte.push(schritte.length === 0
+            ? { text: `Größte Zweierpotenz unter ${x} — ${p} — abziehen: ${x} − ${p} = ${x - p}.`, nr: 108 }
+            : { text: `Weiter mit ${p} — ${x} − ${p} = ${x - p}.` });
+          x -= p;
+        }
+        schritte.push({ text: `${x} liegt unter ${m} — der Rest.` });
+        schritte.push({ text: `Ergebnis: ${x}` });
         const weg = schritte.map((s) => s.text).join(" ");
         return {
-          frage: `${n} mod ${2 ** k}`,
-          antwort: r,
+          frage: `${n} mod ${m}`,
+          antwort: x,
           format: "int",
           weg,
           html: `<p>${weg}</p>
+            <p><b>Warum das Abziehen genügt:</b> Jede abgezogene Zweierpotenz ab ${m} ist ein Vielfaches von ${m} — die letzten ${k} Bits ändern sich nicht.</p>
             <p><b>Sonderfall:</b> n mod 2^k ist n AND (2^k − 1) — Bitmaske statt Division (Technik 183).</p>`,
           schritte,
         };

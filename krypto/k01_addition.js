@@ -387,7 +387,7 @@ KRYPTO_KATS.push({
             <p><b>Sonderfall:</b> Dieselbe Ergänzung brauchst du bei „1 − Wahrscheinlichkeit“
             (Technik 58) — dort heißt sie Gegenwahrscheinlichkeit.</p>`,
           schritte: [
-            { text: `Von ${dezi(+(b.toFixed(stellen)))} bis zur 1 fehlt wenig — ergänze jede Ziffer auf 9 und die letzte auf 10.`, nr: 10 },
+            { text: `Von ${dezi(+(b.toFixed(stellen)))} bis zur 1 fehlt ${dezi(antw)} — ergänze jede Ziffer auf 9 und die letzte auf 10.`, nr: 10 },
             { text: `${dezi(+(b.toFixed(stellen)))} + ${dezi(antw)} = 1.` },
             { text: `Ergebnis: ${dezi(antw)}` },
           ],

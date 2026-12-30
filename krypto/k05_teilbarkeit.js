@@ -453,45 +453,44 @@ KRYPTO_KATS.push({
     {
       nr: 88, titel: "Primzahltest bis zur Wurzel", prio: 3,
       gen(stufe) {
-        const ja = Math.random() < 0.5;
-        let n;
-        if (ja) {
-          /* unter 11 ist der Test hinfällig — S1/S2 nur Werte ≥ 11 */
-          n = wahle(stufe <= 2
-            ? PRIM_BIS_100.filter((v) => v >= 11)
-            : [101, 103, 107, 109, 113, 127, 131, 137, 139, 149, 151, 157, 163, 167, 173, 179, 181, 191, 193, 197, 199]);
-        } else {
-          const a = wahle([3, 7]);
-          /* b ungerade und nicht durch 5 — sonst läge der Treffer
-             schon bei 2 bzw. 5 und die Kette wäre wertlos */
-          let b;
-          do { b = ri(11, 31); } while (b % 2 === 0 || b % 5 === 0);
-          n = a * b;
-        }
-        /* kleinster Teiler aus der Testreihe 2, 3, 5, 7, 11, 13 */
+        /* AUFTRAG N5: Werträume verbreitern — leicht bis 60, normal bis
+           170, schwer bis 400 (dort teilen auch 17 und 19). */
+        const grenze = stufe <= 1 ? 60 : stufe === 2 ? 170 : 400;
+        const reihe = [];
+        for (let t = 2; t * t <= grenze; t++) if (istPrim(t)) reihe.push(t);
+        let ja, n;
+        do {
+          ja = Math.random() < 0.5;
+          if (ja) {
+            n = primZufall(11, grenze);
+          } else {
+            /* Kleinster Primteiler p aus der Reihe (ohne 2 — gerade
+               Zahlen verraten sich sofort), u ohne Primteiler < p, damit
+               p wirklich der kleinste Teiler ist und die Probe bei p endet.
+               u darf selbst zusammengesetzt sein (z. B. 3 × 15 = 45). */
+            const p = wahle(reihe.filter((t) => t > 2));
+            const us = [];
+            for (let u = p; p * u <= grenze; u++) {
+              let ok = true;
+              for (let t = 2; t < p; t++) if (u % t === 0) { ok = false; break; }
+              if (ok) us.push(u);
+            }
+            n = p * wahle(us);
+          }
+        } while (n < 11);
+        /* N5: im ersten Schritt nur die nötigen Teiler — bis zur Wurzel:
+           bei 33 sind das 2, 3, 5 (Wurzel ≈ 5,7), nicht 13. */
+        const wN = Math.floor(Math.sqrt(n));
+        const kandidaten = reihe.filter((t) => t <= wN);
+        const schritte = [{ text: `Prüfung bis zur Wurzel: Wurzel aus ${n} liegt bei etwa ${wN} — teste ${kandidaten.join(", ")}.`, nr: 88 }];
         let teiler = null;
-        for (const t of [2, 3, 5, 7, 11, 13]) {
-          if (t * t > n) break;
+        for (const t of kandidaten) {
           if (n % t === 0) { teiler = t; break; }
-        }
-        const w = Math.floor(Math.sqrt(n));
-        const schritte = [{ text: `Prüfung bis zur Wurzel: Wurzel aus ${n} liegt bei etwa ${w} — teste 2, 3, 5, 7, 11, 13 der Reihe nach.`, nr: 88 }];
-        for (const t of [2, 3, 5, 7, 11, 13]) {
-          if (t * t > n) break;
-          if (teiler !== null && t > teiler) break;
-          if (teiler === t) {
-            schritte.push({ text: `${n} / ${t} = ${n / t} — geht glatt auf.` });
-            break;
-          }
-          if (t === 2) schritte.push({ text: `${n} ist ungerade — 2 passt nicht.` });
-          else if (t === 5) schritte.push({ text: `Endziffer ${n % 10} — 5 passt nicht.` });
-          else {
-            const q = Math.floor(n / t);
-            schritte.push({ text: `${t} × ${q} = ${t * q}, ${n} − ${t * q} = ${n % t}, Rest ${n % t}.` });
-          }
+          const q = Math.floor(n / t);
+          schritte.push({ text: `${t} × ${q} = ${t * q}, ${n} − ${t * q} = ${n % t}, Rest ${n % t}.` });
         }
         schritte.push(ja
-          ? { text: `Ja — kein Teiler bis etwa ${w} gefunden.` }
+          ? { text: `Ja — kein Teiler bis etwa ${wN} gefunden.` }
           : { text: `Nein — ${n} = ${teiler} × ${n / teiler}.` });
         const weg = schritte.map((s) => s.text).join(" ");
         return {
@@ -701,27 +700,29 @@ KRYPTO_KATS.push({
       gen(stufe) {
         const grenze = stufe <= 1 ? 99 : 299;
         const pool = stufe <= 1 ? [2, 3, 5, 7] : [2, 3, 5, 7, 11, 13];
-        let ja, g, X, Y;
-        do {
-          ja = Math.random() < 0.5;
-          if (ja) {
-            /* Ja: die kleinere Zahl konstruktiv zerlegbar, Y trifft
-               keinen ihrer Primteiler. */
-            const k = stufe <= 1 ? 2 : stufe === 2 ? ri(2, 3) : 3;
+        /* AUFTRAG N5: Antwort zuerst ziehen (~50 %) und das Paar passend
+           dazu konstruieren — kein Nachziehen über die Gesamtbedingung,
+           damit der teilerfremd-Anteil wirklich die Hälfte bleibt. */
+        const ja = Math.random() < 0.5;
+        let X, Y, g = null;
+        if (ja) {
+          /* Ja: kleinere Zahl aus Pool-Primen, Y > X und echt teilerfremd
+             (ggT 1 — neu ziehen, bis Y passt). */
+          const k = stufe <= 1 ? 2 : stufe === 2 ? ri(2, 3) : 3;
+          do {
             X = 1;
             for (let i = 0; i < k; i++) X *= wahle(pool);
-            Y = ri(2, grenze);
-          } else {
-            /* Nein: gemeinsamer Primfaktor g steckt in beiden Zahlen. */
-            g = wahle([2, 3, 5, 7]);
-            const umax = Math.floor(grenze / g);
-            let u = ri(2, umax), w = ri(2, umax);
-            while (w === u) w = ri(2, umax);
-            X = g * u; Y = g * w;
-            if (Y < X) [X, Y] = [Y, X];
-          }
-        } while (X > grenze || Y <= X ||
-          (ja && pool.some((p) => X % p === 0 && Y % p === 0)));
+          } while (X >= grenze);
+          do { Y = ri(X + 1, grenze); } while (ggT(X, Y) !== 1);
+        } else {
+          /* Nein: gemeinsamer Primfaktor g steckt in beiden Zahlen. */
+          g = wahle([2, 3, 5, 7]);
+          const umax = Math.floor(grenze / g);
+          let u = ri(2, umax), w = ri(2, umax);
+          while (w === u) w = ri(2, umax);
+          X = g * u; Y = g * w;
+          if (Y < X) [X, Y] = [Y, X];
+        }
         /* Immer die kleinere Zahl X zerlegen (wie Technik 86). */
         const teilungen = [];
         let rest = X;
@@ -732,13 +733,18 @@ KRYPTO_KATS.push({
         const primes = [...new Set(teilungen.map((t) => t.p))];
         if (!primes.includes(rest)) primes.push(rest);
         const teilTexte = teilungen.map((t) => `${t.von} / ${t.p} = ${t.nach}`);
-        const pruef = primes.map((p) => {
+        /* N5: beim ersten gemeinsamen Teiler aufhören — weitere Proben
+           sind für die Antwort wertlos. */
+        const pruef = [];
+        let treffer = null;
+        for (const p of primes) {
           const q = Math.floor(Y / p), pq = p * q, r = Y % p;
-          return `${p} × ${q} = ${pq}, ${Y} − ${pq} = ${r}, Rest ${r} — ${r === 0 ? "geht auf" : "geht nicht auf"}`;
-        });
+          pruef.push(`${p} × ${q} = ${pq}, ${Y} − ${pq} = ${r}, Rest ${r} — ${r === 0 ? "geht auf" : "geht nicht auf"}`);
+          if (r === 0) { treffer = p; break; }
+        }
         const schluss = ja
-          ? `Ja — ${X} und ${Y} teilen keinen Primfaktor, also teilerfremd.`
-          : `Nein — ${g} teilt beide, also nicht teilerfremd.`;
+          ? `Ja — keiner der Primteiler teilt ${Y}, also teilerfremd.`
+          : `Nein — ${treffer} teilt beide, also nicht teilerfremd.`;
         const schritte = [{ text: `Kleinere Zahl zuerst: ${X} zerlegen.`, nr: 93 }];
         for (let i = 0; i < teilTexte.length; i += 2) schritte.push({ text: teilTexte.slice(i, i + 2).join(", ") });
         schritte.push({ text: `${rest} ist prim.` });
@@ -749,10 +755,10 @@ KRYPTO_KATS.push({
           antwort: ja,
           format: "bool",
           weg: `Kleinere Zahl zuerst: ${X} zerlegen: ${teilTexte.join(", ")}, ${rest} ist prim — ` +
-            `Primteiler ${primes.join(", ")} an ${Y} prüfen: ${pruef.join("; ")}. ${schluss}`,
+            `Primteiler ${primes.join(", ")} an ${Y} prüfen, bis der erste passt: ${pruef.join("; ")}. ${schluss}`,
           html: `<p>${X} zerlegen (${teilTexte.join(", ")}, ${rest} ist prim); Primteiler: ${primes.join(", ")}.
-            Jeden an ${Y} prüfen: ${pruef.join("; ")}.
-            ${ja ? "Keiner geht auf — teilerfremd." : `${g} geht auf — nicht teilerfremd.`}
+            Jeden an ${Y} prüfen, bis der erste passt — dann fertig: ${pruef.join("; ")}.
+            ${ja ? "Keiner geht auf — teilerfremd." : `${treffer} geht auf — nicht teilerfremd, keine weiteren Proben nötig.`}
             (Euklid mit beiden Zahlen führt zum selben Ergebnis.)</p>
             <p><b>Sonderfall:</b> In der Krypto die Voraussetzung für Inverse mod n (Technik 114): teilerfremd ⇔ invertierbar.</p>`,
           schritte,
