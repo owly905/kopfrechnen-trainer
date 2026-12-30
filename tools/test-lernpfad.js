@@ -482,6 +482,7 @@ function start() {
       let maxPause = 0, maxOffen = 0, maxStation = 0;
       const stationMarks = {};
       let runde = 0, fertig = false, stationFehler = 0, bremseFehler = 0, kurzAb5 = 0;
+      let gesamt = 0, aufStation1 = null;   /* T4.2: Aufgaben-Zähler */
       /* T2/T4: der neue Stufenaufstieg (8 Punkte je Stufe) macht den
          Lernpfad gewollt viel länger als früher — Obergrenze von 300 auf
          2500 Runden erhöht; die niedrigen Quoten laufen bewusst bis zum
@@ -508,6 +509,11 @@ function start() {
           STATS.aktualisieren(p.key, ok, 1);
           LERNPFAD.nachAntwort(p.nr, p.key);
         });
+        gesamt += picks.length;
+        if (aufStation1 == null &&
+            LERNPFAD_STATIONEN[0].tech.every((nr) => LERNPFAD.istGeschafft(nr))) {
+          aufStation1 = gesamt;   /* T4.2: Aufgaben bis Station 1 komplett */
+        }
         const initialeNeu = [...new Set(picks.filter((p) => p.grund === "neu").map((p) => p.nr))];
         if (initialeNeu.length > 2) bremseFehler++;
         let st = 0;
@@ -529,7 +535,7 @@ function start() {
         quote: `${Math.round(quote * 100)} %`, laenge, seed,
         fertig: fertig ? "ja" : "nein", station: maxStation + 1,
         stationen: [50, 100, 250, 500, 1000].map((m) => stationMarks[m] == null ? "✓" : stationMarks[m]),
-        maxOffen, maxPause,
+        maxOffen, maxPause, station1: aufStation1, aufgaben: gesamt,
       };
     }
 
@@ -544,7 +550,8 @@ function start() {
     ergebnisse.forEach((e) =>
       console.log(`  Lerner ${e.quote}${e.seed ? ` · Seed ${e.seed}` : ""} · Länge ${e.laenge} — fertig ${e.fertig}, ` +
         `Station ${e.station} · Stationen: ${e.stationen.join("/")} · max. offen (nie geschafft): ${e.maxOffen} · ` +
-        `max. Wiederholungspause: ${e.maxPause} Runden`));
+        `max. Wiederholungspause: ${e.maxPause} Runden · Aufgaben bis Station 1: ` +
+        `${e.station1 == null ? "nicht geschafft" : e.station1} · Aufgaben gesamt: ${e.aufgaben}`));
   });
 
   /* ---------- 14) Export/Import/Reset mit Lernpfad ---------- */
@@ -683,6 +690,107 @@ function start() {
     const ex = JSON.parse(STATS.exportieren()).lernpfad;
     wahr(Array.isArray(ex.geschafft) && ex.geschafft.includes(1) && ex.geschafft.includes(5),
       "geschafft im Export");
+  });
+
+  /* ---------- 18) T4.1 Schwere-Leiter ---------- */
+  pruef("T4.1: mittlere Schwere steigt über die Drittel und fällt nie deutlich je Stufe — Ausnahmen mit Grund", () => {
+    frisch();
+    /* Ausnahmen (T4.1): Techniken mit fester Form — die Schwere-Heuristik
+       (Schritte × 3 + Stellen × 2 + Antwortlänge) sieht bei konstantem
+       Ablauf kaum einen Unterschied zwischen den Drittel-Pools. Für sie
+       gilt nur: nie deutlich FALLEN (d3 ≥ d1 und je Stufe ≥ 75 %). */
+    const AUSNAHMEN = {
+      6: "Ergänzen durch Hochzählen: immer 5 Schritte, zweistellige Zahlen — der Zehnerübergang, der sg3 schwer macht, ist nicht messbar",
+      61: "Wahrscheinlichkeiten: Dezimalzahlen immer 0,xx, feste Schritte — Heuristik sieht keinen Unterschied",
+      68: "Union Bound: dieselbe Festform mit 0,xx-Zahlen wie T61",
+      73: "Sicherheitsvorteil: Textaufgabe mit 0,xx-Zahlen, feste 3 Schritte",
+      99: "Negative Repräsentanten: kleine Zahlen mit festem Wortlaut, sg2/sg3 ziehen aus derselben kleinen Menge",
+      109: "Stellenweise mod: immer 6-stellig mod einstellig, Antwort 1 Ziffer — konstante Schwere",
+      119: "Kleine Quadratzahlen: reiner Abruf (2 Schritte), konstant klein",
+      120: "Quadrieren durch Zerlegung: feste 4 Schritte; die Zahlengröße bewegt die Messung kaum",
+      178: "Bitrotation: Binärziffern zählen als 1 Stelle; nur die 8-Bit-Variante hebt sich messbar",
+      216: "Punktordnung bestimmen: feste kleine Aufgabenmenge, sg2 und sg3 teilen dieselbe Form",
+    };
+    const ZIEHE = 12;
+    const rueck = [];
+    LP_REIHENFOLGE.forEach((nr) => {
+      const t = LP_TECHNIKEN[nr];
+      const ms = SCHWIERIGKEIT.messung(t.gen, nr, ZIEHE);
+      /* hart: kein Stufen-Fall über 25 % — gilt für ALLE Techniken */
+      for (let k = 1; k < 9; k++) {
+        if (ms[k - 1] > 0 && ms[k] != null && ms[k] < ms[k - 1] * 0.75) {
+          rueck.push(`T${nr} fällt von Stufe ${k} (${ms[k - 1]}) auf Stufe ${k + 1} (${ms[k]})`);
+        }
+      }
+      const d1 = (ms[0] + ms[1] + ms[2]) / 3, d2 = (ms[3] + ms[4] + ms[5]) / 3, d3 = (ms[6] + ms[7] + ms[8]) / 3;
+      if (AUSNAHMEN[nr]) {
+        /* flach erlaubt, aber nie ein Gesamtfall */
+        wahr(d3 >= d1, `T${nr} (Ausnahme: ${AUSNAHMEN[nr].slice(0, 40)}…) endet tiefer als sie startet: ${d1.toFixed(1)} → ${d3.toFixed(1)}`);
+      } else {
+        wahr(d3 > d1,
+          `T${nr} („${t.titel}“): Schwere Stufe 1 (${d1.toFixed(1)}) steigt nicht bis Stufe 9 (${d3.toFixed(1)})`);
+      }
+    });
+    gleich(rueck.length, 0, `Stufen-Fälle über 25 %: ${rueck.join(" · ")}`);
+  });
+
+  /* ---------- 19) T4.3 Pendeln ---------- */
+  pruef("T4.3 Pendeln: kann bis Stufe 5 alles, darüber nichts — die Stufe pendelt um 5/6, geschafft bleibt", () => {
+    frisch();
+    const k = kKey(1);
+    /* der Lerner antwortet richtig, solange die gespeicherte Stufe ≤ 5
+       ist, und falsch darüber — die Stufe ist damit der Regler. Wie in
+       der App (pruefen) ruft jede Antwort auch nachAntwort — sonst wird
+       „geschafft“ nie markiert und der letzte Assert prüft ins Leere. */
+    let maxS = 1, erreicht5 = false, minNach5 = 9;
+    for (let i = 0; i < 200; i++) {
+      const e = STATS.daten.t[k];
+      const ok = (e ? e.stufe : 1) <= SCHWIERIGKEIT.WERTE.stufeGeschafft;
+      STATS.aktualisieren(k, ok, 1);
+      LERNPFAD.nachAntwort(1, k);
+      const sNach = STATS.daten.t[k].stufe;
+      maxS = Math.max(maxS, sNach);
+      if (sNach >= 5) erreicht5 = true;
+      if (erreicht5) minNach5 = Math.min(minNach5, sNach);
+      if (i >= 60) {
+        wahr(sNach >= 5 && sNach <= 6, `eingeschwungene Stufe ${sNach} außerhalb 5/6 (Antwort ${i})`);
+      }
+    }
+    gleich(maxS, 6, "er steigt nie über 6 (dort kann er nichts mehr)");
+    wahr(minNach5 >= 5, `nach Stufe 5 nie darunter gefallen (min ${minNach5})`);
+    wahr(LERNPFAD.istGeschafft(1), "Stufe 5 war erreicht — dauerhaft geschafft bleibt");
+  });
+
+  /* ---------- 20) T4.4 Umstellung mit altem Lernstand ---------- */
+  pruef("T4.4 Umstellung: alter Stand (Stufe 1-3, ohne punkte/maxStufe) wird gemappt und die Runde läuft", () => {
+    frisch();
+    STATS.zuruecksetzen();
+    /* alter Stand, wie er vor T2 gespeichert war: keine Felder punkte/
+       maxStufe/maxOkStufe, Stufe 1-3, n/ema/letzte da */
+    STATS.importieren(JSON.stringify({
+      t: {
+        [kKey(1)]: { n: 12, ema: 0.83, stufe: 1, letzte: "2026-12-20" },
+        [kKey(3)]: { n: 7, ema: 0.86, stufe: 2, letzte: "2026-12-28" },
+        [kKey(5)]: { n: 9, ema: 0.78, stufe: 3, letzte: "2026-12-30" },
+        "t1:zerlegen": { n: 4, ema: 0.5, stufe: 3, letzte: "2026-12-01" },
+      },
+      serie: { anzahl: 3, letzterTag: "2026-12-30", heute: 12, gesamt: 405 },
+    }));
+    gleich(STATS.stufe(kKey(1)), 1, "alt „schwach“ (Stufe 1) bleibt Stufe 1");
+    gleich(STATS.stufe(kKey(3)), 4, "alt „ok“ (Stufe 2) → Stufe 4 (mittleres Drittel)");
+    gleich(STATS.stufe(kKey(5)), 7, "alt „sicher“ (Stufe 3) → Stufe 7");
+    gleich(STATS.daten.t["t1:zerlegen"].stufe, 7, "Curriculum-Key wird genauso gemappt (gespeichert)");
+    gleich(STATS.stufe("t1:zerlegen"), 1, "Curriculum-Anzeige bleibt klassifikationsbasiert (EMA 0,5 → schwach → 1)");
+    /* wie in der App: einmal beherrscht genügt für die geschafft-Liste —
+       nur 5 (n 9, EMA 0,78, jetzt Stufe 7) ist alt-beherrscht */
+    LERNPFAD.nachAntwort(5, kKey(5));
+    wahr(LERNPFAD.istGeschafft(5), "5 (alt „sicher“) landet in der geschafft-Liste");
+    wahr(!LERNPFAD.istGeschafft(3), "3 (alt „ok“) bleibt offen");
+    wahr(LERNPFAD.istFrei(6), "6 ist frei — seine Voraussetzung 5 ist geschafft");
+    wahr(!LERNPFAD.istFrei(15), "15 bleibt gesperrt — Station 1 ist erst zu 1/13 geschafft (80-%-Regel)");
+    /* und die nächste Runde läuft mit dem gemappten Stand sauber voll */
+    gleich(LERNPFAD.runde(8).length, 8, "Runde nach der Migration voll");
+    gleich(LERNPFAD.stufeFuer(5, STATS.stufe(kKey(5))), 7, "5 wird auf Stufe 7 angeboten (keine Sperre)");
   });
 
   /* ---------- laufen lassen ---------- */
