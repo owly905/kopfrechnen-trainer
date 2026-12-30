@@ -485,7 +485,7 @@ function frageSchriftPassen() {
 const LAYOUTS = {
   int:      ["7", "8", "9", "4", "5", "6", "1", "2", "3", "⌫", "0", "−"],
   dec:      ["7", "8", "9", "4", "5", "6", "1", "2", "3", "⌫", "0", ","],
-  paar:     ["7", "8", "9", "4", "5", "6", "1", "2", "3", "⌫", "0", ","],
+  paar:     ["7", "8", "9", "4", "5", "6", "(", ")", ",", "1", "2", "3", "⌫", "0"],
   rest:     ["7", "8", "9", "4", "5", "6", "1", "2", "3", "⌫", "0", "R"],
   faktoren: ["7", "8", "9", "4", "5", "6", "1", "2", "3", "⌫", "0", "×"],
   frac:     ["7", "8", "9", "4", "5", "6", "1", "2", "3", "⌫", "0", "/"],
@@ -543,19 +543,16 @@ function bewerte(a) {
   const roh = state.eingabe.trim();
   const soll = a.antwort;
   let ok = false;
-  let erwartet = "";
   switch (a.format) {
     case "int": {
       const x = Number(roh.replace("−", "-"));
       ok = Number.isFinite(x) && x === soll;
-      erwartet = String(soll);
       break;
     }
     case "dec": {
       const x = Number(roh.replace("−", "-").replace(",", "."));
       const tol = a.toleranz != null ? a.toleranz : 1e-9;
       ok = Number.isFinite(x) && Math.abs(x - soll) <= tol + 1e-12;
-      erwartet = a.toleranz != null ? deziFix(soll, dezimalStellen(a.toleranz)) : dezi(soll);
       break;
     }
     case "frac": {
@@ -566,17 +563,14 @@ function bewerte(a) {
         const [rz2, rn2] = kuerze(z2, n2);
         ok = rz1 === rz2 && rn1 === rn2;
       }
-      erwartet = bruchStr(...kuerze(Math.abs(z2), Math.abs(n2)));
       break;
     }
     case "bin": {
       ok = ohneFuehrNullen(roh) === ohneFuehrNullen(String(soll));
-      erwartet = String(soll);
       break;
     }
     case "hex": {
       ok = ohneFuehrNullen(roh.toUpperCase()) === ohneFuehrNullen(String(soll).toUpperCase());
-      erwartet = String(soll).toUpperCase();
       break;
     }
     case "faktoren": {
@@ -584,32 +578,48 @@ function bewerte(a) {
       const sollSort = [...soll].sort((x, y) => x - y);
       ok = teile.every(Number.isFinite) && teile.length === sollSort.length &&
         [...teile].sort((x, y) => x - y).every((v, i) => v === sollSort[i]);
-      erwartet = sollSort.join("×");
       break;
     }
     case "paar": {
-      const teile = roh.split(",").map((x) => Number(x.trim()));
+      const teile = roh.replace(/[()]/g, "").split(",").map((x) => Number(x.trim()));
       ok = teile.length === 2 && teile.every(Number.isFinite) &&
         teile[0] === soll[0] && teile[1] === soll[1];
-      erwartet = `${soll[0]}, ${soll[1]}`;
       break;
     }
     case "rest": {
       const m = roh.match(/(\d+)\s*R\s*(\d+)/i);
       ok = !!m && Number(m[1]) === soll[0] && Number(m[2]) === soll[1];
-      erwartet = `${soll[0]} R ${soll[1]}`;
       break;
     }
     case "bool": {
       ok = (roh === "Ja") === !!soll;
-      erwartet = soll ? "Ja" : "Nein";
       break;
     }
     default:
       ok = false;
-      erwartet = String(soll);
   }
-  return { ok, erwartet };
+  /* SN1: die angezeigte richtige Antwort aus EINER Quelle (auch Lernkarte) */
+  return { ok, erwartet: antwortText(a) };
+}
+
+/* Die angezeigte richtige Antwort — dieselbe Formatierung für „Richtig
+   wäre …" (bewerte) und die Ergebnis-Zeile der Lernkarte (SN1). */
+function antwortText(a) {
+  const soll = a.antwort;
+  switch (a.format) {
+    case "dec": return a.toleranz != null ? deziFix(soll, dezimalStellen(a.toleranz)) : dezi(soll);
+    case "frac": {
+      const [z, n] = Array.isArray(soll) ? soll : parseBruch(String(soll));
+      return bruchStr(...kuerze(Math.abs(z), Math.abs(n)));
+    }
+    case "bin": return String(soll);
+    case "hex": return String(soll).toUpperCase();
+    case "faktoren": return [...soll].sort((x, y) => x - y).join("×");
+    case "paar": return `(${soll[0]}, ${soll[1]})`;
+    case "rest": return `${soll[0]} R ${soll[1]}`;
+    case "bool": return soll ? "Ja" : "Nein";
+    default: return String(soll);
+  }
 }
 
 /* ---------- Prüfen & Feedback ---------- */
@@ -1649,10 +1659,34 @@ function lernkarteBeispiel(nr, ersteFrage) {
   return bsp;
 }
 
-/* Dezimalpunkt → Komma für die Ergebnis-Zeile (Antworten sind klein,
-   ein Tausender-Punkt kann darin nicht vorkommen). */
-function antwortDeutsch(v) {
-  return String(v).replace(".", ",");
+/* Reine Rechnung: nur Zahlen, Rechenzeichen, Klammern, „?“ — ohne Wörter.
+   Erst dann zeigt die Ergebnis-Zeile die Aufgabe selbst (SN1). */
+function aufgabeOhneWoerter(frage) {
+  return /^[0-9\s+\-−×÷·/()=.,^√%?²³¹⁰⁴⁵⁶⁷⁸⁹⁻:]+$/.test(String(frage));
+}
+
+/* SN1.4: „=?“ → „= ?“ — vor das Fragezeichen gehört ein Abstand. */
+function aufgabeText(frage) {
+  return String(frage).replace(/=\s*\?/g, "= ?").trim();
+}
+
+/* Ergebnis-Zeile der Lernkarte (SN1): Reine Rechnung → Aufgabe mit
+   gefülltem „?“ („76 + ? = 100“ → „76 + 24 = 100“), sonst nur
+   „Ergebnis: …“ ohne die lange Frage. Die Antwort kommt aus derselben
+   Formatierung wie „Richtig wäre …“ (antwortText). */
+function lernkarteErgebnisHtml(task) {
+  const wert = antwortText(task);
+  const frage = aufgabeText(task.frage);
+  let text;
+  if (aufgabeOhneWoerter(frage)) {
+    const gefuellt = frage.replace(/\?/g, wert);
+    text = /\?/.test(frage) || /=/.test(frage)
+      ? `Also: ${gefuellt}`
+      : `Also: ${gefuellt} = ${wert}`;
+  } else {
+    text = `Ergebnis: ${wert}`;
+  }
+  return `<p class="ekl-block lernkarte-ergebnis"><b>${formelHtml(text)}</b></p>`;
 }
 
 /* „Beispielaufgabe:"-Kasten — fertig konvertiert (formelHtml), darf
@@ -1660,22 +1694,14 @@ function antwortDeutsch(v) {
    Kasten in einer Gruppe, damit der Flex-Abstand der Karte nicht
    dazwischen greift. */
 function lernkarteAufgabeKasten(frage) {
-  const text = String(frage);
+  const text = aufgabeText(frage);
   const klasse = text.length > 36 ? "lernkarte-aufgabe lang" : "lernkarte-aufgabe";
   return `<div class="lernkarte-aufgabe-gruppe">` +
     `<p class="ekl-stich lernkarte-aufgabe-stich">Beispielaufgabe:</p>` +
     `<div class="${klasse}">${formelHtml(text)}</div></div>`;
 }
 
-/* Ergebnis-Zeile „Also: <aufgabe> = <antwort>" — fertig konvertiert.
-   Ja/Nein mit Gedankenstrich statt Gleichheitszeichen. */
-function lernkarteErgebnisHtml(task) {
-  const verbind = task.format === "bool" ? " — " : " = ";
-  const text = `Also: ${String(task.frage)}${verbind}${antwortDeutsch(task.antwort)}`;
-  return `<p class="ekl-block lernkarte-ergebnis"><b>${formelHtml(text)}</b></p>`;
-}
-
-/* html-Feld teilen: „Idee" ist alles VOR dem ersten „Beispiel:"-Absatz,
+/* html-Feld teilen: „Idee“ ist alles VOR dem ersten „Beispiel:“-Absatz,
    der Rest alles DANACH — ohne die „Sonderfall"-Absätze (die bleiben
    allein im Lexikon). Ohne „Beispiel:": alles Idee, kein Rest. */
 function htmlIdeeUndRest(html) {
@@ -1768,7 +1794,7 @@ function ebene1Html(nr, ohneSchritte) {
       ? aufgabe.replace(/\?\s*$/, "").trim()
       : `${aufgabe} =`;
     const kern = antwort != null
-      ? `${vorder} ${antwortDeutsch(antwort)}`
+      ? `${vorder} ${String(antwort).replace(".", ",")}`
       : (beispiel.length ? String(beispiel[beispiel.length - 1].schritt || "") : "");
     if (kern) h += `<p class="ekl-block lernkarte-ergebnis">Also: ${escapen(kern)}</p>`;
   }
@@ -2027,6 +2053,7 @@ document.addEventListener("keydown", (e) => {
   else if ((e.key === "*" || e.key.toLowerCase() === "x") && erlaubt.has("×")) taste("×");
   else if (e.key.toLowerCase() === "r" && erlaubt.has("R")) taste("R");
   else if (/^[a-fA-F]$/.test(e.key) && erlaubt.has(e.key.toUpperCase())) taste(e.key.toUpperCase());
+  else if ((e.key === "(" || e.key === ")") && erlaubt.has(e.key)) taste(e.key);
 });
 
 /* ---------- Service Worker → Offline-Nutzung + Versions-Hinweis (M3) ---------- */

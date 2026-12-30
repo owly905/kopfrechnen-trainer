@@ -65,6 +65,65 @@ const MIT_GEN = ALLE_TECHNIKEN.filter((t) => typeof t.gen === "function");
 const ZIELE_2 = MIT_GEN.filter((t) => !NEUE_KARTEN.includes(t.nr));
 const titelVon = (nr) => (ALLE_TECHNIKEN.find((t) => t.nr === nr) || {}).titel || ("Technik " + nr);
 
+/* ---------- SN1: app.js im Node laden (nur für Regel 4a/4b) ----------
+   Shims wie tools/test.js; danach formel.js, stats.js, karte.js,
+   lernpfad.js, k11_kurven.js und app.js (k11 zählt zu den Lernkarten,
+   aber NUR Regel 4a/4b benutzt es — Regeln 1–3 bleiben k01–k10). */
+const phantome = { insertBefore(c) { return c; }, appendChild(c) { return c; }, contains() { return false; } };
+function elementStub() {
+  return {
+    hidden: false, textContent: "", innerHTML: "", value: "", className: "",
+    dataset: {}, style: {},
+    classList: {
+      _s: new Set(),
+      add(...x) { x.forEach((c) => this._s.add(c)); },
+      remove(...x) { x.forEach((c) => this._s.delete(c)); },
+      toggle(c, f) {
+        if (f === undefined) { if (this._s.has(c)) this._s.delete(c); else this._s.add(c); }
+        else if (f) this._s.add(c); else this._s.delete(c);
+      },
+      contains(c) { return this._s.has(c); },
+    },
+    addEventListener() {}, removeEventListener() {}, appendChild(c) { return c; },
+    removeChild() {}, insertBefore(c) { return c; }, after() {}, before() {},
+    append() {}, prepend() {}, replaceWith() {}, insertAdjacentHTML() {},
+    insertAdjacentElement(p, el) { return el; }, closest() { return null; }, contains() { return false; },
+    get parentElement() { return phantome; }, children: [],
+    setAttribute() {}, getAttribute() { return null; }, removeAttribute() {},
+    querySelectorAll() { return []; }, querySelector() { return null; }, focus() {}, click() {},
+  };
+}
+const elCache = new Map();
+globalThis.document = {
+  documentElement: elementStub(), body: elementStub(), head: elementStub(),
+  getElementById(id) { if (!elCache.has(id)) elCache.set(id, elementStub()); return elCache.get(id); },
+  querySelector() { return null; }, querySelectorAll() { return []; },
+  createElement() { return elementStub(); }, createTextNode() { return { textContent: "" }; },
+  addEventListener() {}, removeEventListener() {},
+};
+class LocalStorageShim {
+  constructor() { this._m = new Map(); }
+  getItem(k) { return this._m.has(k) ? this._m.get(k) : null; }
+  setItem(k, v) { this._m.set(String(k), String(v)); }
+  removeItem(k) { this._m.delete(k); }
+  clear() { this._m.clear(); }
+  key(i) { return [...this._m.keys()][i] ?? null; }
+  get length() { return this._m.size; }
+}
+globalThis.localStorage = new LocalStorageShim();
+globalThis.alert = () => {};
+globalThis.confirm = () => true;
+if (!globalThis.navigator) globalThis.navigator = { onLine: true, userAgent: "node-test", language: "de" };
+if (!globalThis.location) {
+  globalThis.location = { protocol: "http:", host: "localhost", hostname: "localhost",
+    origin: "http://localhost", href: "http://localhost/", search: "", hash: "" };
+}
+for (const rel of ["krypto/k11_kurven.js", "tricks.js", "formel.js", "stats.js", "karte.js", "lernpfad.js", "runde.js", "app.js"]) {
+  vm.runInThisContext(fs.readFileSync(path.join(ROOT, rel), "utf8"), { filename: rel });
+}
+const K11_KAT = KRYPTO_KATS.find((k) => k.id === "k11");
+const KARTEN_TECH = ALLE_TECHNIKEN.concat(K11_KAT ? K11_KAT.techniken : []);
+
 /* ---------- Text- und Zahl-Hilfen ---------- */
 const SUP = { "²": 2, "³": 3, "¹": 1, "⁰": 0, "⁴": 4, "⁵": 5, "⁶": 6, "⁷": 7, "⁸": 8, "⁹": 9, "⁻": "-" };
 const SUB = "₀₁₂₃₄₅₆₇₈₉";
@@ -693,6 +752,96 @@ function skip(id, name, erwartet, grund) {
     if (proben.length < 2) proben.push(`${t.nr} „${t.titel}“: „${String(task.frage).slice(0, 40)}“ — ${task.schritte.length} schritte, antwort da`);
   }
   meldung("3", "gen(1): frage, ≥1 schritte-Zeile, antwort", MIT_GEN.length, mangel, "", proben);
+}
+
+/* ---------- Regel 4: Ergebnis-Zeile der Lernkarte (SN1) ---------- */
+/* Je Technik 20 Beispiele (Stufen 1–3 im Wechsel), app.js echt geladen:
+   Die gezeigte Zeile beginnt mit „Also: " (reine Rechnung, „?" gefüllt)
+   oder „Ergebnis: " (sonst); nie „true"/„false"/„?="; der Wert sieht für
+   frac/rest/paar/faktoren nicht wie eine Kommazahl aus; und der Wert ist
+   wirklich die Antwort — unabhängig nach den Formatregeln gebildet. */
+{
+  function gekuerze(z, n) {
+    const g = (a, b) => (b ? g(b, a % b) : a);
+    const d = g(Math.abs(z), Math.abs(n)) || 1;
+    return [Math.abs(z) / d, Math.abs(n) / d];
+  }
+  function testerWert(a) {
+    const soll = a.antwort;
+    switch (a.format) {
+      case "dec": return { art: "zahl", zahl: Number(soll), tol: a.toleranz != null ? a.toleranz : 1e-9 };
+      case "frac": {
+        const [z, n] = Array.isArray(soll) ? soll : String(soll).split("/").map(Number);
+        const [gz, gn] = gekuerze(z, n);
+        return { art: "bruch", text: gn === 1 ? String(gz) : `${gz}/${gn}`, zahl: gz / gn };
+      }
+      case "bin": return { art: "text", text: String(soll) };
+      case "hex": return { art: "text", text: String(soll).toUpperCase() };
+      case "faktoren": { const f = [...soll].sort((x, y) => x - y); return { art: "faktoren", text: f.join("×"), f }; }
+      case "paar": return { art: "paar", text: `(${soll[0]}, ${soll[1]})`, f: soll };
+      case "rest": return { art: "rest", text: `${soll[0]} R ${soll[1]}`, f: soll };
+      case "bool": return { art: "bool", text: soll ? "Ja" : "Nein", ja: !!soll };
+      default: return { art: "zahl", text: String(soll), zahl: Number(soll), tol: 0 };
+    }
+  }
+  const zeilenFehler = [], wertFehler = [], kastenFehler = [], proben = [];
+  let gezogen = 0;
+  for (const t of KARTEN_TECH) {
+    if (typeof t.gen !== "function") continue;
+    for (let i = 0; i < 20; i++) {
+      let task = null;
+      try { task = t.gen((i % 3) + 1); } catch (e) { zeilenFehler.push(`${t.nr}: gen stürzt ab (${e.message})`); continue; }
+      if (!task || task.antwort == null || !task.frage) continue;
+      gezogen++;
+      const erwartung = testerWert(task);
+      const zeile = textOhneTags(typeof lernkarteErgebnisHtml === "function" ? lernkarteErgebnisHtml(task) : "");
+      const frageRein = /^[0-9\s+\-−×÷·/()=.,^√%?²³¹⁰⁴⁵⁶⁷⁸⁹⁻:]+$/.test(String(task.frage));
+      if (!zeile) { zeilenFehler.push(`${t.nr}: keine Ergebnis-Zeile`); continue; }
+      if (/true|false/.test(zeile)) zeilenFehler.push(`${t.nr}: Zeile nennt „true“/„false“ — „${zeile}“`);
+      if (/^Also: /.test(zeile) && (!frageRein || /\?/.test(zeile))) {
+        zeilenFehler.push(`${t.nr}: „Also:"-Zeile nur bei reiner Rechnung ohne offenes „?“ — „${zeile}“`);
+      }
+      let wertText = null;
+      if (/^Ergebnis: /.test(zeile)) wertText = zeile.replace(/^Ergebnis: /, "").trim();
+      else {
+        const m = zeile.match(/=\s*([^=]+)$/);
+        if (m) wertText = m[1].trim();
+      }
+      if (wertText == null || wertText === "") { wertFehler.push(`${t.nr}: kein Wert lesbar — „${zeile}“`); continue; }
+      if (task.format !== "dec" && /^\d+,\d+$/.test(wertText.replace(/\s/g, ""))) {
+        wertFehler.push(`${t.nr} (${task.format}): Wert „${wertText}“ sieht wie eine Kommazahl aus`);
+      }
+      /* Wert ist wirklich die Antwort: letztes „="-Segment gleich der Antwort
+         ODER (gefüllte Lücke, „76 + ? = 100“ → „76 + 24 = 100“) die Antwort
+         steht als eigenständiger Wert in der Zeile (keine Ziffer davor/dahinter). */
+      const glatt = (s) => String(s).replace(/\s+/g, "");
+      let wertOk = false;
+      if (erwartung.art === "zahl") {
+        const x = Number(wertText.replace(/\s/g, "").replace(",", "."));
+        if (Number.isFinite(x) && Math.abs(x - erwartung.zahl) <= erwartung.tol + 1e-9) wertOk = true;
+        else wertOk = zahlToken(zeile).some((v) => Math.abs(v - erwartung.zahl) <= erwartung.tol + 1e-9);
+      } else if (glatt(wertText) === glatt(erwartung.text)) wertOk = true;
+      else if (/^Also: /.test(zeile) && !/\?/.test(zeile)) {
+        const gZeile = glatt(zeile), gWert = glatt(erwartung.text);
+        let i2 = gZeile.indexOf(gWert);
+        while (i2 >= 0) {
+          const davor = i2 === 0 ? "" : gZeile[i2 - 1];
+          const dahinter = i2 + gWert.length >= gZeile.length ? "" : gZeile[i2 + gWert.length];
+          if (!/[\d.,]/.test(davor) && !/[\d.,]/.test(dahinter)) { wertOk = true; break; }
+          i2 = gZeile.indexOf(gWert, i2 + 1);
+        }
+      }
+      if (!wertOk) wertFehler.push(`${t.nr} (${task.format}): Zeile „${zeile}“ nennt nicht die Antwort „${erwartung.text ?? erwartung.zahl}“`);
+      if (proben.length < 2) proben.push(`${t.nr} (${task.format}): „${zeile}“`);
+      /* SN1.4: Abstand vor dem Fragezeichen im Beispielaufgaben-Kasten */
+      const kasten = textOhneTags(typeof lernkarteAufgabeKasten === "function" ? lernkarteAufgabeKasten(task.frage) : "");
+      const ohneGute = kasten.replace(/=\s+\?/g, "");
+      if (/=\s*\?/.test(ohneGute)) kastenFehler.push(`${t.nr}: Kasten „${kasten}“ — vor dem Fragezeichen fehlt der Abstand`);
+    }
+  }
+  meldung("4a", "Ergebnis-Zeile der Lernkarte sauber", gezogen,
+    [...zeilenFehler, ...wertFehler], "20 Beispiele je Technik (k01–k11), Formatregeln unabhängig nachgebildet", proben);
+  meldung("4b", "Abstand vor dem Fragezeichen im Kasten", gezogen, kastenFehler, "", []);
 }
 
 /* ---------- Ausgabe ---------- */

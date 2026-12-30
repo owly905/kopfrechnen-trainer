@@ -310,6 +310,8 @@ details.trick[open] summary { margin-bottom: 8px; }
   position: sticky;
   bottom: 4px;
   margin-top: auto;
+  /* SN1: beim Rollen darf unter dem festen Knopf nichts durchscheinen */
+  box-shadow: 0 0 0 6px var(--hg), 0 16px 0 var(--hg);
 }
 
 /* Fortschritt: Einstufungstest je Station unter dem Stationsbalken */
