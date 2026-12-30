@@ -44,9 +44,10 @@ KRYPTO_KATS.push({
         } else {
           const sorte = ri(1, 3);
           if (sorte === 1) {
-            /* Zwölfer-Reihe: 132 / 11 */
+            /* T1.5: Zwölfer-Reihe mit zweistelligem Ergebnis — schwerer
+               als die 2er-Reihe der normalen Stufe */
             t = wahle([11, 12]);
-            m = ri(2, 12);
+            m = ri(12, 29);
             weg = `${t} × ${m} = ${t * m} → Ergebnis ${m}`;
             schritte = [
               { text: `Umkehrfrage: ${t} × ? = ${t * m}?`, nr: 33 },
@@ -54,8 +55,9 @@ KRYPTO_KATS.push({
               { text: `Ergebnis: ${m}` },
             ];
           } else if (sorte === 2) {
-            /* glatter Zehner: 880 / 11 */
-            t = wahle([11, 12]);
+            /* T1.5: Zehner-Kette mit zweistelligem t — die Kette braucht
+               4 Schritte und 4-stellige Produkte */
+            t = ri(11, 19);
             const k = ri(2, 9);
             m = 10 * k;
             weg = `${t} × ${k} = ${t * k} → ${t * k} × 10 = ${t * m} → Ergebnis ${m}`;
@@ -66,9 +68,9 @@ KRYPTO_KATS.push({
               { text: `Ergebnis: ${m}` },
             ];
           } else {
-            /* Ergebnis 11 oder 12: 84 / 7 = 12 */
-            t = ri(2, 9);
-            m = wahle([11, 12]);
+            /* T1.5: zweistellig × zweistellig — 17 × 13 = 221 */
+            t = ri(11, 19);
+            m = ri(11, 19);
             weg = `${t} × ${m} = ${t * m} → Ergebnis ${m}`;
             schritte = [
               { text: `Umkehrfrage: ${t} × ? = ${t * m}?`, nr: 33 },

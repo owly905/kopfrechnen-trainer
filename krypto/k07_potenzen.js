@@ -95,7 +95,9 @@ KRYPTO_KATS.push({
     {
       nr: 122, titel: "Endziffer 5 quadrieren", prio: 2,
       gen(stufe) {
-        const a = stufe <= 1 ? ri(1, 5) : stufe === 2 ? ri(6, 12) : ri(13, 29);
+        /* T1.5: Stufe 7–9 quadriert zweistellige Zehner+5 (205² bis 695²) —
+           a·(a+1) ist dann zweistellig × zweistellig. */
+        const a = stufe <= 1 ? ri(1, 5) : stufe === 2 ? ri(6, 12) : ri(20, 69);
         const n = a * 10 + 5;
         return {
           frage: `${n}²`,
@@ -469,12 +471,14 @@ KRYPTO_KATS.push({
             ],
           };
         }
-        const kombis = [
-          [4, 3, 2, 8], [8, 2, 3, 4], [9, 3, 2, 27], [16, 3, 4, 8],
-          [25, 3, 2, 125], [27, 2, 3, 9], [32, 2, 5, 4], [16, 1, 4, 2],
-        ];
-        const [b, m, n, erg] = wahle(kombis);
-        const wurzel = Math.round(b ** (1 / n));
+        /* T1.5: statt der festen 8er-Liste generative Kombinationen —
+           mehr Varianten, und Stufe 7–9 rechnet mit größeren Werten */
+        const w = ri(2, 8);
+        const n = wahle([2, 3, 4]);
+        const m = ri(2, 5);
+        const b = w ** n;
+        const erg = w ** m;
+        const wurzel = w;
         return {
           frage: `${b}^(${m}/${n})`,
           antwort: erg,

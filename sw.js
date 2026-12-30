@@ -14,6 +14,7 @@ const DATEIEN = [
   "index.html",
   "styles.css",
   "tricks.js",
+  "schwierigkeit.js",
   "lernpfad.js",
   "stats.js",
   "karte.js",

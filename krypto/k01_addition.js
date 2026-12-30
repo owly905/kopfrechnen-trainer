@@ -16,19 +16,30 @@ KRYPTO_KATS.push({
   techniken: [
     {
       nr: 1, titel: "Addition durch Ausgleich", prio: 3,
-      gen(stufe) {
-        /* Passung: es fehlen nur 1–4 (nie 9 wie „421 → 430"), und a ist
-           die Zahl, die näher an der nächsten runden Zahl liegt — sonst
-           wäre b die zu füllende Zahl (b glatt ausgeschlossen, Abstand 0). */
-        const d = ri(1, 4);
-        const runder = (stufe <= 2 ? ri(2, 9) : ri(11, 60)) * 10;
-        const a = runder - d;
-        let b;
-        do {
-          b = stufe === 1 ? ri(11, 89)
-            : stufe === 2 ? ri(11, 89) * 10 + ri(0, 9)
-            : ri(11, 89);
-        } while ((10 - b % 10) % 10 < d);
+      gen(stufe, fein) {
+        /* T1.4: feste Stufen-Leiter für die 9 Feinstufen (Vorbild) —
+           fein = 1..9, nur gezogen, wenn die Technik eine Leiter hat. */
+        let d, runder, a, b;
+        if (fein >= 1 && fein <= 9) {
+          const leiter = [[9, 6], [19, 5], [29, 34], [58, 57], [99, 64], [59, 542],
+            [398, 75], [297, 468], [689, 578]][fein - 1];
+          a = leiter[0];
+          b = leiter[1];
+          d = 10 - a % 10;
+          runder = a + d;
+        } else {
+          /* Passung: es fehlen nur 1–4 (nie 9 wie „421 → 430"), und a ist
+             die Zahl, die näher an der nächsten runden Zahl liegt — sonst
+             wäre b die zu füllende Zahl (b glatt ausgeschlossen, Abstand 0). */
+          d = ri(1, 4);
+          runder = (stufe <= 2 ? ri(2, 9) : ri(11, 60)) * 10;
+          a = runder - d;
+          do {
+            b = stufe === 1 ? ri(11, 89)
+              : stufe === 2 ? ri(11, 89) * 10 + ri(0, 9)
+              : ri(11, 89);
+          } while ((10 - b % 10) % 10 < d);
+        }
         const gross = runder + b;
         return {
           frage: `${a} + ${b}`,
@@ -193,9 +204,13 @@ KRYPTO_KATS.push({
            man direkt, braucht die Technik nicht). */
         let a;
         do {
-          a = stufe <= 1 ? ri(11, 89) : stufe === 2 ? ri(101, 899) : ri(101, 989);
+          /* T1.5: Stufe 7–9 wirklich schwerer — Ziel ist die nächste 1000
+             (bis zu 3 Ergänzungs-Sprünge, Zahlen vierstellig). */
+          a = stufe <= 1 ? ri(11, 89) : stufe === 2 ? ri(101, 899) : ri(1011, 9989);
         } while (a % 10 === 0);
-        const ziel = stufe <= 1 ? 100 : stufe === 2 ? 1000 : Math.floor(a / 100) * 100 + 100;
+        const ziel = stufe <= 1 ? 100
+          : stufe === 2 ? 1000
+            : Math.ceil(a / 1000) * 1000;
         const schritte = [{ text: `Gesucht: was fehlt von ${a} bis ${ziel}?`, nr: 5 }];
         const f = (10 - (a % 10)) % 10;         /* Sprung zum nächsten Zehner */
         let aktuell = a;
