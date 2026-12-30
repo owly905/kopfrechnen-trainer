@@ -44,7 +44,7 @@ const PRUEF = (() => {
      (aus dem Lernpfad gelesen, nicht hart codiert; ohne lernpfad.js leer).
      NACHT 30.12.: 0-basierte Liste der FERTIGEN Stationen — jede fertige
      Station kommt dazu, schritte sind dort Pflicht, sonst verboten. */
-  const FERTIGE_STATIONEN = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+  const FERTIGE_STATIONEN = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
   const SCHRITE_TECH = (() => {
     try {
       const s = new Set();
@@ -144,8 +144,29 @@ const PRUEF = (() => {
      Nachsatz, log₂, Klammern, ⊕/AND/OR als eigene Bit-Ebene. Wirft
      bei Unlesbarem — der Aufrufer zählt es dann, statt falsch zu
      lesen. */
-  function parseAusdruck(tokens, von, bis) {
+  function parseAusdruck(tokens, von, bis, modul) {
     let i = von;
+    /* Q3: mit modul wird MODULAR ausgewertet (Kongruenzen mit großen
+       Potenzen sonst Präzisionsverlust) — ÷/log₂ erzwingen den Rückfall
+       auf die gewöhnliche Fließkoma-Lesung (Marker fallBack). Der
+       Exponent einer Potenz wird gewöhnlich ausgewertet. */
+    let MRunning = modul == null ? null : modul;
+    const red = (v) => (MRunning == null ? v : ((v % MRunning) + MRunning) % MRunning);
+    const modPow = (b, e) => {
+      let r = 1;
+      b = ((b % MRunning) + MRunning) % MRunning;
+      while (e > 0) {
+        if (e % 2 === 1) r = (r * b) % MRunning;
+        b = (b * b) % MRunning;
+        e = Math.floor(e / 2);
+      }
+      return r;
+    };
+    const floatFehler = () => {
+      const e = new Error("Rückfall");
+      e.fallBack = true;
+      return e;
+    };
     const unlesbar = (grund) => {
       const rest = tokens.slice(Math.min(i, bis), bis)
         .map((t) => t.roh ?? t.w ?? t.t).join(" ");
@@ -155,34 +176,35 @@ const PRUEF = (() => {
       let v = ausdruck();
       while (i < bis) {
         const t = tokens[i];
-        if (t.t === "⊕") { i++; v = v ^ ausdruck(); }
+        if (t.t === "⊕") { i++; v = red(v ^ ausdruck()); }
         else if (t.t === "w" && (t.w === "AND" || t.w === "OR")) {
           const und = t.w === "AND";
           i++;
-          v = und ? (v & ausdruck()) : (v | ausdruck());
+          v = red(und ? (v & ausdruck()) : (v | ausdruck()));
         } else break;
       }
       return v;
     };
     const ausdruck = () => {
-      let v = term();
+      let v = red(term());
       while (i < bis) {
         const t = tokens[i];
-        if (t.t === "+") { i++; v += term(); }
-        else if (t.t === "-") { i++; v -= term(); }
+        if (t.t === "+") { i++; v = red(v + term()); }
+        else if (t.t === "-") { i++; v = red(v - term()); }
         else break;
       }
       return v;
     };
     const term = () => {
-      let v = potenz();
+      let v = red(potenz());
       while (i < bis) {
         const t = tokens[i];
-        if (t.t === "×" || t.t === "·" || t.t === "*") { i++; v *= potenz(); }
+        if (t.t === "×" || t.t === "·" || t.t === "*") { i++; v = red(v * potenz()); }
         else if (t.t === "/" || t.t === ":" || t.t === "÷") {
           i++;
           const d = potenz();
           if (d === 0) unlesbar("Division durch 0");
+          if (MRunning != null) throw floatFehler();
           v /= d;
         } else break;
       }
@@ -190,15 +212,27 @@ const PRUEF = (() => {
     };
     const potenz = () => {
       const b = basis();
-      if (i < bis && tokens[i].t === "^") { i++; return Math.pow(b, potenz()); }
+      if (i < bis && tokens[i].t === "^") {
+        i++;
+        const gemerkt = MRunning;
+        MRunning = null;                 /* Exponent gewöhnlich auswerten */
+        const e = potenz();
+        MRunning = gemerkt;
+        if (gemerkt != null) {
+          if (!Number.isInteger(e) || e < 0 || e > 1e6) throw floatFehler();
+          return modPow(b, e);
+        }
+        return Math.pow(b, e);
+      }
       return b;
     };
     const nachsatz = (v) => {
       for (;;) {
         const t = tokens[i];
-        if (t && t.t === "²") { i++; v = v * v; continue; }
-        if (t && t.t === "³") { i++; v = v * v * v; continue; }
+        if (t && t.t === "²") { i++; v = red(v * v); continue; }
+        if (t && t.t === "³") { i++; v = red(v * v * v); continue; }
         if (t && t.t === "%") {
+          if (MRunning != null) throw floatFehler();   /* % ist nicht modular */
           i++;
           if (tokens[i] && tokens[i].t === "w" && tokens[i].w === "von") {
             i++;
@@ -413,9 +447,21 @@ const PRUEF = (() => {
             unlesbar.push(`Kongruenz ohne (mod …) — "${ort}"`);
             continue;
           }
-          const a = ((wl % modul) + modul) % modul;
-          const b = ((wr % modul) + modul) % modul;
-          if (a !== b) fehler.push(`"${ort}" stimmt nicht (mod ${modul}): ${wl} ≢ ${wr}`);
+          /* Q3: modulartreu auswerten (große Potenzen); ÷/log2/% zwingen
+             BEIDE Seiten auf die gewöhnliche Lesung zurück. */
+          let a, b, modularOk = true;
+          try {
+            a = parseAusdruck(tokens, links.ab, i, modul);
+            b = parseAusdruck(tokens, i + 1, rechts.bis, modul);
+          } catch (e) {
+            if (e && e.fallBack) modularOk = false;
+            else throw e;
+          }
+          if (!modularOk) {
+            a = ((wl % modul) + modul) % modul;
+            b = ((wr % modul) + modul) % modul;
+          }
+          if (a !== b) fehler.push(`"${ort}" stimmt nicht (mod ${modul}): ${a} ≢ ${b}`);
         }
       }
     }
@@ -577,6 +623,8 @@ const PRUEF = (() => {
     "-": (x, y) => x - y, "−": (x, y) => x - y,
     "×": (x, y) => x * y, "*": (x, y) => x * y, "·": (x, y) => x * y,
     "/": (x, y) => (y === 0 ? NaN : x / y), ":": (x, y) => (y === 0 ? NaN : x / y), "÷": (x, y) => (y === 0 ? NaN : x / y),
+    /* Q4: XOR der Bitketten (basis 2; die Werte sind echte Zahlen) */
+    "⊕": (x, y) => x ^ y,
   };
   function pruefeBild(bild, nr) {
     const feld = `Schritt ${nr}: bild`;
@@ -589,6 +637,8 @@ const PRUEF = (() => {
     if (typeof op !== "string" || !Object.prototype.hasOwnProperty.call(BILD_OPS, op)) {
       return `${feld}: unbekanntes op ${JSON.stringify(op)}`;
     }
+    /* Q4: XOR liest nur als Bitkette sinnvoll */
+    if (op === "⊕" && basis !== 2) return `${feld}: ⊕ braucht basis 2`;
     for (const k of ["a", "b", "erg"]) {
       if (!Number.isFinite(bild[k])) return `${feld}: ${k} ist keine Zahl (${JSON.stringify(bild[k])})`;
     }

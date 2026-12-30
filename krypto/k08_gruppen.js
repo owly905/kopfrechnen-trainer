@@ -5,6 +5,93 @@
 /* Eindeutige Primteiler einer Zahl */
 function primTeilerVon(n) { return [...new Set(primfaktoren(n))]; }
 
+/* ---------- Q3-Helfer für schritte (Station 11) ----------
+   Reste immer als „s = q × p + r" (nie „÷ … Rest"); „leicht" heißt q ≤ 10,
+   damit q × p kopflecht bleibt. Die Leicht-Prüfer verwerfen Ziehungen,
+   deren Kette sperrig würde — die schritte bleiben so durchweg klein. */
+function redText(s, p) { return `${s} = ${Math.floor(s / p)} × ${p} + ${s % p}`; }
+function quadKetteLeicht(a, p, k) {
+  let v = a;
+  for (let i = 0; i < k; i++) { const s = v * v; if (Math.floor(s / p) > 10) return false; v = s % p; }
+  return true;
+}
+/* Square-and-Multiply-Daten: Werte a^(2^i), Treffer absteigend geordnet,
+   Produkte beim Multiplizieren; null, wenn eine Reduktion q > qMax bräuchte. */
+function smKette(a, p, e, qMax) {
+  const bin = e.toString(2), n = bin.length;
+  const werte = [a];
+  for (let i = 1; i < n; i++) {
+    const s = werte[i - 1] ** 2;
+    if (Math.floor(s / p) > qMax) return null;
+    werte.push(s % p);
+  }
+  const treffer = [];
+  for (let i = 0; i < n; i++) if (bin[n - 1 - i] === "1") treffer.push(werte[i]);
+  treffer.sort((x, y) => y - x);
+  let prod = treffer[0];
+  const prods = [];
+  for (let i = 1; i < treffer.length; i++) {
+    const s = prod * treffer[i];
+    if (Math.floor(s / p) > qMax) return null;
+    prod = s % p;
+    prods.push(prod);
+  }
+  if (prod !== modpow(a, e, p)) return null;
+  return { werte, treffer, prods };
+}
+/* Potenzliste als schritte-Zeilen (152/157): je 3 Potenzen pro Zeile;
+   die 2. Potenz mit Rechenweg (× und Reduktion, falls nötig und q ≤ 10),
+   sonst kompakt „a^i ≡ v (mod p)“ — jede Zeile einzeln nachrechenbar. */
+function potenzZeilen(a, p, bis) {
+  const werte = [];
+  let v = a % p;
+  for (let i = 1; i <= bis; i++) { werte.push(v); v = v * a % p; }
+  const zeilen = [];
+  for (let s = 0; s < bis; s += 3) {
+    const teile = [];
+    for (let i = s + 1; i <= Math.min(s + 3, bis); i++) {
+      if (i === 2 && Math.floor(werte[0] * a / p) <= 10) {
+        const prod = werte[0] * a;
+        teile.push(prod >= p
+          ? `${werte[0]} × ${a} = ${prod}; ${redText(prod, p)}; das ist ${a}^2`
+          : `${werte[0]} × ${a} = ${prod}; das ist ${a}^2`);
+      } else teile.push(`${a}^${i} ≡ ${werte[i - 1]} (mod ${p})`);
+    }
+    zeilen.push(teile.join("; ") + ".");
+  }
+  return zeilen;
+}
+/* Primzahl-Potenz-Zerlegung (151/155): [[p, e], …] mit p^e ∥ n. */
+function potenzZerlegung(n) {
+  const out = [];
+  for (const p of primTeilerVon(n)) { let e = 0, t = n; while (t % p === 0) { t /= p; e++; } out.push([p, e]); }
+  return out;
+}
+/* φ-Schritte-Bausteine (151/155): Faktor-Text, Einzeln-φ-Gleichungen,
+   φ-Werte je Primpotenz; φ(n) = Produkt über p^e − p^(e−1). */
+function phiBausteine(n) {
+  const zerl = potenzZerlegung(n);
+  const teile = zerl.map(([p, e]) => (e > 1 ? `${p}^${e}` : `${p}`));
+  const einzeln = zerl.map(([p, e]) => `${p ** e} − ${p ** (e - 1)} = ${p ** e - p ** (e - 1)}`);
+  const phis = zerl.map(([p, e]) => p ** e - p ** (e - 1));
+  return { zerl, faktorText: teile.join(" × "), einzeln, phis, produkt: phis.join(" × ") };
+}
+/* Quadratliste als Zeilen (159/161/163): 1×1 … bis×bis, 3 je Zeile,
+   Reduktion ausgeschrieben (q ≤ 10); der „Hälfte reicht“-Satz kommt
+   je Technik dazu. */
+function quadratZeilen(p, bis) {
+  const zeilen = [];
+  for (let s = 1; s <= bis; s += 3) {
+    const teile = [];
+    for (let x = s; x <= Math.min(s + 2, bis); x++) {
+      const q = x * x;
+      teile.push(q >= p ? `${x} × ${x} = ${q}; ${redText(q, p)}` : `${x} × ${x} = ${q}`);
+    }
+    zeilen.push(teile.join("; ") + ".");
+  }
+  return zeilen;
+}
+
 KRYPTO_KATS.push({
   id: "k08",
   titel: "8. Modulare Exponentiation und Gruppen",
@@ -12,16 +99,42 @@ KRYPTO_KATS.push({
     {
       nr: 141, titel: "Square-and-Multiply", prio: 3,
       gen(stufe) {
-        const p = stufe <= 1 ? primZufall(7, 13) : stufe === 2 ? primZufall(11, 19) : primZufall(13, 23);
-        const a = ri(2, p - 2);
-        const e = stufe <= 1 ? ri(5, 7) : stufe === 2 ? ri(9, 13) : ri(12, 20);
+        /* Q3: e höchstens 15 (4 Bits); (p, e, a) gemeinsam so ziehen, dass
+           jede Quadrierungs- und Produktreduktion q ≤ 10 bleibt. Notfall:
+           qMax 13/16/19/22 — immer erfolgreich, nur seltener kopflecht. */
+        let p, e, a, kette = null;
+        for (let qMax = 10; qMax <= 22 && !kette; qMax += 3) {
+          for (let t = 0; t < 400 && !kette; t++) {
+            p = stufe <= 1 ? primZufall(7, 13) : stufe === 2 ? primZufall(11, 19) : primZufall(13, 23);
+            e = stufe <= 1 ? ri(5, 7) : stufe === 2 ? ri(9, 13) : ri(12, 15);
+            a = ri(2, Math.min(p - 2, Math.floor(Math.sqrt(11 * p - 1))));
+            kette = smKette(a, p, e, qMax);
+          }
+        }
         const bin = e.toString(2);
-        const quadrate = [modpow(a, 1, p)];
-        for (let i = 1; i < bin.length; i++) quadrate.push(quadrate[i - 1] ** 2 % p);
+        const quadrate = kette.werte;
         const treffer = [];
         for (let i = 0; i < bin.length; i++) {
           if (bin[i] === "1") treffer.push(`a^${2 ** (bin.length - 1 - i)}=${quadrate[bin.length - 1 - i]}`);
         }
+        const teile = [];
+        for (let i = bin.length - 1; i >= 0; i--) if (bin[i] === "1") teile.push(2 ** (bin.length - 1 - i));
+        const schritte = [
+          { text: `${e} = ${teile.join(" + ")}, also ${a}^${e} = ${teile.map((t) => `${a}^${t}`).join(" × ")}.`, nr: 141 },
+        ];
+        for (let i = 1; i < quadrate.length; i++) {
+          const v = quadrate[i - 1], s = v * v;
+          schritte.push({ text: `${v}² = ${s}${s >= p ? `, ${redText(s, p)}` : ``}; das ist ${a}^${2 ** i}.` });
+        }
+        let prod = kette.treffer[0];
+        for (let j = 1; j < kette.treffer.length; j++) {
+          const s = prod * kette.treffer[j], red = s >= p ? `, ${redText(s, p)}` : ``;
+          schritte.push({ text: j === 1
+            ? `Multiplizieren: ${prod} × ${kette.treffer[j]} = ${s}${red}.`
+            : `Weiter × ${kette.treffer[j]}, ${prod} × ${kette.treffer[j]} = ${s}${red}.` });
+          prod = s % p;
+        }
+        schritte.push({ text: `Ergebnis: ${modpow(a, e, p)}` });
         return {
           frage: `${a}^${e} mod ${p}`,
           antwort: modpow(a, e, p),
@@ -33,6 +146,7 @@ KRYPTO_KATS.push({
             ${modpow(a, e, p)} mod ${p}.</p>
             <p><b>Sonderfall:</b> Die Binärstellen von ${e} wählen die Schritte —
             ~log₂(e) Quadrierungen statt ${e - 1} Multiplikationen.</p>`,
+          schritte,
         };
       },
       html: `<p>Exponent binär zerlegen; quadrieren nach jedem Bit, multiplizieren bei Bit 1.</p>
@@ -42,11 +156,30 @@ KRYPTO_KATS.push({
     {
       nr: 142, titel: "Wiederholtes modulares Quadrieren", prio: 3,
       gen(stufe) {
-        const p = stufe <= 1 ? primZufall(7, 13) : stufe === 2 ? primZufall(11, 17) : primZufall(13, 23);
-        const a = ri(2, p - 2);
-        const k = stufe <= 1 ? ri(2, 3) : stufe === 2 ? ri(3, 4) : ri(3, 5);
-        const kette = [modpow(a, 1, p)];
-        for (let i = 1; i <= k; i++) kette.push(kette[i - 1] ** 2 % p);
+        /* Q3: k höchstens 4; (p, k, a) gemeinsam ziehen, sodass jede
+           Quadrierungsreduktion q ≤ 10 bleibt und keine 1 zu früh steht. */
+        let p, k, a, kette = null;
+        for (let t = 0; t < 400 && !kette; t++) {
+          p = stufe <= 1 ? primZufall(7, 13) : stufe === 2 ? primZufall(11, 17) : primZufall(13, 23);
+          k = stufe <= 1 ? ri(2, 3) : stufe === 2 ? ri(2, 4) : ri(2, 4);
+          a = ri(2, Math.min(p - 2, Math.floor(Math.sqrt(11 * p - 1))));
+          const probe = [a];
+          for (let i = 1; i <= k; i++) probe.push(probe[i - 1] ** 2 % p);
+          if (quadKetteLeicht(a, p, k) && !probe.slice(1, k).includes(1)) kette = probe;
+        }
+        if (!kette) {   /* Notfall: k = 2, erste Quadrierung kopflecht */
+          p = stufe <= 1 ? primZufall(7, 13) : stufe === 2 ? primZufall(11, 17) : primZufall(13, 23);
+          k = 2;
+          a = ri(2, Math.min(p - 2, Math.floor(Math.sqrt(11 * p - 1))));
+          kette = [a];
+          for (let i = 1; i <= k; i++) kette.push(kette[i - 1] ** 2 % p);
+        }
+        const schritte = [{ text: `${a}^1 = ${a}, dann immer quadrieren und mod ${p} nehmen.`, nr: 142 }];
+        for (let i = 1; i <= k; i++) {
+          const v = kette[i - 1], s = v * v;
+          schritte.push({ text: `${v}² = ${s}${s >= p ? `, ${redText(s, p)}` : ``}.` });
+        }
+        schritte.push({ text: `Ergebnis: ${kette[k]}` });
         return {
           frage: `${a}^(2^${k}) mod ${p}`,
           antwort: kette[k],
@@ -55,6 +188,7 @@ KRYPTO_KATS.push({
           html: `<p>${k} Runden quadrieren: ${kette.map((v, i) => `${v}${i < k ? " → " : ""}`).join("")}
             — jeder Schritt: Quadrat, dann mod ${p}. Ergebnis ${kette[k]}.</p>
             <p><b>Sonderfall:</b> Zwischenwerte bleiben immer < ${p} — genau deshalb ist modulares Quadrieren kopfrechenbar.</p>`,
+          schritte,
         };
       },
       html: `<p>a → a² → a⁴ → a⁸ … nach jedem Quadrieren mod reduzieren.</p>
@@ -74,11 +208,22 @@ KRYPTO_KATS.push({
         const zyklus = [];
         for (let i = 1; i <= L; i++) zyklus.push(modpow(a, i, p));
         const q = ri(2, 4), r = ri(1, L - 1), e = L * q + r;
+        /* Q3: die Liste steht in der Frage; die Schritte werfen volle
+           Runden ab und zählen den Rest-Exponenten ab. */
+        const schritte = [
+          { text: `${e} = ${L} × ${q} + ${r}, also ${q} volle Runden und ${r} übrig.`, nr: 143 },
+          { text: `${L} × ${q} = ${L * q}; ${L * q} Schritte sind ${q} volle Runden, danach wieder bei ${a}.` },
+          { text: r === 1
+            ? `Der 1 verbleibende Schritt ab ${a} liefert den 1. Wert der Liste, ${zyklus[0]}.`
+            : `Die ${r} verbleibenden Schritte ab ${a} liefern den ${r}. Wert der Liste, ${zyklus[r - 1]}.` },
+        ];
+        schritte.push({ text: `Ergebnis: ${zyklus[r - 1]}` });
         return {
           frage: `Potenzen von ${a} mod ${p}: ${zyklus.join(", ")}. Was ist ${a}^${e} mod ${p}?`,
           antwort: zyklus[r - 1],
           format: "int",
           weg: `${e} = ${L}·${q} + ${r} → nach ${q} vollen Zyklen steht man bei ${a}^${r} = ${zyklus[r - 1]}`,
+          schritte,
           html: `<p>Der Zyklus hat Länge ${L} (${a}^${L} ≡ 1).${e} enthält ${q} volle Runden und ${r} Rest:
             ${a}^${e} ≡ ${a}^${r} = ${zyklus[r - 1]}.</p>
             <p><b>Sonderfall:</b> Zykluslängen teilen die Gruppenordnung (Lagrange, Technik 153) —
@@ -95,11 +240,20 @@ KRYPTO_KATS.push({
         const p = stufe <= 1 ? primZufall(5, 11) : stufe === 2 ? primZufall(11, 19) : primZufall(17, 31);
         const k = ri(3, stufe <= 1 ? 9 : stufe === 2 ? 15 : 25);
         const gerade = k % 2 === 0;
+        /* Q3: erst auf (−1)^k kürzen, dann über die Parität entscheiden. */
+        const schritte = [
+          { text: `${p - 1} ≡ −1 (mod ${p}), also ${p - 1}^${k} ≡ (−1)^${k} (mod ${p}).`, nr: 144 },
+          { text: gerade
+            ? `${k} ist gerade, also (−1)^${k} = 1.`
+            : `${k} ist ungerade, also (−1)^${k} = −1; −1 ≡ ${p - 1} (mod ${p}).` },
+        ];
+        schritte.push({ text: `Ergebnis: ${gerade ? 1 : p - 1}` });
         return {
           frage: `${p - 1}^${k} mod ${p} (Tipp: ${p - 1} ≡ −1)`,
           antwort: gerade ? 1 : p - 1,
           format: "int",
           weg: `(−1)^${k} = ${gerade ? "1" : "−1"} → ${gerade ? 1 : `${p - 1} (≡ −${1})`}`,
+          schritte,
           html: `<p>${p - 1} ≡ −1 (mod ${p}). Also ${p - 1}^${k} ≡ (−1)^${k} =
             ${gerade ? `+1 (gerader Exponent).` : `−1 ≡ ${p - 1} (ungerader Exponent).`}</p>
             <p><b>Sonderfall:</b> Dieselbe ±1-Logik für −2, −3 …: erst Betragspotenz, dann Vorzeichen.</p>`,
@@ -120,11 +274,19 @@ KRYPTO_KATS.push({
           for (let k = 2; k <= p - 2; k++) { const o = ordnung(k, p); if (o >= 3) { a = k; L = o; break; } }
         }
         const q = ri(2, 5), r = ri(1, Math.min(5, L - 1)), e = L * q + r;
+        /* Q3: Exponentenzerlegung; volle Runden liefern 1 und fallen weg. */
+        const schritte = [
+          { text: `Die Ordnung von ${a} ist ${L}; ${a}^${L} ≡ 1 (mod ${p}).`, nr: 145 },
+          { text: `${e} = ${L} × ${q} + ${r}, also ${a}^${e} ≡ ${a}^${r} (mod ${p}).` },
+          { text: `${a}^${r} ≡ ${modpow(a, r, p)} (mod ${p}).` },
+        ];
+        schritte.push({ text: `Ergebnis: ${modpow(a, r, p)}` });
         return {
           frage: `ord(${a}) = ${L} in Z_${p}*. Was ist ${a}^${e} mod ${p}?`,
           antwort: modpow(a, r, p),
           format: "int",
           weg: `${e} mod ${L} = ${r} → ${a}^${e} ≡ ${a}^${r} = ${modpow(a, r, p)}`,
+          schritte,
           html: `<p>Da ${a}^${L} ≡ 1, zählen nur volle Runden: ${e} = ${L}·${q} + ${r}.
             Also ${a}^${e} ≡ (${a}^${L})^${q} · ${a}^${r} ≡ ${a}^${r} = ${modpow(a, r, p)}.</p>
             <p><b>Sonderfall:</b> Bei Generatoren ist L = p−1 — das ist Fermat (Technik 146) als Spezialfall.</p>`,
@@ -145,12 +307,20 @@ KRYPTO_KATS.push({
            verboten — Station 11 wartet auf Pakete 7/8 (AUFTRAG). */
         const r = stufe === 3 ? ri(1, 3) : ri(0, 3);
         const e = (p - 1) * m + r;
+        /* Q3: Fermat — Vielfache von p−1 liefern 1, der Rest bleibt. */
+        const schritte = [
+          { text: `${p} ist prim; Fermat liefert ${a}^${p - 1} ≡ 1 (mod ${p}).`, nr: 146 },
+          { text: `${e} = ${p - 1} × ${m} + ${r}, also ${a}^${e} ≡ ${a}^${r} (mod ${p}).` },
+          { text: r === 0 ? `${a}^0 = 1; der Vielfache-Anteil verschwindet ganz.` : `${a}^${r} ≡ ${modpow(a, r, p)} (mod ${p}).` },
+        ];
+        schritte.push({ text: `Ergebnis: ${r === 0 ? 1 : modpow(a, r, p)}` });
         return {
           frage: `${a}^${e} mod ${p}`,
           antwort: r === 0 ? 1 : modpow(a, r, p),
           format: "int",
           weg: `Fermat: ${a}^${p - 1} ≡ 1; ${e} = ${m}·${p - 1} + ${r} → ` +
             (r === 0 ? `Vielfaches von ${p - 1} → 1` : `${a}^${e} ≡ ${a}^${r} = ${modpow(a, r, p)}`),
+          schritte,
           html: `<p>Fermat: ${a}^${p - 1} ≡ 1 (mod ${p}), denn ${p} ist prim und teilt ${a} nicht.
             ${e} = ${m}·${p - 1} + ${r} — der Vielfache-Anteil fällt weg,` +
             (r === 0 ? ` übrig bleibt 1.` : ` übrig bleibt ${a}^${r} = ${modpow(a, r, p)}.`) + `</p>
@@ -178,12 +348,20 @@ KRYPTO_KATS.push({
         const m = ri(1, stufe <= 1 ? 2 : 4);
         const r = stufe === 3 ? ri(0, 3) : ri(1, ph);
         const e = ph * m + r;
+        /* Q3: Euler-Reduktion; Vielfache von φ liefern 1, der Rest bleibt. */
+        const schritte = [
+          { text: `${a} und ${n} sind teilerfremd; Euler liefert ${a}^${ph} ≡ 1 (mod ${n}).`, nr: 147 },
+          { text: `${e} = ${ph} × ${m} + ${r}, also ${a}^${e} ≡ ${a}^${r} (mod ${n}).` },
+          { text: r === 0 ? `${a}^0 = 1; der Vielfache-Anteil verschwindet ganz.` : `${a}^${r} ≡ ${modpow(a, r, n)} (mod ${n}).` },
+        ];
+        schritte.push({ text: `Ergebnis: ${r === 0 ? 1 : modpow(a, r, n)}` });
         return {
           frage: `φ(${n}) = ${ph}. Was ist ${a}^${e} mod ${n}?`,
           antwort: r === 0 ? 1 : modpow(a, r, n),
           format: "int",
           weg: `Euler: ggT(${a}, ${n}) = 1 → ${a}^${ph} ≡ 1; ${e} = ${m}·${ph} + ${r} → ` +
             (r === 0 ? `Vielfaches von ${ph} → 1` : `${a}^${e} ≡ ${a}^${r} = ${modpow(a, r, n)}`),
+          schritte,
           html: `<p>Euler: Ist ggT(${a}, ${n}) = 1, dann ${a}^φ(${n}) ≡ 1 (mod ${n}).
             Hier φ(${n}) = ${ph}; ${e} = ${m}·${ph} + ${r} — der Vielfache-Anteil fällt weg,` +
             (r === 0 ? ` übrig bleibt 1.` : ` übrig bleibt ${a}^${r} = ${modpow(a, r, n)}.`) + `</p>
@@ -198,11 +376,18 @@ KRYPTO_KATS.push({
       nr: 148, titel: "φ(p) = p − 1", prio: 3,
       gen(stufe) {
         const p = stufe <= 1 ? primZufall(5, 31) : stufe === 2 ? primZufall(37, 97) : primZufall(101, 199);
+        /* Q3: Primzahl → alle Reste außer 0 bleiben; Abzählen genügt. */
+        const schritte = [
+          { text: `${p} ist prim; keine der Zahlen 1 bis ${p - 1} teilt ${p}.`, nr: 148 },
+          { text: `${p} − 1 = ${p - 1}; genau so viele Reste sind zu ${p} teilerfremd.` },
+        ];
+        schritte.push({ text: `Ergebnis: ${p - 1}` });
         return {
           frage: `φ(${p})`,
           antwort: p - 1,
           format: "int",
           weg: `${p} prim → alle ${p - 1} Werte 1…${p - 1} sind teilerfremd`,
+          schritte,
           html: `<p>${p} ist prim: kein Wert 1…${p - 1} teilt ${p}.
             Also φ(${p}) = ${p} − 1 = ${p - 1}.</p>
             <p><b>Sonderfall:</b> Deshalb ist |Z_p*| = p−1 — die Standard-Gruppenordnung der Krypto.</p>`,
@@ -215,17 +400,28 @@ KRYPTO_KATS.push({
     {
       nr: 149, titel: "φ(p^k) = p^k − p^(k−1)", prio: 3,
       gen(stufe) {
-        /* Befund B.149: p muss prim sein (bisher auch 4 und 6) */
-        const p = stufe <= 1 ? primZufall(2, 5) : stufe === 2 ? primZufall(3, 7) : primZufall(2, 7);
-        const k = stufe <= 2 ? ri(2, 3) : ri(3, 4);
+        /* Q3-Aufbesserung: p ∈ {2,3,5,7,11}, k ≤ 3 — 10 Kombinationen je
+           Stufe (vorher 6/6/8 frage-Varianten in der 400er-Stichprobe). */
+        const p = wahle([2, 3, 5, 7, 11]);
+        const k = ri(2, 3);
         const n = p ** k;
-        /* N6-Prüfer: schritte sind hier noch verboten (Station 11 wartet
-           auf Pakete 7/8) — der Weg zeigt die Herkunft. */
+        const pk1 = p ** (k - 1);
+        /* Q3: die p-Vielfachen zeigen, dann abziehen. */
+        const liste = pk1 <= 3
+          ? [...Array(pk1)].map((_, i) => (i + 1) * p).join(", ")
+          : `${p}, ${2 * p}, …, ${n}`;
+        const schritte = [
+          { text: `${n} = ${p}^${k}; teilerfremd zu ${n} heißt: auch teilerfremd zu ${p}.`, nr: 149 },
+          { text: `Die ${pk1} Vielfachen von ${p} bis ${n} fallen raus (${liste}).` },
+          { text: `${n} − ${pk1} = ${n - pk1}.` },
+        ];
+        schritte.push({ text: `Ergebnis: ${n - pk1}` });
         return {
           frage: `φ(${p}^${k}) = φ(${n})`,
           antwort: n - p ** (k - 1),
           format: "int",
           weg: `${n} − ${p}^${k - 1} = ${n} − ${p ** (k - 1)} = ${n - p ** (k - 1)} (nur die ${p}-Vielfachen fallen raus)`,
+          schritte,
           html: `<p>Von den ${n} Werten sind die ${p ** (k - 1)} Vielfachen von ${p} NICHT teilerfremd.
             φ(${n}) = ${n} − ${p ** (k - 1)} = ${n - p ** (k - 1)}.</p>
             <p><b>Sonderfall:</b> p^k − p^(k−1) = p^(k−1)(p−1) — erst p−1, dann noch mal p^(k−1)-mal.</p>`,
@@ -245,11 +441,19 @@ KRYPTO_KATS.push({
         let q = wahle(kandidaten);
         while (q === p) q = wahle(kandidaten);
         const n = p * q;
+        /* Q3: Faktorisierung, Ausschluss der p/q-Vielfachen, Produkt. */
+        const schritte = [
+          { text: `${n} = ${p} × ${q}; teilerfremd zu ${n} heißt: teilerfremd zu ${p} und zu ${q}.`, nr: 150 },
+          { text: `Vielfache von ${p} oder ${q} fallen raus, das sind ${p + q - 1} Zahlen.` },
+          { text: `${p - 1} × ${q - 1} = ${(p - 1) * (q - 1)}; die übrigen ${n - (p + q - 1)} Werte bleiben.` },
+        ];
+        schritte.push({ text: `Ergebnis: ${(p - 1) * (q - 1)}` });
         return {
           frage: stufe <= 2 ? `φ(${n})? (${n} = ${p}·${q})` : `φ(${n})? (${n} faktorisieren)`,
           antwort: (p - 1) * (q - 1),
           format: "int",
           weg: `(${p}−1)(${q}−1) = ${p - 1}·${q - 1} = ${(p - 1) * (q - 1)}`,
+          schritte,
           html: `<p>${n} = ${p}·${q} (verschiedene Primzahlen):
             φ = (${p}−1)(${q}−1) = ${p - 1}·${q - 1} = ${(p - 1) * (q - 1)}.</p>
             <p><b>Sonderfall:</b> NICHT n−1 (${n - 1}) und nicht n−2 — der klassische RSA-Anfängerfehler.</p>`,
@@ -262,14 +466,27 @@ KRYPTO_KATS.push({
     {
       nr: 151, titel: "Gruppenordnung bestimmen", prio: 3,
       gen(stufe) {
-        const menge = stufe <= 1 ? [10, 12, 15, 21, 25] : stufe === 2 ? [26, 28, 33, 35] : [49, 65, 77, 91, 95];
+        const menge = stufe <= 1
+          ? [10, 12, 15, 21, 25, 26, 28, 33, 35, 49, 60, 65, 72, 77, 91]
+          : stufe === 2
+            ? [26, 28, 33, 35, 49, 60, 65, 72, 77, 85, 91, 95, 115, 119, 121]
+            : [60, 72, 84, 90, 68, 85, 95, 115, 119, 121, 133, 136, 143, 155, 187];
         const n = wahle(menge);
         const ph = phi(n);
+        /* Q3-Aufbesserung: 15 n-Werte je Stufe (vorher 5/4/5), neue Werte
+           60/72/84/90 und p·q-Produkte bis 8·17 = 136; Faktoren coprim,
+           also φ = Produkt der Einzel-φ (Primpotenzregel aus 149). */
+        const b = phiBausteine(n);
+        const schritte = [{ text: `${n} = ${b.faktorText}; für coprime Faktoren multiplizieren sich die Einzel-φ.`, nr: 151 }];
+        schritte.push({ text: `Einzeln: ${b.einzeln.join(", ")}.` });
+        if (b.zerl.length > 1) schritte.push({ text: `${b.produkt} = ${ph}.` });
+        schritte.push({ text: `Ergebnis: ${ph}` });
         return {
           frage: `Wie viele Elemente hat Z_${n}* (invertierbare Reste mod ${n})?`,
           antwort: ph,
           format: "int",
           weg: `|Z_${n}*| = φ(${n}) = ${n}·${primTeilerVon(n).map((t) => `(1−1/${t})`).join("")} = ${ph}`,
+          schritte,
           html: `<p>Die multiplikative Gruppe mod ${n} enthält genau die teilerfremden Reste:
             φ(${n}) = ${ph} Elemente (${primTeilerVon(n).join(" und ")} rauschen raus).</p>
             <p><b>Sonderfall:</b> Bei Primzahl wäre es p−1 — hier zählt die φ-Formel (Technik 148–150).</p>`,
@@ -283,15 +500,25 @@ KRYPTO_KATS.push({
       nr: 152, titel: "Elementordnung bestimmen", prio: 3,
       gen(stufe) {
         const p = stufe <= 1 ? primZufall(7, 13) : stufe === 2 ? primZufall(13, 19) : primZufall(19, 29);
-        const a = ri(2, p - 2);
-        const L = ordnung(a, p);
+        /* Q3: in Stufe 3 die Ordnung auf 12 begrenzen (Liste bleibt klein). */
+        let a = ri(2, p - 2), L = ordnung(a, p), tries = 0;
+        while (stufe === 3 && L > 12 && tries++ < 60) { a = ri(2, p - 2); L = ordnung(a, p); }
         const kette = [];
         for (let i = 1; i <= Math.min(L, 6); i++) kette.push(`${a}^${i}=${modpow(a, i, p)}`);
+        /* Q3: Liste Potenz für Potenz (3 je Schritt), Kontrolle über Lagrange. */
+        const d = (p - 1) / L;
+        const schritte = [{ text: `Potenzen von ${a} mod ${p} auflisten, bis die 1 kommt.`, nr: 152 }];
+        for (const z of potenzZeilen(a, p, L)) schritte.push({ text: z });
+        schritte.push({ text: d === 1
+          ? `Kontrolle: ${p - 1} = ${L}; die Ordnung ${L} ist maximal (Generator).`
+          : `Kontrolle: ${p - 1} = ${L} × ${d}; die Ordnung ${L} teilt ${p - 1}.` });
+        schritte.push({ text: `Ergebnis: ${L}` });
         return {
           frage: `Kleinste positive Zahl L mit ${a}^L ≡ 1 (mod ${p})?`,
           antwort: L,
           format: "int",
           weg: `Potenzen: ${kette.join(", ")}${L > 6 ? `, …, ${a}^${L}=1` : ` — bei L = ${L} kommt die 1`}`,
+          schritte,
           html: `<p>Potenzen von ${a} aufschreiben: ${kette.join(", ")}${L > 6 ? `, …` : ``}.
             Die 1 fällt bei L = ${L} — das ist die Ordnung. Kontrolle: ${L} teilt ${p - 1} (Lagrange).</p>
             <p><b>Sonderfall:</b> Ordnung 1 nur für a ≡ 1; Ordnung p−1 heißt Generator (Technik 154).</p>`,
@@ -311,11 +538,21 @@ KRYPTO_KATS.push({
         let L;
         if (ja) L = wahle(teiler);
         else { do { L = ri(3, g - 1); } while (g % L === 0); }
+        /* Q3: Lagrange als Teilbarkeitsprobe mit Gleichung. */
+        const schritte = [{ text: `Die Ordnung jedes Elements teilt die Gruppenordnung ${g}.`, nr: 153 }];
+        if (ja) {
+          schritte.push({ text: `${g} = ${L} × ${g / L}; Ordnung ${L} ist möglich.` });
+          schritte.push({ text: `Antwort: Ja — weil ${g} durch ${L} teilbar ist.` });
+        } else {
+          schritte.push({ text: `${g} = ${L} × ${Math.floor(g / L)} + ${g % L}; der Rest ${g % L} ist nicht 0.` });
+          schritte.push({ text: `Antwort: Nein — ${g} ist nicht durch ${L} teilbar.` });
+        }
         return {
           frage: `Kann eine Gruppe mit ${g} Elementen ein Element der Ordnung ${L} haben?`,
           antwort: ja,
           format: "bool",
           weg: `${g} ${ja ? "" : "NICHT "}durch ${L} teilbar → Lagrange ${ja ? "erlaubt" : "verbietet"} Ordnung ${L}`,
+          schritte,
           html: `<p>Lagrange: Die Ordnung jedes Elements teilt die Gruppenordnung.
             ${g} ${ja ? `ist durch ${L} teilbar (${g}/${L} = ${g / L}) — Ordnung ${L} ist möglich.` : `ist NICHT durch ${L} teilbar (Rest ${g % L}) — Ordnung ${L} ist unmöglich.`}</p>
             <p><b>Sonderfall:</b> Nur Teiler sind Kandidaten — beim Suchen von Elementordnungen erst Teilerliste aufstellen.</p>`,
@@ -329,16 +566,29 @@ KRYPTO_KATS.push({
       nr: 154, titel: "Generatoren mit Primteilern prüfen", prio: 3,
       gen(stufe) {
         const p = wahle(stufe <= 1 ? [7, 11] : stufe === 2 ? [13, 17, 19] : [19, 23, 29]);
-        const a = ri(2, p - 2);
+        const a = stufe === 3 ? ri(2, 6) : ri(2, p - 2);
         const istGen = istPrimitiveWurzel(a, p);
         const teiler = primTeilerVon(p - 1);
         const pruef = teiler.map((t) => `${a}^${(p - 1) / t}=${modpow(a, (p - 1) / t, p)}`);
+        /* Q3: Primteiler-Prüfungen als Gleichungen; in Stufe 3 a ≤ 6. */
+        const ordW = ["Erste", "Zweite", "Dritte"];
+        const schritte = [{ text: `${p} − 1 = ${primfaktoren(p - 1).join(" × ")}, Primteiler ${teiler.join(" und ")}.`, nr: 154 }];
+        teiler.forEach((t, i) => {
+          const v = modpow(a, (p - 1) / t, p);
+          schritte.push({ text: v === 1
+            ? `${ordW[i]} Prüfung: ${a}^${(p - 1) / t} ≡ 1 (mod ${p}); ein Treffer, ${a} liegt in einer echten Untergruppe.`
+            : `${ordW[i]} Prüfung: ${a}^${(p - 1) / t} ≡ ${v} (mod ${p}); nicht 1.` });
+        });
+        schritte.push({ text: istGen
+          ? `Antwort: Ja — alle ${teiler.length} Prüfungen lieferten nicht 1; ${a} erzeugt die ganze Gruppe.`
+          : `Antwort: Nein — eine Prüfung lieferte 1; ${a} gehört zu einer echten Untergruppe.` });
         return {
           frage: `Ist ${a} ein Generator von Z_${p}*?`,
           antwort: istGen,
           format: "bool",
           weg: `Primteiler von ${p - 1}: ${teiler.join(", ")} → ${pruef.join(", ")} — ` +
             `${istGen ? "alle ≠ 1 → Generator" : "ein Ergebnis ist 1 → kein Generator"}`,
+          schritte,
           html: `<p>${p} − 1 = ${primfaktoren(p - 1).join("×")}, Primteiler ${teiler.join(", ")}.
             Prüfe ${a}^(${p}−1)/q für jeden: ${pruef.join(", ")}.
             ${istGen ? `Alle ≠ 1 → ${a} erzeugt die ganze Gruppe.` : `Ein Treffer = 1 → ${a} liegt in einer echten Untergruppe.`}</p>
@@ -352,15 +602,29 @@ KRYPTO_KATS.push({
     {
       nr: 155, titel: "Anzahl der Generatoren: φ(n)", prio: 2,
       gen(stufe) {
-        const p = stufe <= 1 ? primZufall(7, 13) : stufe === 2 ? primZufall(11, 19) : primZufall(13, 29);
+        /* Q3-Aufbesserung: alle 10 Primzahlen ≤ 31 (vorher 3/4/5), Ziel
+           ≥ 10 frage-Varianten je Stufe. */
+        const p = wahle([3, 5, 7, 11, 13, 17, 19, 23, 29, 31]);
         const erg = phi(p - 1);
-        /* N6-Prüfer: schritte sind hier noch verboten (Station 11 wartet
-           auf Pakete 7/8) — der Weg zeigt die φ-Formel. */
+        /* Q3: Ordnung faktorisieren, Einzel-φ multiplizieren. */
+        const b = phiBausteine(p - 1);
+        const schritte = [
+          { text: `Z_${p}* hat ${p - 1} Elemente; Generatoren sind die Potenzen g^k mit k teilerfremd zu ${p - 1}.`, nr: 155 },
+        ];
+        if (b.zerl.length === 1 && b.zerl[0][1] === 1) {
+          schritte.push({ text: `${p - 1} − 1 = ${erg}; nur k = 1 ist zu ${p - 1} teilerfremd, also ${erg} Generator.` });
+        } else {
+          schritte.push({ text: `${p - 1} = ${b.faktorText}.` });
+          schritte.push({ text: `Einzeln: ${b.einzeln.join(", ")}.` });
+          if (b.zerl.length > 1) schritte.push({ text: `${b.produkt} = ${erg}.` });
+        }
+        schritte.push({ text: `Ergebnis: ${erg}` });
         return {
           frage: `Wie viele Generatoren hat die zyklische Gruppe Z_${p}* (Ordnung ${p - 1})?`,
           antwort: erg,
           format: "int",
           weg: `φ(${p - 1}) = ${erg} (${primfaktoren(p - 1).join("×")} → ${primTeilerVon(p - 1).map((t) => `${t - 1}/${t}`).join(" · ")})`,
+          schritte,
           html: `<p>Zyklische Gruppe der Ordnung ${p - 1}: die Generatoren sind g^k mit ggT(k, ${p - 1}) = 1 —
             das sind φ(${p - 1}) = ${erg} Stück.</p>
             <p><b>Sonderfall:</b> Ist p−1 prim, sind fast alle Elemente Generatoren; hat p−1 viele kleine Teiler, sind Generatoren selten.</p>`,
@@ -376,11 +640,19 @@ KRYPTO_KATS.push({
         const L = wahle(stufe <= 1 ? [6, 8, 9, 10] : stufe === 2 ? [12, 14, 15, 18] : [20, 21, 24, 28]);
         const k = ri(2, L - 1);
         const g = ggT(L, k);
+        /* Q3: gemeinsamen Faktor zeigen, dann dividieren. */
+        const schritte = [
+          { text: `Kandidaten für Ordnungen sind Teiler von ${L}.`, nr: 156 },
+          { text: `${L} = ${g} × ${L / g}; ${k} = ${g} × ${k / g}; der gemeinsame Faktor ist ${g}.` },
+          { text: `${L} / ${g} = ${L / g}; die Potenz verliert genau diesen Faktor.` },
+        ];
+        schritte.push({ text: `Ergebnis: ${L / g}` });
         return {
           frage: `In einer zyklischen Gruppe: ord(g) = ${L}. Was ist ord(g^${k})?`,
           antwort: L / g,
           format: "int",
           weg: `ggT(${L}, ${k}) = ${g} → ord(g^${k}) = ${L}/${g} = ${L / g}`,
+          schritte,
           html: `<p>ord(g^${k}) = ord(g) / ggT(ord(g), ${k}) = ${L} / ${g} = ${L / g}.
             Der ggT „isst“ den gemeinsamen Anteil des Exponenten.</p>
             <p><b>Sonderfall:</b> ${g === 1 ? `Hier ist ggT = 1 — g^${k} hat dieselbe Ordnung wie g (bleibt Generator).` : `ggT > 1: die Potenz verliert Ordnung — nur noch ${L / g}.`}</p>`,
@@ -396,16 +668,23 @@ KRYPTO_KATS.push({
         const p = stufe <= 1 ? primZufall(11, 13) : stufe === 2 ? primZufall(13, 17) : primZufall(17, 23);
         let a = ri(2, p - 2), L = ordnung(a, p);
         let tries = 0;
-        while (L < 3 && tries++ < 40) { a = ri(2, p - 2); L = ordnung(a, p); }
+        /* Q3: L ≥ 3; in Stufe 3 zusätzlich Ordnung ≤ 12 (Liste klein halten). */
+        while ((L < 3 || (stufe === 3 && L > 12)) && tries++ < 60) { a = ri(2, p - 2); L = ordnung(a, p); }
         const x = ri(1, L - 1);
         const b = modpow(a, x, p);
         const kette = [];
         for (let i = 1; i <= Math.min(x, 6); i++) kette.push(`${a}^${i}=${modpow(a, i, p)}`);
+        /* Q3: Liste bis zum Treffer (3 Potenzen je Schritt, 2. mit Rechenweg). */
+        const schritte = [{ text: `Potenzen von ${a} auflisten, bis ${b} auftaucht.`, nr: 157 }];
+        if (x > 1) for (const z of potenzZeilen(a, p, x)) schritte.push({ text: z });
+        schritte.push({ text: `${a}^${x} ≡ ${b} (mod ${p}); dort steht der erste Treffer, kein früherer Listenwert ist ${b}.` });
+        schritte.push({ text: `Ergebnis: ${diskretLog(a, b, p)}` });
         return {
           frage: `${a}^x ≡ ${b} (mod ${p}) — kleinstes x?`,
           antwort: diskretLog(a, b, p),
           format: "int",
           weg: `Liste: ${kette.join(", ")}${x > 6 ? `, …, ${a}^${x}=${b}` : ``} → x = ${diskretLog(a, b, p)}`,
+          schritte,
           html: `<p>Potenzen von ${a} auflisten: ${kette.join(", ")}${x > 6 ? `, …` : ``}.
             Bei x = ${diskretLog(a, b, p)} steht ${b} — das ist der diskrete Logarithmus.</p>
             <p><b>Sonderfall:</b> Existiert nur, wenn ${b} in der von ${a} erzeugten Untergruppe liegt —
@@ -426,14 +705,30 @@ KRYPTO_KATS.push({
     {
       nr: 159, titel: "Quadratische Reste bestimmen", prio: 3,
       gen(stufe) {
-        const p = stufe <= 1 ? primZufall(7, 11) : stufe === 2 ? primZufall(11, 17) : primZufall(13, 23);
+        const p = stufe <= 1 ? primZufall(7, 11) : stufe === 2 ? primZufall(11, 17) : primZufall(13, 17);
         const reste = quadratreste(p);
         const ja = Math.random() < 0.5;
         let a;
         if (ja) a = wahle([...reste]);
         else { do { a = ri(1, p - 1); } while (reste.has(a)); }
-        /* N6-Prüfer: schritte sind hier noch verboten (Station 11 wartet
-           auf Pakete 7/8) — der Weg zeigt Euler bzw. die Probe. */
+        /* Q3: ja → Probe mit Wurzel; nein → Listenbeweis über alle
+           Quadrate 1 bis (p−1)/2. */
+        const halb = (p - 1) / 2;
+        const intro = `Gefragt ist, ob ein Quadrat mod ${p} gleich ${a} sein kann; Quadrate 1 bis ${halb} genügen.`;
+        let schritte;
+        if (ja) {
+          const w0 = wurzelMod(a, p), x = Math.min(w0, p - w0);
+          schritte = [
+            { text: intro, nr: 159 },
+            { text: `Probe: ${x} × ${x} = ${x * x}${x * x >= p ? `; ${redText(x * x, p)}` : ``}.` },
+            { text: `Antwort: Ja — ${x} × ${x} ≡ ${a} (mod ${p}).` },
+          ];
+        } else {
+          schritte = [{ text: intro, nr: 159 }];
+          for (const z of quadratZeilen(p, halb)) schritte.push({ text: z });
+          schritte.push({ text: `Die Quadrate mod ${p} sind ${[...reste].sort((x, y) => x - y).join(", ")}; ${a} fehlt.` });
+          schritte.push({ text: `Antwort: Nein — kein Quadrat ergibt ${a} (mod ${p}).` });
+        }
         return {
           frage: `Ist ${a} ein quadratischer Rest mod ${p}? (x² ≡ ${a} lösbar?)`,
           antwort: ja,
@@ -441,6 +736,7 @@ KRYPTO_KATS.push({
           weg: ja
             ? `x = ${wurzelMod(a, p)}: ${wurzelMod(a, p)}² = ${wurzelMod(a, p) ** 2} ≡ ${a} → ja`
             : `Euler: ${a}^${(p - 1) / 2} ≡ ${modpow(a, (p - 1) / 2, p)} = −1 → kein Rest`,
+          schritte,
           html: ja
             ? `<p>${a} ist Rest: x = ${wurzelMod(a, p)} löst x² ≡ ${a} (Probe: ${wurzelMod(a, p)}² = ${wurzelMod(a, p) ** 2}).
               Die Hälfte von 1…${p - 1} sind Reste — ${a} gehört dazu.</p>`
@@ -457,13 +753,22 @@ KRYPTO_KATS.push({
       nr: 160, titel: "Symmetrie: x² ≡ (−x)²", prio: 3,
       gen(stufe) {
         const p = stufe <= 1 ? primZufall(7, 13) : stufe === 2 ? primZufall(11, 19) : primZufall(17, 29);
-        const x = ri(1, p - 1);
+        const x = ri(1, (p - 1) / 2);
         const c = x * x % p;
+        /* Q3: x als kleiner Wurzel ziehen; Differenz y²−x² ist p-vielfach. */
+        const y = p - x;
+        const schritte = [
+          { text: `${x} × ${x} = ${x * x}${x * x >= p ? `; ${redText(x * x, p)}` : ``}; beide Lösungen haben dasselbe Quadrat.`, nr: 160 },
+          { text: `${p} − ${x} = ${y}; das ist die zweite Lösung.` },
+          { text: `${y} × ${y} − ${x} × ${x} = ${y * y - x * x}; das ist ${p} × ${p - 2 * x}, also gleicher Rest ${c}.` },
+        ];
+        schritte.push({ text: `Ergebnis: ${y}` });
         return {
           frage: `x = ${x} löst x² ≡ ${c} (mod ${p}). Wie heißt die zweite Lösung y ≠ ${x}?`,
           antwort: mod(-x, p),
           format: "int",
           weg: `y ≡ −${x} ≡ ${p} − ${x} = ${p - x}; Probe: ${p - x}² ≡ ${c}`,
+          schritte,
           html: `<p>Zu jeder Lösung gibt es die gespiegelte: y ≡ −x ≡ ${p} − ${x} (mod ${p}).
             Probe: (${p - x})² = ${(p - x) ** 2} ≡ ${(p - x) ** 2 % p} = ${c} ✓.</p>
             <p><b>Sonderfall:</b> x ≡ −x nur bei x ≡ 0 oder p = 2 — sonst sind es wirklich zwei verschiedene Lösungen.</p>`,
@@ -480,11 +785,20 @@ KRYPTO_KATS.push({
         const a = ri(1, p - 1);
         const e = modpow(a, (p - 1) / 2, p);
         const antw = e === 1 ? 1 : -1;
+        /* Q3: Quadrate-Liste statt Euler-Kette; a ist Rest ⟺ in Liste. */
+        const rs = quadratreste(p), halb = (p - 1) / 2;
+        const schritte = [
+          { text: `Quadrate 1 bis ${halb} genügen; jede Lösung x zieht ${p} − x als zweite Lösung nach.`, nr: 161 },
+        ];
+        for (const z of quadratZeilen(p, halb)) schritte.push({ text: z });
+        schritte.push({ text: `Die Quadrate mod ${p} sind ${[...rs].sort((x, y) => x - y).join(", ")}; ${a} ${rs.has(a) ? "ist dabei" : "fehlt"}.` });
+        schritte.push({ text: antw === 1 ? `Ergebnis: 1` : `Ergebnis: −1` });
         return {
           frage: `Legendre-Symbol (${a}/${p}) — 1 oder −1?`,
           antwort: antw,
           format: "int",
           weg: `Euler-Kriterium: ${a}^${(p - 1) / 2} ≡ ${e} → (${a}/${p}) = ${antw === 1 ? "1 (Rest)" : "−1 (Nicht-Rest)"}`,
+          schritte,
           html: `<p>Euler-Kriterium: ${a}^(${p}−1)/2 = ${a}^${(p - 1) / 2} ≡ ${e} (mod ${p}).
             ${e === 1 ? `≡ 1 → ${a} ist quadratischer Rest.` : `≡ ${e} ≡ −1 → ${a} ist Nicht-Rest.`}
             (${a}/${p}) = ${antw}.</p>
@@ -509,11 +823,20 @@ KRYPTO_KATS.push({
         const p = stufe <= 1 ? primZufall(7, 13) : stufe === 2 ? primZufall(11, 19) : primZufall(13, 23);
         const x = ri(1, p - 1);
         const c = x * x % p;
+        /* Q3: Liste bis zum Treffer; nur Quadrate bis (p−1)/2 nötig. */
+        const m = Math.min(x, p - x), halb = (p - 1) / 2;
+        const schritte = [
+          { text: `Quadrate 1 bis ${halb} genügen; die zweite Lösung ist jeweils ${p} − x.`, nr: 163 },
+        ];
+        for (const z of quadratZeilen(p, m)) schritte.push({ text: z });
+        schritte.push({ text: `Treffer bei ${m}; ${m} × ${m} ≡ ${c} (mod ${p}).` });
+        schritte.push({ text: `Ergebnis: ${m}` });
         return {
           frage: `x² ≡ ${c} (mod ${p}) — kleinste positive Lösung?`,
           antwort: Math.min(x, p - x),
           format: "int",
           weg: `Lösungen ${x} und ${p - x} (≈ ±${Math.min(x, p - x)}) → kleinste: ${Math.min(x, p - x)}`,
+          schritte,
           html: `<p>Quadrate durchprobieren: ${Math.min(x, p - x)}² = ${Math.min(x, p - x) ** 2} ≡ ${c}.
             Die zweite Lösung ist ${p - x} (Symmetrie, Technik 160); gefragt war die kleinste: ${Math.min(x, p - x)}.</p>
             <p><b>Sonderfall:</b> Bei p ≡ 3 mod 4 geht auch die Formel x = c^((p+1)/4) mod p.</p>`,
