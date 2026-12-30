@@ -21,7 +21,7 @@ const PORT = 8642 + (process.pid % 60);
 const CDP_PORT = 9333 + (process.pid % 60);
 const EDGE = "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe";
 const BREITEN = [[360, 740], [412, 850], [768, 1024]];
-const BUDGET_MS = 60000;
+const BUDGET_MS = 150000; /* Q1: mehr Prüfungen (12 Karten × 3 Breiten × Pfeil-Kollisionen) */
 let beginnGlobal = 0;
 
 const MIME = {
@@ -164,6 +164,49 @@ async function foto(cdp, name) {
   fs.writeFileSync(path.join(TEMP, name), Buffer.from(r.data, "base64"));
 }
 
+/* Q1.1: Pfeil-Kollisionstest — jedes Teilstück jedes Pfeils gegen jedes
+   Kästchen der Karte (inkl. der Schrift darin). Sample-Punkte alle 2 px
+   entlang des Pfads, die äußersten 4 px ausgespart (Anlauf-/Ziel-Spitze).
+   Soll 0 Kollisionen. Läuft in der Seite. */
+const PFEIL_KOLLISION_AUSDRUCK = (i) => `(() => {
+  const g = document.querySelector('#lexikonInhalt details.lex-gruppe[data-station="${i}"]');
+  if (!g) return { fehlt: 1 };
+  const karte = g.querySelector(".station-karte");
+  if (!karte) return { fehlt: "karte" };
+  const kaesten = [...karte.querySelectorAll(".k-kasten")].map((el) => {
+    const r = el.getBoundingClientRect();
+    return { l: r.left + 2, t: r.top + 2, r: r.right - 2, b: r.bottom - 2, tech: el.dataset.tech || "?" };
+  });
+  const treffer = [];
+  for (const svg of karte.querySelectorAll(".k-pfeil-svg")) {
+    const rect = svg.getBoundingClientRect();
+    const vb = svg.viewBox.baseVal;
+    const hatVb = vb && vb.width > 0 && vb.height > 0;
+    const sx = hatVb ? rect.width / vb.width : 1;
+    const sy = hatVb ? rect.height / vb.height : 1;
+    for (const el of svg.querySelectorAll("path, polyline, polygon, line")) {
+      let len = 0;
+      try { len = el.getTotalLength(); } catch (e) { continue; }
+      if (!len) continue;
+      for (let d = 4; d <= len - 4; d += 2) {
+        let p;
+        try { p = el.getPointAtLength(d); } catch (e) { break; }
+        const px = rect.left + (p.x - (hatVb ? vb.x : 0)) * sx;
+        const py = rect.top + (p.y - (hatVb ? vb.y : 0)) * sy;
+        for (const k of kaesten) {
+          if (px >= k.l && px <= k.r && py >= k.t && py <= k.b) {
+            treffer.push(el.tagName.toLowerCase() + "@" + Math.round(px) + "," + Math.round(py) +
+              " -> " + k.tech);
+            if (treffer.length > 9) return { treffer };
+            break;
+          }
+        }
+      }
+    }
+  }
+  return { treffer };
+})()`;
+
 /* P3: alle 12 Stations-Karten öffnen, Pfeile gegen Soll zählen,
    nichts über den Rand, ein Kästchen antippen und zurück */
 async function kartenPruefung(cdp, meld) {
@@ -196,16 +239,17 @@ async function kartenPruefung(cdp, meld) {
         const g = document.querySelector('#lexikonInhalt details.lex-gruppe[data-station="${i}"]');
         const karte = g && g.querySelector(".station-karte");
         const svg = karte ? karte.querySelectorAll(".k-pfeil-svg").length : -1;
+        const hinweise = karte ? karte.querySelectorAll(".k-braucht[data-braucht]").length : 0;
         let soll = 0;
         for (const t of (LERNPFAD_STATIONEN[${i}] || { tech: [] }).tech) {
           for (const v of (LERNPFAD_VORAUS[t] || [])) if (LERNPFAD.stationVonNr(v) === ${i}) soll++;
         }
-        return { svg, soll, kaesten: karte ? karte.querySelectorAll(".k-kasten").length : 0 };
+        return { svg, hinweise, soll, kaesten: karte ? karte.querySelectorAll(".k-kasten").length : 0 };
       })()`,
       returnByValue: true,
     })).result.value;
-    if (p.svg !== p.soll) {
-      meld(`Karte Station ${i + 1}: ${p.svg} Pfeile, Soll ${p.soll} (${p.kaesten} Kästchen)`);
+    if (p.svg + p.hinweise !== p.soll) {
+      meld(`Karte Station ${i + 1}: ${p.svg} Pfeile + ${p.hinweise} Hinweise, Kantensoll ${p.soll} (${p.kaesten} Kästchen)`);
       fehler++;
     }
     const rand = (await cdp.send("Runtime.evaluate", { expression: RAND_AUSDRUCK, returnByValue: true })).result.value;
@@ -239,7 +283,7 @@ async function kartenPruefung(cdp, meld) {
     expression: `(() => {
       const aktiv = document.querySelector("#lexikon details.trick[open]");
       const zurueck = document.querySelector(".lex-zurueck");
-      return { tech: aktiv ? (aktiv.dataset.tech || "?") : null, zurueck: !!zurueck };
+      return { tech: aktiv ? (aktiv.dataset.tech || "?") : null, zurueck: !!zurueck && !zurueck.hidden };
     })()`,
     returnByValue: true,
   })).result.value;
@@ -251,6 +295,161 @@ async function kartenPruefung(cdp, meld) {
     fehler++;
   }
   meld(fehler === 0 ? "Karten: alle 12 ok (Pfeile = Soll, kein Über-Rand, Antippen + Zurück)" : `Karten: ${fehler} Fehler`);
+  return fehler;
+}
+
+/* Q1.1: Pfeil-Kollisionen über alle 12 Karten und alle Breiten — Soll 0 */
+async function pfeilPruefung(cdp, meld) {
+  let gesamt = 0;
+  for (const [w, h] of BREITEN) {
+    zeitUebrig(beginnGlobal);
+    await cdp.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: w < 700 });
+    await sleep(450);
+    let kollisionen = 0;
+    const beispiele = [];
+    for (let i = 0; i < 12; i++) {
+      zeitUebrig(beginnGlobal);
+      await cdp.send("Runtime.evaluate", {
+        expression: `(() => { const g = document.querySelector('#lexikonInhalt details.lex-gruppe[data-station="${i}"]');
+          if (g) { g.open = true; g.dispatchEvent(new Event("toggle")); } return "ok"; })()`,
+        returnByValue: true,
+      });
+      await sleep(240);
+      const r = (await cdp.send("Runtime.evaluate", {
+        expression: PFEIL_KOLLISION_AUSDRUCK(i), returnByValue: true,
+      })).result.value;
+      if (r && r.fehlt) { beispiele.push(`St ${i + 1} fehlt`); continue; }
+      const n = r.treffer.length;
+      if (n) {
+        kollisionen += n;
+        for (const t of r.treffer.slice(0, 2)) beispiele.push(`St ${i + 1}: ${t}`);
+      }
+      await cdp.send("Runtime.evaluate", {
+        expression: `(() => { const g = document.querySelector('#lexikonInhalt details.lex-gruppe[data-station="${i}"]'); if (g) g.open = false; return "ok"; })()`,
+        returnByValue: true,
+      });
+      await sleep(60);
+    }
+    gesamt += kollisionen;
+    meld(`Pfeil-Test ${w}px: ${kollisionen} Kollisionen (Soll 0)${beispiele.length ? " — " + beispiele.slice(0, 12).join(" | ") : ""}`);
+  }
+  return gesamt;
+}
+
+/* Q1.7: Zurück aus Fortschritt, Filter/Suche nur Gruppen, Kette-Buttons */
+async function lexikonVerhalten(cdp, meld) {
+  let fehler = 0;
+
+  /* Q1.4: Suche klapp nur Gruppen auf, Techniken bleiben zu; „Alle" stellt wieder her */
+  await klick(cdp, '#lexikonUmschalter button[data-ansicht="thema"]').catch(() => {});
+  await sleep(400);
+  const vorher = (await cdp.send("Runtime.evaluate", {
+    expression: `(() => {
+      const gruppen = [...document.querySelectorAll("#lexikonInhalt details.lex-gruppe")];
+      return { offen: gruppen.filter((d) => d.open).length, alle: gruppen.length,
+        zeilenOffen: document.querySelectorAll("#lexikonInhalt details.lex-zeile[open]").length };
+    })()`,
+    returnByValue: true,
+  })).result.value;
+  await cdp.send("Runtime.evaluate", {
+    expression: `(() => { const s = document.getElementById("lexikonSuche");
+      if (s) { s.value = "Euklid"; s.dispatchEvent(new Event("input", { bubbles: true })); } return "ok"; })()`,
+    returnByValue: true,
+  });
+  await sleep(450);
+  const nachSuche = (await cdp.send("Runtime.evaluate", {
+    expression: `(() => ({
+      offen: [...document.querySelectorAll("#lexikonInhalt details.lex-gruppe[open]")].length,
+      sichtbarZeilen: [...document.querySelectorAll("#lexikonInhalt details.lex-zeile[open]")].length,
+    }))()`,
+    returnByValue: true,
+  })).result.value;
+  if (nachSuche.sichtbarZeilen > 0) {
+    meld(`Q1.4 Suche klappt Techniken auf (${nachSuche.sichtbarZeilen} offene Zeilen — soll 0)`);
+    fehler++;
+  }
+  /* Suche und Filter wieder zurücksetzen, Zustand wie vorher */
+  await cdp.send("Runtime.evaluate", {
+    expression: `(() => {
+      const s = document.getElementById("lexikonSuche");
+      if (s) { s.value = ""; s.dispatchEvent(new Event("input", { bubbles: true })); }
+      const alle = document.querySelector('#lexikonFilter button[data-wert="alle"]') ||
+        document.querySelector("#lexikonFilter button");
+      if (alle) alle.click();
+      return "ok";
+    })()`,
+    returnByValue: true,
+  });
+  await sleep(450);
+  const danach = (await cdp.send("Runtime.evaluate", {
+    expression: `(() => {
+      const gruppen = [...document.querySelectorAll("#lexikonInhalt details.lex-gruppe")];
+      return { offen: gruppen.filter((d) => d.open).length, zeilenOffen: document.querySelectorAll("#lexikonInhalt details.lex-zeile[open]").length };
+    })()`,
+    returnByValue: true,
+  })).result.value;
+  if (danach.offen !== vorher.offen || danach.zeilenOffen !== vorher.zeilenOffen) {
+    meld(`Q1.4 Nach „Alle“ nicht wie vorher: Gruppen ${danach.offen}/${vorher.offen}, Zeilen ${danach.zeilenOffen}/${vorher.zeilenOffen}`);
+    fehler++;
+  }
+
+  /* Q1.5: Ketten-Kästchen als button (Tastatur) und ohne „kommt später" */
+  await klick(cdp, '#lexikonUmschalter button[data-ansicht="thema"]').catch(() => {});
+  const kette = (await cdp.send("Runtime.evaluate", {
+    expression: `(() => {
+      const kasten = [...document.querySelectorAll("#lexikonInhalt .kette-kasten")];
+      const buttons = kasten.filter((el) => el.tagName === "BUTTON");
+      const spaeter = [...document.querySelectorAll("#lexikonInhalt .kette-leer")]
+        .some((el) => el.textContent.includes("kommt später"));
+      return { gesamt: kasten.length, buttons: buttons.length, spaeter };
+    })()`,
+    returnByValue: true,
+  })).result.value;
+  if (kette.gesamt && kette.buttons < kette.gesamt) {
+    meld(`Q1.5 Kette: ${kette.buttons}/${kette.gesamt} Kästchen sind button (Tastatur)`);
+    fehler++;
+  }
+  if (kette.spaeter) {
+    meld("Q1.5 Kette: „kommt später“ steht noch (soll entfallen, wenn keine Nachfolger)");
+    fehler++;
+  }
+
+  /* Q1.3: Von Fortschritt eine Station antippen, Technik öffnen, Zurück → Fortschritt */
+  await klick(cdp, 'header button[data-nav="progress"]').catch(() => {});
+  await sleep(400);
+  await klick(cdp, "#stationUebersicht .u-kasten").catch(() => {});
+  await sleep(450);
+  await klick(cdp, "#stationDetail .k-kasten").catch(() => {});
+  await sleep(500);
+  const imLexikon = (await cdp.send("Runtime.evaluate", {
+    expression: `(() => ({ lexikon: document.getElementById("lexikon").classList.contains("active"),
+      tech: (document.querySelector("#lexikon details.trick[open]") || {}).dataset?.tech || null,
+      zurueck: !!document.querySelector(".lex-zurueck") && !document.querySelector(".lex-zurueck").hidden }))()`,
+    returnByValue: true,
+  })).result.value;
+  if (!imLexikon.lexikon || !imLexikon.tech || !imLexikon.zurueck) {
+    meld(`Q1.3 Antippen aus Fortschritt: lexikon=${imLexikon.lexikon} tech=${imLexikon.tech} zurueck=${imLexikon.zurueck}`);
+    fehler++;
+  }
+  await klick(cdp, ".lex-zurueck");
+  await sleep(450);
+  const zurueck = (await cdp.send("Runtime.evaluate", {
+    expression: `(() => ({
+      krypto: document.getElementById("progress") ? document.getElementById("progress").classList.contains("active") : false,
+      home: document.getElementById("home") ? document.getElementById("home").classList.contains("active") : false,
+      lexikon: document.getElementById("lexikon").classList.contains("active"),
+      detail: document.getElementById("stationDetail") ? !document.getElementById("stationDetail").hidden : false,
+    }))()`,
+    returnByValue: true,
+  })).result.value;
+  if (!zurueck.krypto && !zurueck.home) {
+    meld(`Q1.3 Zurück führt nicht zu Fortschritt/Krypto (lexikon=${zurueck.lexikon}, home=${zurueck.home})`);
+    fehler++;
+  } else if (zurueck.lexikon) {
+    meld("Q1.3 Zurück bleibt im Lexikon");
+    fehler++;
+  }
+  meld(fehler === 0 ? "Q1.3–Q1.5: Verhalten ok" : `Q1.3–Q1.5: ${fehler} Fehler`);
   return fehler;
 }
 
@@ -367,13 +566,20 @@ async function main() {
   /* P3: die 12 Stations-Karten */
   const kartenFehler = await kartenPruefung(cdp, meld);
 
+  /* Q1.1: Pfeil-Kollisionen (Soll 0) */
+  const pfeilGesamt = await pfeilPruefung(cdp, meld);
+
+  /* Q1.3–Q1.5: Verhalten */
+  const verhaltenFehler = await lexikonVerhalten(cdp, meld);
+
   edgeBeenden();
   srv.close();
 
   const duplikate = [...new Set(konsoleFehler)].slice(0, 5);
   console.log(`Konsole: ${konsoleFehler.length} Fehler${duplikate.length ? " — " + duplikate.join(" | ") : ""}`);
   const okRand = befunde.filter((b) => b.includes("ÜBER-RAND")).length === 0 && kartenFehler === 0;
-  const gesamt = konsoleFehler.length === 0 && okRand && befunde.some((b) => b.startsWith("Runde: läuft durch"))
+  const gesamt = konsoleFehler.length === 0 && okRand && pfeilGesamt === 0 && verhaltenFehler === 0
+    && befunde.some((b) => b.startsWith("Runde: läuft durch"))
     && befunde.some((b) => b.startsWith("Lexikon: geht auf"));
   console.log(gesamt ? "UI-TEST: BESTANDEN" : "UI-TEST: FEHLER");
   process.exitCode = gesamt ? 0 : 1;

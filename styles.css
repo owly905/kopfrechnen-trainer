@@ -481,8 +481,23 @@ details.lex-zeile summary {
   border-radius: 10px;
   overflow-wrap: anywhere;
 }
-.k-titel { display: block; font-weight: 700; }
-.k-nr, .k-braucht { display: block; color: var(--gedimmt); }
+/* Q1: Lange Wörter trennen (karte.js setzt lang="de" an der Karte) */
+.k-titel {
+  display: block;
+  font-weight: 700;
+  hyphens: auto;
+  overflow-wrap: break-word;
+}
+.k-nr { display: block; color: var(--gedimmt); }
+/* Q1: dynamischer Hinweis im Kästchen („braucht Nr. 119"): klein, unter
+   dem Titel, kein Overlay, ohne Pfeil auch im engen Kästchen (46 %) */
+.k-braucht {
+  display: block;
+  color: var(--gedimmt);
+  font-size: 13px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
 .k-zustand { display: block; }
 .k-kasten.beherrscht {
   border-color: var(--ok);
@@ -495,6 +510,13 @@ details.lex-zeile summary {
   background: rgba(148, 163, 184, 0.08);
 }
 .k-kasten.theorie { border-style: dashed; color: var(--gedimmt); }
+
+/* Q1 (karte.js): freie Gasse für senkrechte Pfeile; einzelne Kästchen
+   einer Zeile stehen dann links/rechts neben der Mittelgasse */
+.k-gasse { flex: 0 0 auto; width: 36px; }
+@media (max-width: 360px) {
+  .k-gasse { width: 22px; }
+}
 
 /* Kette in der geöffneten Technik: Voraussetzungen → du bist hier →
    Nachfolger; alles zentriert, Pfeile mittig */

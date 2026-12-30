@@ -1169,6 +1169,10 @@ let lexikonAnsicht =
 /* P3 Punkt 6: Stand vor dem Öffnen aus einer Karte — „Zurück" stellt
    Ansicht, Suche, Filter und Scrollposition wieder her. */
 let lexikonZurueckStand = null;
+/* Q1.4: open-Zustände aller details vor der ersten aktiven Suche/Filter.
+   „Alle" + leere Suche stellt sie wieder her; renderLexikon wirft sie
+   weg (neue Elemente, frische Grundzustände). */
+let lexikonOpenStand = null;
 
 function techStatHtml(key) {
   const e = STATS.daten.t[key];
@@ -1290,6 +1294,7 @@ function stationGruppeElement(idx) {
 
 function renderLexikon() {
   const inhalt = byId("lexikonInhalt");
+  lexikonOpenStand = null;             /* Q1.4: neue Elemente, alte Merker weg */
   inhalt.innerHTML = "";
 
   if (lexikonAnsicht === "station") {
@@ -1317,12 +1322,12 @@ function renderLexikon() {
   /* Curriculum-Abschnitt */
   const curDiv = document.createElement("div");
   curDiv.className = "lexikon-kat";
-  curDiv.innerHTML = "<h3>Curriculum (Kopfrechnen.md)</h3>";
+  curDiv.innerHTML = "<h3>Die 6 Grundtricks</h3>";
   TRICKS.forEach((t) => {
     const d = document.createElement("details");
     d.className = "trick";
     d.dataset.bereich = "curriculum";
-    if (t.status === "aktiv") d.open = true;
+    /* Q1.6: alle Grundtricks starten zugeklappt (auch der aktive Trick 1) */
     const musterStat = t.muster
       ? t.muster.map((m) => techStatHtml(`t${t.id}:${m.key}`)).filter(Boolean).join(" · ")
       : "";
@@ -1356,14 +1361,26 @@ function renderLexikon() {
 }
 
 /* P3 Punkt 3: Suche und Filter wirken zusammen über beide Ansichten.
-   Bei aktivem Suchen/Filtern klappen Treffer auf, Nicht-Treffer zu;
-   Gruppen ohne sichtbare Technik verschwinden, passt gar nichts,
-   erscheint der Hinweis darunter. Curriculum-Tricks sind beherrscht-
-   neutral: nur Suche und „Alle"/„Nur ★★★" erreichen sie. */
+   Bei aktivem Suchen/Filtern klappen nur die GRUPPEN auf (Q1.4), die
+   Technik-Zeilen (.lex-zeile) bleiben zu; Curriculum-Tricks öffnen wie
+   bisher bei Treffern. Gruppen ohne sichtbare Technik verschwinden,
+   passt gar nichts, erscheint der Hinweis darunter. Curriculum-Tricks
+   sind beherrscht-neutral: nur Suche und „Alle"/„Nur ★★★" erreichen sie.
+   Bei „Alle" + leerer Suche kommen die open-Zustände von vor der Suche
+   zurück (lexikonOpenStand). */
 function filterLexikon() {
   const suche = byId("lexikonSuche").value.trim().toLowerCase();
   const aktiv = !!suche || lexikonFilter !== "alle";
   let treffer = 0;
+  if (aktiv && !lexikonOpenStand) {
+    lexikonOpenStand = new Map();
+    document.querySelectorAll("#lexikonInhalt details").forEach((d) =>
+      lexikonOpenStand.set(d, d.open));
+  }
+  if (!aktiv && lexikonOpenStand) {
+    lexikonOpenStand.forEach((open, d) => { if (d.isConnected) d.open = open; });
+    lexikonOpenStand = null;
+  }
   document.querySelectorAll("#lexikonInhalt details.trick").forEach((d) => {
     const passtSuche = !suche || (d.dataset.such || "").includes(suche);
     let passtFilter;
@@ -1374,7 +1391,11 @@ function filterLexikon() {
     else passtFilter = d.dataset.klasse === lexikonFilter;
     const passt = passtSuche && passtFilter;
     d.style.display = passt ? "" : "none";
-    if (aktiv) d.open = passt;
+    if (d.classList.contains("lex-zeile")) {
+      if (aktiv) d.open = false;       /* Q1.4: Zeilen bleiben zu, die Gruppe zeigt den Treffer */
+    } else if (aktiv) {
+      d.open = passt;                  /* Curriculum-Tricks wie bisher */
+    }
     if (passt) treffer++;
   });
   document.querySelectorAll("#lexikonInhalt details.lex-gruppe, #lexikonInhalt .lexikon-kat").forEach((g) => {
@@ -1459,14 +1480,20 @@ function filterChipsMarkieren() {
    Suche/Filter zur Seite (Stand gemerkt), Zeile aufklappen, hinscrollen.
    „Zurück" stellt Ansicht, Suche, Filter und Scrollposition wieder her. */
 function technikOeffnen(nr) {
+  const vonFortschritt = !screens.lexikon.classList.contains("active");
+  const detail = byId("stationDetail");
   lexikonZurueckStand = {
+    /* Q1.3: woher? „fortschritt" → Zurück führt in den Fortschritt-Screen
+       zurück (mit derselben offenen Station), sonst ins Lexikon. */
+    herkunft: vonFortschritt ? "fortschritt" : "lexikon",
+    station: vonFortschritt ? (detail && detail.dataset.station) || null : null,
     ansicht: lexikonAnsicht,
     suche: byId("lexikonSuche").value,
     filter: lexikonFilter,
     scrollY: window.scrollY,
   };
   byId("lexikonZurueck").hidden = false;
-  if (!screens.lexikon.classList.contains("active")) {
+  if (vonFortschritt) {
     lexikonAnsicht = "station";          /* Stations-Kontext aufschlagen */
     localStorage.setItem("kr.lexAnsicht", "station");
     umschalterMarkieren();
@@ -1499,6 +1526,31 @@ byId("lexikonZurueck").addEventListener("click", () => {
     renderLexikon();                     /* versteckt den Knopf wieder */
   } else {
     filterLexikon();
+  }
+  if (s.herkunft === "fortschritt") {
+    /* Q1.3: zurück zum Fortschritt-Screen, dieselbe Station wieder offen.
+       zeige() baut #stationDetail frisch; der Einschub wird synchron
+       gefüllt (wie im toggle-Handler, idempotent gegen das spätere
+       toggle-Ereignis), damit Karte und Höhe sofort stimmen. */
+    zeige("progress");
+    const box = byId("stationDetail");
+    if (box && s.station != null) {
+      box.dataset.station = s.station;
+      box.innerHTML = "";
+      const g = stationGruppeElement(Number(s.station));
+      box.appendChild(g);
+      g.open = true;
+      const einschub = g.querySelector(".k-ebenen-box");
+      if (einschub) {
+        if (!einschub.dataset.karte) {
+          einschub.dataset.karte = "1";
+          einschub.innerHTML = KARTE.stationHtml(Number(s.station));
+        }
+        KARTE.zeichnen(einschub);
+      }
+    }
+    window.scrollTo(0, Number(s.scrollY) || 0);
+    return;
   }
   window.scrollTo(0, Number(s.scrollY) || 0);
 });

@@ -119,6 +119,11 @@ function start() {
           if (!(ebeneVon.get(t) > ebeneVon.get(v))) {
             meld(`Station ${idx + 1}`, `Kante ${v} → ${t} geht nicht nach unten (Ebene ${ebeneVon.get(v)} → ${ebeneVon.get(t)})`);
           }
+          /* Q1: innere Kanten zeichnet zeichnen() als Pfeil oder dynamischen
+             Hinweis — im STATISCHEN HTML dürfen sie nicht schon stehen */
+          if (box.includes(`braucht Nr. ${v}`)) {
+            meld(`Station ${idx + 1}`, `Kante ${v} → ${t} steht schon statisch im Kästchen (doppelt mit Pfeil/Hinweis)`);
+          }
         } else {
           summeAussen++;
           const nennung = `braucht Nr. ${v}`;
@@ -151,16 +156,22 @@ function start() {
     anzahl++;
     const html = KARTE.ketteHtml(nr);
     if (!html.includes("du bist hier")) meld(`Kette ${nr}`, `ohne „du bist hier"`);
+    /* Q1.5: Kästchen sind buttons (Tastatur) */
+    const kastenAnzahl = (html.match(/class="kette-kasten/g) || []).length;
+    const buttonAnzahl = (html.match(/<button type="button" class="kette-kasten/g) || []).length;
+    if (kastenAnzahl > 0 && buttonAnzahl !== kastenAnzahl) {
+      meld(`Kette ${nr}`, `${buttonAnzahl}/${kastenAnzahl} Kästchen sind button`);
+    }
+    /* Q1.5: ohne Nachfolger entfallen Pfeil und „kommt später" */
+    const nachfolger = alle.filter((t) => (LERNPFAD_VORAUS[t] || []).includes(nr));
+    if (!nachfolger.length && html.includes("kommt später")) {
+      meld(`Kette ${nr}`, `„kommt später" ohne Nachfolger (soll entfallen)`);
+    }
     for (const v of LERNPFAD_VORAUS[nr] || []) {
       if (!html.includes(`data-tech="${v}"`)) meld(`Kette ${nr}`, `Voraussetzung ${v} fehlt im Diagramm`);
     }
-    const nachfolger = alle.filter((t) => (LERNPFAD_VORAUS[t] || []).includes(nr));
     for (const t of nachfolger) {
       if (!html.includes(`data-tech="${t}"`)) meld(`Kette ${nr}`, `Nachfolger ${t} fehlt im Diagramm`);
-    }
-    /* Zustand immer mit Zeichen (Farbe nie allein) */
-    for (const z of ["✓", "○", "🔒"]) {
-      if (html.includes(`klasse`)) break;   /* nur Plausibilität, echte Prüfung unten */
     }
   }
 
