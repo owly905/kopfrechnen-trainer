@@ -282,7 +282,7 @@ KRYPTO_KATS.push({
         ];
         const weg = schritte.map((s) => s.text).join(" ");
         return {
-          frage: `P(A) = ${dezi(x1)}, P(B) = ${dezi(x2)}, unabhängig — P(A ∩ B) (auf 3 Nachkommastellen)?`,
+          frage: `P(A) = ${z1}/${n1}, P(B) = ${z2}/${n2}, unabhängig — P(A ∩ B) (auf 3 Nachkommastellen)?`,
           antwort: antw,
           format: "dec",
           toleranz: 0.0005,
@@ -329,37 +329,46 @@ KRYPTO_KATS.push({
     {
       nr: 62, titel: "Bedingte Wahrscheinlichkeit", prio: 3,
       gen(stufe) {
-        /* N2 (AUFTRAG 207): die schwere Division zeigen, nicht nur das
-           Ergebnis — beide × 1000, das Komma geraderücken, Bruch kürzen,
-           dann der Bruch zur 2-Stellen-Antwort (exakt "=" sonst "≈").
-           pa/pb genau auf eine x,xx5-Grenze (z. B. 0,067/0,2 = 0,335)
-           ziehen — dann stimmen die 2-Stellen-Rundung von pa/pb und die
-           des gezeigten Bruchs nicht sicher überein (Float-Rundung kippt
-           je nach Rechenweg). Diese Fälle neu ziehen. */
-        let pb, faktor, pa, antw;
-        do {
-          pb = wahle([0.2, 0.25, 0.3, 0.4, 0.5]);
-          faktor = ri(2, 4);
-          pa = +(pb / faktor).toFixed(3);
-          antw = +(pa / pb).toFixed(2);
-        } while (Math.abs((pa / pb) * 100 - Math.floor((pa / pb) * 100) - 0.5) < 1e-9);
-        const exakt = Math.abs(pa / pb - antw) < 1e-9;
-        /* N2 (AUFTRAG 207): die schwere Division zeigen, nicht nur das
-           Ergebnis — beide × 1000, das Komma geraderücken, Bruch kürzen,
-           dann der Bruch zur 2-Stellen-Antwort (exakt "=" sonst "≈"). */
-        const zPa = Math.round(pa * 1000), zPb = Math.round(pb * 1000);
-        const [gz, gn] = kuerze(zPa, zPb);
-        const gek = gz !== zPa || gn !== zPb;
+        /* N3 (AUFTRAG 213): alles exakt, keine gerundeten Angaben — der
+           Quotient P(A|B) = pa/pb ist von vornherein ein gekürzter Bruch
+           gz/gn; gn ist 2,4,5,8,10,20 oder 25, also terminiert die
+           Dezimalzahl. pb = zPb/1000 und pa = zPa/1000 mit zPb = gn·k,
+           zPa = gz·k — beide exakte Dezimalzahlen in der frage, der Weg
+           ist 0,12 / 0,3 = 120/300 = 2/5 = 0,4. Die Stufen unterscheiden
+           gn und pb: leicht einstellig (0,2–0,5), normal zweistellig,
+           schwer dreistellig (0,125-Körnung bei gn 8). */
+        let gn, gz, k;
+        if (stufe <= 1) {
+          gn = wahle([2, 5]);
+          gz = gn === 2 ? 1 : ri(1, 4);
+          k = gn === 2 ? wahle([100, 150, 200]) : wahle([40, 60, 80, 100]);
+        } else if (stufe === 2) {
+          gn = wahle([4, 10, 20]);
+          do { gz = ri(1, gn - 1); } while (kuerze(gz, gn)[0] !== gz);
+          k = gn === 4 ? wahle([30, 35, 40, 45, 55, 60, 65, 70, 80, 85, 90, 110, 115, 120])
+            : gn === 10 ? ri(15, 49)
+            : ri(7, 24);
+          if (gn !== 4 && k % 10 === 0) k--;   /* zPb nicht durch 100 teilbar (wäre einstelliges pb) */
+        } else {
+          gn = wahle([8, 25]);
+          do { gz = ri(1, gn - 1); } while (kuerze(gz, gn)[0] !== gz);
+          if (gn === 8) { do { k = ri(13, 62); } while (k % 5 === 0); }
+          else { k = wahle([5, 7, 9, 11, 13, 15, 17, 19]); }
+        }
+        const zPb = gn * k, zPa = gz * k;
+        const pb = zPb / 1000, pa = zPa / 1000;
+        const antw = gz / gn;
+        const gek = zPa !== gz;
         const schritte = [
           { text: `Unter den B-Fällen: P(A ∩ B) ist ${dezi(pa)}, P(B) ist ${dezi(pb)} — Anteil bilden.`, nr: 62 },
           { text: `${dezi(pa)} / ${dezi(pb)} = ${zPa} / ${zPb} — beide × 1000.` },
-          ...(gek ? [{ text: `${zPa} / ${zPb} = ${gz} / ${gn}.` }] : []),
-          { text: `${gz} / ${gn} ${exakt ? "=" : "≈"} ${dezi(antw)}${exakt ? "" : " (auf 2 Nachkommastellen)"}.` },
+          ...(gek ? [{ text: `${zPa} / ${zPb} = ${gz} / ${gn} — gekürzt.` }] : []),
+          { text: `${gz} / ${gn} = ${dezi(antw)}.` },
           { text: `Ergebnis: ${dezi(antw)}` },
         ];
         const weg = schritte.map((s) => s.text).join(" ");
         return {
-          frage: `P(A ∩ B) = ${dezi(pa)}, P(B) = ${dezi(pb)} — P(A | B) (auf 2 Nachkommastellen)?`,
+          frage: `P(A ∩ B) = ${dezi(pa)}, P(B) = ${dezi(pb)} — P(A | B) (als genaue Dezimalzahl)?`,
           antwort: antw,
           format: "dec",
           toleranz: 0.005,
@@ -376,28 +385,40 @@ KRYPTO_KATS.push({
     {
       nr: 63, titel: "Satz von Bayes", prio: 3,
       gen(stufe) {
-        const N = 20000;
-        const basis = wahle([0.005, 0.01, 0.02]);
-        const tpr = wahle([0.9, 0.95, 0.99]);
-        const fpr = wahle([0.01, 0.03, 0.05]);
-        const krank = Math.round(N * basis);
+        /* N3 (AUFTRAG 211): mit 1000 (schwer 10000) Personen rechnen und
+           so wählen, dass die Zahl der Positiven leicht bleibt — krank
+           ist Vielfaches von 20, dann sind krank·tpr und gesund·fpr
+           ganze Zahlen für die %-Sätze (0,5–0,95 bzw. 0,05–0,25), die
+           Positivenzahl bleibt klein und der gekürzte Nenner höchstens
+           50 (sonst neu ziehen). „schwer" rechnet mit größeren Zahlen
+           und anderem Werteraum als „normal". */
+        const N = stufe <= 2 ? 1000 : 10000;
+        let krank, tp, fp, az, an, tpr, fpr;
+        do {
+          krank = wahle(stufe <= 1 ? [20, 40, 60, 80, 100]
+            : stufe === 2 ? [20, 40, 60, 80, 100, 120, 140, 160, 180, 200]
+            : [100, 200, 400, 500, 1000]);
+          tpr = wahle([0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 0.95]);
+          fpr = stufe <= 1 ? wahle([0.1, 0.2, 0.25]) : wahle([0.05, 0.1, 0.2, 0.25]);
+          tp = krank * tpr;
+          fp = (N - krank) * fpr;
+          [az, an] = kuerze(tp, tp + fp);
+        } while (an > 50);
         const gesund = N - krank;
-        const tp = Math.round(krank * tpr);
-        const fn = krank - tp;
-        const fp = Math.round(gesund * fpr);
-        const tn = gesund - fp;
-        const [az, an] = kuerze(tp, tp + fp);
+        const fn = krank - tp, tn = gesund - fp;
+        const gek = az !== tp;
+        const proz = (x) => String(+(x * 100).toFixed(6));
         const schritte = [
           { text: `Von ${N} Fällen sind ${krank} krank, ${gesund} gesund.`, nr: 63 },
-          { text: `Der Test trifft bei ${Math.round(tpr * 100)} % der Kranken: ${tp} richtig positive, ${fn} falsch negative.` },
-          { text: `Bei ${Math.round(fpr * 100)} % der Gesunden falsch positiv: ${fp} falsch positive, ${tn} richtig negative.` },
-          { text: `Unter den ${tp + fp} Positiven sind ${tp} wirklich krank — Anteil ${tp}/${tp + fp}, gekürzt ${az}/${an}.` },
+          { text: `Der Test trifft bei ${proz(tpr)} % der Kranken: ${tp} richtig positive, ${fn} falsch negative.` },
+          { text: `Bei ${proz(fpr)} % der Gesunden falsch positiv: ${fp} falsch positive, ${tn} richtig negative.` },
+          { text: `Unter den ${tp + fp} Positiven sind ${tp} wirklich krank — Anteil ${tp}/${tp + fp}${gek ? `, gekürzt ${az}/${an}` : ""}.` },
           { text: `Ergebnis: ${az}/${an}` },
         ];
         const weg = schritte.map((s) => s.text).join(" ");
         return {
-          frage: `${N} Fälle, ${dezi(basis * 100)} % davon erkrankt. ` +
-            `Test erkennt Kranke zu ${Math.round(tpr * 100)} %, Gesunde zu ${Math.round(fpr * 100)} % falsch-positiv. ` +
+          frage: `${N} Fälle, ${proz(krank / N)} % davon erkrankt. ` +
+            `Test erkennt Kranke zu ${proz(tpr)} %, Gesunde zu ${proz(fpr)} % falsch-positiv. ` +
             `Wie viel der Positiven sind wirklich krank? (Anteil als Bruch)`,
           antwort: [az, an],
           format: "frac",
@@ -409,7 +430,7 @@ KRYPTO_KATS.push({
         };
       },
       html: `<p>Mit natürlichen Häufigkeiten: Baum aus krank/gesund × Testergebnis aufschreiben, Anteil am Ende ablesen.</p>
-        <p><b>Beispiel:</b> 20.000 Fälle, TPR 95 %, FPR 3 %: 95 richtig positiv vs. 597 falsch positiv → P = 95/692.</p>
+        <p><b>Beispiel:</b> 1000 Fälle — 10 krank, 9 vom Test erkannt, 99 falsch positiv; 9 von 108 Positiven sind wirklich krank, gekürzt 1/12.</p>
         <p><b>Sonderfall:</b> Bayes ohne Baum: P(A|B) = P(B|A)·P(A) / P(B).</p>`,
     },
     {
@@ -569,9 +590,24 @@ KRYPTO_KATS.push({
         const p = +(ri(1, 30) / 100).toFixed(2);
         const pz = Math.round(p * 100);
         const antw = +(n * p).toFixed(2);
+        /* N3 (AUFTRAG 212): das Produkt zerlegen, damit es im Kopf geht —
+           Zehneranteil plus Einerrest des ungerundeten Faktors; ist der
+           kleine Faktor ein Zehnfaches, erst darauf, dann ×10. */
+        let zerlegt;
+        if (pz >= 10 && pz % 10 !== 0) {
+          const a = Math.floor(pz / 10) * 10, b = pz - a;
+          zerlegt = `${n} × ${pz} = ${n} × ${a} + ${n} × ${b} = ${n * a} + ${n * b} = ${n * pz}`;
+        } else if (pz >= 10) {
+          zerlegt = `${n} × ${pz} = ${n} × ${pz / 10} × 10 = ${n * (pz / 10)} × 10 = ${n * pz}`;
+        } else if (n % 10 !== 0) {
+          const a = Math.floor(n / 10) * 10, b = n - a;
+          zerlegt = `${n} × ${pz} = ${a} × ${pz} + ${b} × ${pz} = ${a * pz} + ${b * pz} = ${n * pz}`;
+        } else {
+          zerlegt = `${n} × ${pz} = ${n * pz}`;
+        }
         const schritte = [
           { text: `Erfolgsw'keit ${pz}/100, ${n} Versuche — Erwartungswert: Versuche mal Wahrscheinlichkeit.`, nr: 69 },
-          { text: `${n} × ${pz} = ${n * pz} — durch 100 ergibt das ${dezi(antw)} Erfolge im Mittel.` },
+          { text: `${zerlegt} — durch 100 ergibt das ${dezi(antw)} Erfolge im Mittel.` },
           { text: `Ergebnis: ${dezi(antw)}` },
         ];
         const weg = schritte.map((s) => s.text).join(" ");
@@ -648,34 +684,42 @@ KRYPTO_KATS.push({
     {
       nr: 72, titel: "Birthday Bound", prio: 3,
       gen(stufe) {
-        const k = stufe <= 1 ? 16 : stufe === 2 ? 20 : 32;
-        /* E.72 + Nacharbeit 4: das auf 4 Nachkommastellen gerundete Ergebnis
-           muss mindestens 0,001 sein, sonst gilt die Eingabe „0“ als richtig
-           (toleranz 0,0005). Stufe 2 braucht dafür q ≥ 46 (46·45/2²¹ ≈ 0,00099),
-           Stufe 3 braucht q ≥ 2857 — gewählt mit Puffer: 50 bzw. 4000. */
-        const q = stufe <= 1 ? ri(4, 50) : stufe === 2 ? ri(50, 150) : ri(4000, 20000);
-        const antw = +(q * (q - 1) / (2 * 2 ** k)).toFixed(4);
+        /* N3 (AUFTRAG 210): nur Zweierpotenzen — q = 2^m Zufallswerte aus
+           2^b Werten, Paare ungefähr q²/2 = 2^(2m−1), Wahrscheinlichkeit
+           ungefähr 2^(2m−1)/2^b = 1/2^d mit d = b − 2m + 1 ≤ 10 (Bruch
+           bis 1/1024). Gefragt wird d oder der Bruch 1/2^d. Alles bleibt
+           im Kopf: m + m, halbieren zieht 1 ab, b − (2m − 1), 2^d bis
+           1024. „leicht" mit kleinen Bitzahlen, 23 Personen/365 Tage
+           bleibt Beispiel in der Erklärung. */
+        const b = wahle(stufe <= 1 ? [8, 10, 12] : stufe === 2 ? [16, 20, 24] : [32, 64]);
+        const m = ri(Math.max(2, Math.ceil((b - 9) / 2)), Math.floor(b / 2));
+        const d = b - 2 * m + 1;
+        const alsBruch = Math.random() < 0.5;
         const schritte = [
-          { text: `Paare statt Versuche zählen: ${q} × ${q - 1} = ${q * (q - 1)}, halbiert ${q * (q - 1) / 2} Paare.`, nr: 72 },
-          { text: `Jedes Paar trifft mit 1/${2 ** k} — 2^${k} = ${2 ** k}.` },
-          { text: `${q * (q - 1) / 2}/${2 ** k} ≈ ${dezi(antw)} — Kollisionswahrscheinlichkeit (auf 4 Nachkommastellen).` },
-          { text: `Ergebnis: ${dezi(antw)}` },
+          { text: `2^${m} Zufallswerte (q) — Paare statt Versuche zählen.`, nr: 72 },
+          { text: `Exponent der Paare: ${m} + ${m} = ${2 * m} — halbieren zieht 1 ab: ${2 * m - 1}, also 2^${2 * m - 1} Paare.` },
+          { text: `Bei ${b} Bit gibt es 2^${b} mögliche Werte — die Wahrscheinlichkeit liegt ungefähr bei 2^${2 * m - 1} von 2^${b}.` },
+          { text: `Der Nenner-Exponent: ${b} − ${2 * m - 1} = ${d} — die Wahrscheinlichkeit liegt bei 1/2^${d}.` },
+          ...(alsBruch ? [{ text: `1/2^${d} = 1/${2 ** d} — als Bruch.` }] : []),
+          { text: `Ergebnis: ${alsBruch ? `1/${2 ** d}` : d}` },
         ];
         const weg = schritte.map((s) => s.text).join(" ");
         return {
-          frage: `${q} Zufallswerte aus ${k} Bit (${"2^" + k}) — Kollisionswahrscheinlichkeit ≈ ? (Birthday-Bound, auf 4 Nachkommastellen)`,
-          antwort: antw,
-          format: "dec",
-          toleranz: 0.0005,
+          frage: alsBruch
+            ? `q = 2^${m} Zufallswerte aus ${b} Bit — Kollisionswahrscheinlichkeit ungefähr? (als Bruch 1/x)`
+            : `q = 2^${m} Zufallswerte aus ${b} Bit — die Kollisionswahrscheinlichkeit liegt ungefähr bei 1/2^d. Wie groß ist d?`,
+          antwort: alsBruch ? [1, 2 ** d] : d,
+          format: alsBruch ? "frac" : "int",
           weg,
           html: `<p>${weg}</p>
-            <p><b>Sonderfall:</b> Faustregel: bei ≈ 2^(n/2) Ziehungen wird die Kollision wahrscheinlich (Technik 247).</p>`,
+            <p><b>Sonderfall:</b> Faustregel: bei ≈ 2^(b/2) Ziehungen wird die Kollision wahrscheinlich (Technik 247).</p>`,
           schritte,
         };
       },
       html: `<p>Kollisionen: P ≈ q(q−1)/(2N) — Paare, nicht Versuche, zählen.</p>
-        <p><b>Beispiel:</b> q = 50 aus 2^20: 50·49/2²¹ ≈ 0,0012.</p>
-        <p><b>Sonderfall:</b> Bei q ≈ √(2N) liegt P bei ~50 % — deshalb Halbe-Bit-Regel für Hash-Kollisionen.</p>`,
+        <p><b>Beispiel:</b> q = 2^4 Werte aus 8 Bit: 4 + 4 = 8, halbiert 7 — P ungefähr 1/2^7 = 1/128.</p>
+        <p><b>Sonderfall:</b> 23 Personen in einem Raum — zwei mit gleichem Geburtstag liegen schon über 50 %.
+        Bei q ≈ √(2N) liegt P bei ~50 % — deshalb Halbe-Bit-Regel für Hash-Kollisionen.</p>`,
     },
     {
       nr: 73, titel: "Sicherheitsvorteil", prio: 3,
