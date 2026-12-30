@@ -456,24 +456,52 @@ KRYPTO_KATS.push({
         const ja = Math.random() < 0.5;
         let n;
         if (ja) {
-          n = wahle(stufe <= 2 ? PRIM_BIS_100 : [101, 103, 107, 109, 113, 127, 131, 137, 139, 149, 151, 157, 163, 167, 173, 179, 181, 191, 193, 197, 199]);
+          /* unter 11 ist der Test hinfällig — S1/S2 nur Werte ≥ 11 */
+          n = wahle(stufe <= 2
+            ? PRIM_BIS_100.filter((v) => v >= 11)
+            : [101, 103, 107, 109, 113, 127, 131, 137, 139, 149, 151, 157, 163, 167, 173, 179, 181, 191, 193, 197, 199]);
         } else {
-          const a = ri(2, 9), b = ri(11, stufe <= 2 ? 20 : 31);
+          const a = wahle([3, 7]);
+          /* b ungerade und nicht durch 5 — sonst läge der Treffer
+             schon bei 2 bzw. 5 und die Kette wäre wertlos */
+          let b;
+          do { b = ri(11, 31); } while (b % 2 === 0 || b % 5 === 0);
           n = a * b;
         }
+        /* kleinster Teiler aus der Testreihe 2, 3, 5, 7, 11, 13 */
         let teiler = null;
-        for (let i = 2; i * i <= n; i++) if (n % i === 0) { teiler = i; break; }
+        for (const t of [2, 3, 5, 7, 11, 13]) {
+          if (t * t > n) break;
+          if (n % t === 0) { teiler = t; break; }
+        }
+        const w = Math.floor(Math.sqrt(n));
+        const schritte = [{ text: `Prüfung bis zur Wurzel: Wurzel aus ${n} liegt bei etwa ${w} — teste 2, 3, 5, 7, 11, 13 der Reihe nach.`, nr: 88 }];
+        for (const t of [2, 3, 5, 7, 11, 13]) {
+          if (t * t > n) break;
+          if (teiler !== null && t > teiler) break;
+          if (teiler === t) {
+            schritte.push({ text: `${n} / ${t} = ${n / t} — geht glatt auf.` });
+            break;
+          }
+          if (t === 2) schritte.push({ text: `${n} ist ungerade — 2 passt nicht.` });
+          else if (t === 5) schritte.push({ text: `Endziffer ${n % 10} — 5 passt nicht.` });
+          else {
+            const q = Math.floor(n / t);
+            schritte.push({ text: `${t} × ${q} = ${t * q}, ${n} − ${t * q} = ${n % t}, Rest ${n % t}.` });
+          }
+        }
+        schritte.push(ja
+          ? { text: `Ja — kein Teiler bis etwa ${w} gefunden.` }
+          : { text: `Nein — ${n} = ${teiler} × ${n / teiler}.` });
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `Ist ${n} prim?`,
           antwort: ja,
           format: "bool",
-          weg: ja
-            ? `Kein Teiler bis √${n} ≈ ${Math.floor(Math.sqrt(n))} → prim`
-            : `${n} = ${teiler} × ${n / teiler} → nicht prim`,
-          html: ja
-            ? `<p>Probiere 2, 3, 5, 7 … bis √${n} ≈ ${Math.floor(Math.sqrt(n))}: kein Teiler — ${n} ist prim.</p>`
-            : `<p>Ein Teiler genügt: ${n} = ${teiler} × ${n / teiler}. Nicht prim.</p>
-               <p><b>Sonderfall:</b> Warum nur bis √n: wäre n = a·b mit a, b > √n, dann wäre a·b > n.</p>`,
+          weg,
+          html: `<p>${weg}</p>
+            <p><b>Sonderfall:</b> Warum nur bis zur Wurzel: wäre n = a·b mit a, b > Wurzel aus n, dann wäre a·b > n.</p>`,
+          schritte,
         };
       },
       html: `<p>Teiler nur bis √n testen — ein gefundener Teiler beendet den Test.</p>
@@ -738,21 +766,38 @@ KRYPTO_KATS.push({
     {
       nr: 94, titel: "Differenz zweier Quadrate (Faktorisieren)", prio: 3,
       gen(stufe) {
-        const m = stufe <= 1 ? ri(7, 15) : stufe === 2 ? ri(16, 40) : ri(41, 99);
-        const d = ri(1, stufe <= 1 ? 4 : stufe === 2 ? 9 : 19);
-        const n = m * m - d * d;
         /* Befund B.94: gefragt und berechnet wird das Paar am nächsten
-           an √n (beide > 1, gleiche Parität) — nicht das Konstruktionspaar */
-        const p = paarNaheWurzel(n);
+           an √n (beide > 1, gleiche Parität) — nicht das Konstruktionspaar.
+           Prüfer-Fund: bei geradem n ist das nächstliegende Paar oft NICHT
+           darstellbar (72 = 8×9 hat gemischte Parität) — daher nur ungerade
+           n ziehen, dann ist jedes Teilerpaar eine Quadratdifferenz.
+           Startwert neu ziehen, bis die Kette höchstens 2 Fehlversuche hat. */
+        let n, p;
+        for (;;) {
+          const m = stufe <= 1 ? ri(7, 15) : stufe === 2 ? ri(16, 40) : ri(41, 70);
+          const d = ri(1, stufe <= 1 ? 4 : stufe === 2 ? 9 : 19);
+          n = m * m - d * d;
+          p = paarNaheWurzel(n);
+          if (p && p.kette.length <= 2 && n % 2 === 1) break;
+        }
+        const schritte = [{ text: `Start bei ${p.a0} — die Wurzel aus ${n} liegt knapp darunter.`, nr: 94 }];
+        p.kette.forEach((_, i) => {
+          const a = p.a0 + i;
+          schritte.push({ text: `${a}² = ${a * a}, ${a * a} − ${n} = ${a * a - n} — kein Quadrat.` });
+        });
+        schritte.push({ text: `${p.a}² = ${p.a * p.a}, ${p.a * p.a} − ${n} = ${p.a * p.a - n}.` });
+        schritte.push({ text: `${p.a * p.a - n} ist ${p.b}².` });
+        schritte.push({ text: `${p.a} − ${p.b} = ${p.x}, ${p.a} + ${p.b} = ${p.y}.` });
+        schritte.push({ text: `Ergebnis: ${p.x}, ${p.y}` });
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `${n} = ? × ? (Faktorpaar am nächsten an √${n})`,
           antwort: [p.x, p.y],
           format: "faktoren",
-          weg: `ab ⌈√${n}⌉ = ${p.a0}${p.kette.length ? `: ${p.kette.join(", ")} — ` : `: `}` +
-            `${p.a}² − ${n} = ${p.a * p.a - n} = ${p.b}² → (${p.x})(${p.y})`,
-          html: `<p>Suche ab ⌈√${n}⌉ = ${p.a0} das erste Quadrat: ${p.a}² − ${n} = ${p.a * p.a - n} = ${p.b}².
-            Also ${n} = (${p.a}−${p.b})(${p.a}+${p.b}) = ${p.x} × ${p.y} — das Paar am nächsten an √${n}.</p>
+          weg,
+          html: `<p>${weg}</p>
             <p><b>Sonderfall:</b> Ungerade Zahlen: n = ((n+1)/2)² − ((n−1)/2)² — jede ungerade Zahl ≥ 9 klappt so auf.</p>`,
+          schritte,
         };
       },
       html: `<p>n = a² − b² = (a+b)(a−b) — Faktorisieren über Quadrate in der Nähe.</p>
@@ -762,23 +807,37 @@ KRYPTO_KATS.push({
     {
       nr: 95, titel: "Fermat-Faktorisierung", prio: 2,
       gen(stufe) {
-        const m = stufe <= 2 ? ri(7, 30) : ri(31, 60);
-        /* Befund B.95: nie n ≤ 0 → d < m sicherstellen (m−d ≥ 2) */
-        const d = ri(1, Math.min(stufe <= 1 ? 3 : 8, m - 2));
-        const n = (m - d) * (m + d);
-        /* Befund B.95: das Paar am nächsten an √n berechnen — Fermat
-           startet wirklich bei ⌈√n⌉ und zählt hoch */
-        const p = paarNaheWurzel(n);
+        /* Befund B.95: nie n ≤ 0 → d < m (m−d ≥ 2); Fermat startet
+           wirklich bei ⌈√n⌉ und zählt hoch. Prüfer-Fund: nur ungerade
+           n (sonst ist das nächste Paar oft nicht darstellbar, 40 = 4×10
+           statt 5×8). Startwert neu ziehen, bis die Kette höchstens
+           2 Fehlversuche hat. */
+        let n, p;
+        for (;;) {
+          const m = stufe <= 2 ? ri(7, 30) : ri(31, 60);
+          const d = ri(1, Math.min(stufe <= 1 ? 3 : 8, m - 2));
+          n = (m - d) * (m + d);
+          p = paarNaheWurzel(n);
+          if (p && p.kette.length <= 2 && n % 2 === 1) break;
+        }
+        const schritte = [{ text: `Fermat: Start bei ${p.a0}, dann hochzählen, bis a² − n ein Quadrat ist.`, nr: 95 }];
+        p.kette.forEach((_, i) => {
+          const a = p.a0 + i;
+          schritte.push({ text: `${a}² = ${a * a}, ${a * a} − ${n} = ${a * a - n} — kein Quadrat.` });
+        });
+        schritte.push({ text: `${p.a}² = ${p.a * p.a}, ${p.a * p.a} − ${n} = ${p.a * p.a - n}.` });
+        schritte.push({ text: `${p.a * p.a - n} ist ${p.b}².` });
+        schritte.push({ text: `${p.a} − ${p.b} = ${p.x}, ${p.a} + ${p.b} = ${p.y}.` });
+        schritte.push({ text: `Ergebnis: ${p.x}, ${p.y}` });
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `${n} = ? × ? (Faktorpaar per Fermat, am nächsten an √${n})`,
           antwort: [p.x, p.y],
           format: "faktoren",
-          weg: `Start bei ⌈√${n}⌉ = ${p.a0}${p.kette.length ? `: ${p.kette.join(", ")} — ` : `: `}` +
-            `${p.a}² − ${n} = ${p.a * p.a - n} = ${p.b}² → (${p.a} − ${p.b})(${p.a} + ${p.b}) = ${p.x} × ${p.y}`,
-          html: `<p>Fermat: suche a mit a² − n = Quadrat, ab ⌈√${n}⌉ = ${p.a0} hochzählen.
-            ${p.kette.length ? `${p.kette.join(", ")} — ` : ``}bei a = ${p.a}: ${p.a}² − ${n} = ${p.a * p.a - n} = ${p.b}².
-            Faktoren: ${p.a} − ${p.b} = ${p.x} und ${p.a} + ${p.b} = ${p.y}.</p>
+          weg,
+          html: `<p>${weg}</p>
             <p><b>Sonderfall:</b> Am schnellsten, wenn die Faktoren nahe beieinander liegen — RSA mit „schlechten“ Primzahlen fällt genau darauf rein.</p>`,
+          schritte,
         };
       },
       html: `<p>a = ⌈√n⌉ hochzählen, bis a² − n ein Quadrat ist; Faktoren = a ± b.</p>

@@ -477,17 +477,37 @@ KRYPTO_KATS.push({
     {
       nr: 29, titel: "Differenz zweier Quadrate (Malnehmen)", prio: 3,
       gen(stufe) {
-        const m = stufe <= 1 ? ri(11, 30) : stufe === 2 ? ri(31, 60) : ri(61, 120);
-        const d = stufe <= 2 ? ri(1, 9) : ri(11, 25);
+        /* NACHT: Mitte leicht — glatter Zehner oder höchstens 25, Abstand
+           klein. Redraw zieht m UND d neu, solange der kleine Faktor
+           einstellig würde (bei m = 10 reicht d allein nicht). */
+        let m, d;
+        if (stufe <= 1) {
+          do { m = Math.random() < 0.5 ? ri(11, 25) : 10 * ri(1, 2); d = ri(1, 4); } while (m - d < 10);
+        } else if (stufe === 2) {
+          do { m = Math.random() < 0.5 ? ri(11, 25) : 10 * ri(2, 6); d = ri(1, 6); } while (m - d < 10);
+        } else {
+          do { m = 10 * ri(2, 12); d = ri(1, 9); } while (m - d < 10);
+        }
+        const a = m - d, b = m + d, z = m / 10, ans = m * m - d * d;
+        const mitte = m % 10 === 0
+          ? `${z}² = ${z * z}, mal 100 ist ${m * m}`
+          : `${m}² = ${m * m} ist Merkwissen (Technik 119)`;
+        const schritte = [
+          { text: `${a} × ${b} — beide Faktoren liegen ${d} neben der Mitte ${m}.`, nr: 29 },
+          { text: `${mitte}.` },
+          { text: `${d}² = ${d * d}.` },
+          { text: `${m * m} − ${d * d} = ${ans}.` },
+          { text: `Ergebnis: ${ans}` },
+        ];
         return {
-          frage: `${m - d} × ${m + d}`,
-          antwort: m * m - d * d,
+          frage: `${a} × ${b}`,
+          antwort: ans,
           format: "int",
-          weg: `(${m} − ${d})(${m} + ${d}) = ${m}² − ${d}² = ${m * m} − ${d * d} = ${m * m - d * d}`,
-          html: `<p>Beide Faktoren liegen ${d} von ${m} entfernt: (${m} − ${d})(${m} + ${d}) =
-            ${m}² − ${d}² = ${m * m} − ${d * d} = ${m * m - d * d}.
-            Du brauchst nur ${m}² = ${m * m} und ${d}² = ${d * d}.</p>
-            <p><b>Warum:</b> (a − d)(a + d) = a² − d² — 3. binomische Formel rückwärts.</p>`,
+          weg: `${a} × ${b} — Mitte ${m}, Abstand ${d}. ${mitte}. ${d}² = ${d * d}. ${m * m} − ${d * d} = ${ans}.`,
+          html: `<p>${a} × ${b} — beide Faktoren liegen ${d} neben der Mitte ${m}. ${mitte}. ${d}² = ${d * d}.
+            ${m * m} − ${d * d} = ${ans}.</p>
+            <p><b>Warum:</b> (a − d)(a + d) gibt a² − d² — 3. binomische Formel rückwärts.</p>`,
+          schritte,
         };
       },
       html: `<p>Zwei Faktoren gleich weit von einer runden Zahl: Quadrat der Mitte minus Quadrat des Abstands.</p>
