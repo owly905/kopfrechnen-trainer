@@ -23,15 +23,19 @@ const formelCache = new Map();
 
 /* Reiner Text (Frage, Titel, Schritt, Weg, Lösung …) → HTML für
    innerHTML: Formelsegmente als KaTeX, Rest maskierter Text. */
-function formelHtml(text) {
+function formelHtml(text, erzw) {
   const s = text == null ? "" : String(text);
   if (formelAktiv()) {
     try {
-      let html = s.length <= 200 ? formelCache.get(s) : null;
-      if (html == null) html = FORMEL.html(s);
+      /* erzw im Cache-Schlüssel: „R 3" ohne Erzwingung zerfällt (T[R ] F[3]),
+         mit Erzwingung ist es eine Formel (\text{R}) — gleicher Text, anderes
+         Ergebnis. */
+      const schluessel = (erzw ? "1" : "") + s;
+      let html = s.length <= 200 ? formelCache.get(schluessel) : null;
+      if (html == null) html = FORMEL.html(s, erzw);
       if (typeof html === "string" && html) {
         const out = `<span class="formel">${html}</span>`;
-        if (s.length <= 200) formelCache.set(s, out);
+        if (s.length <= 200) formelCache.set(schluessel, out);
         return out;
       }
     } catch (e) { /* Fallback unten */ }
@@ -561,7 +565,9 @@ function pruefen() {
   const sterne = "★".repeat(a.prio);
   const kopf = erg.ok
     ? `<p><b>Richtig!</b></p>`
-    : `<p><b>Falsch.</b> Richtig wäre: <b>${formelHtml(erg.erwartet)}</b>.</p>`;
+    : /* R2: Antwort immer Formel; „Ja"/„Nein" bleiben Text — Wörter sind
+         nie Formel-Kandidaten, die Erzwingung erreicht sie gar nicht. */
+      `<p><b>Falsch.</b> Richtig wäre: <b>${formelHtml(erg.erwartet, true)}</b>.</p>`;
   const techZeile =
     `<p class="technikzeile">${formelHtml(a.titel)} <span class="stern-prio">${sterne}</span>` +
     ` · Stufe ${STUFEN_NAME[a.stufe] || a.stufe}` +
