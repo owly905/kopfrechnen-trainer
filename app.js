@@ -777,7 +777,7 @@ byId("weiterBtn").addEventListener("click", weiter);
 
 /* M3: Version der Anzeige — immer zusammen mit CACHE in sw.js erhöhen
    (siehe DOKU.md). Der Test prüft, dass beide dasselbe sagen. */
-const APP_VERSION = "6";
+const APP_VERSION = "7";
 
 function meldungenLaden() {
   try {
