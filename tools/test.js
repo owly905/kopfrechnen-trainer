@@ -167,9 +167,15 @@ const formelRep = require("./test-formel.js").start(ROOT);
 formelRep.fehler.forEach((x) => console.log("  " + x));
 console.log(`Formel-Tests: ${formelRep.anzahl} — FEHLER: ${formelRep.fehler.length} (Dauer ${formelRep.dauerSek.toFixed(1)} s)`);
 
+/* ---------- Runden-Tests (Paket M2/M4: runde.js, siehe test-runde.js) ---------- */
+const rundeRep = require("./test-runde.js").start(ROOT);
+rundeRep.fehler.forEach((x) => console.log("  " + x));
+console.log(`Runden-Tests (runde.js): ${rundeRep.anzahl} — FEHLER: ${rundeRep.fehler.length}`);
+
 const bestanden =
   rep.fehler.length === 0 && rep.ladefehler.length === 0 &&
   statsRep.fehler.length === 0 && lpRep.fehler.length === 0 &&
-  stationRep.fehler.length === 0 && formelRep.fehler.length === 0;
-console.log(`GESAMT (Aufgaben + Statistik + Stationen + Formel): ${bestanden ? "BESTANDEN" : "FEHLGESCHLAGEN"}`);
+  stationRep.fehler.length === 0 && formelRep.fehler.length === 0 &&
+  rundeRep.fehler.length === 0;
+console.log(`GESAMT (Aufgaben + Statistik + Stationen + Formel + Runde): ${bestanden ? "BESTANDEN" : "FEHLGESCHLAGEN"}`);
 process.exit(bestanden ? 0 : 1);

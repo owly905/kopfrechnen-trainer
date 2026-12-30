@@ -95,7 +95,7 @@ function zeige(name) {
   document.querySelectorAll("header button").forEach((b) =>
     b.setAttribute("aria-current", b.dataset.nav === tab ? "true" : "false")
   );
-  if (name === "progress") renderFortschritt();
+  if (name === "progress") { renderFortschritt(); renderMeldungen(); }
   if (name === "lexikon") renderLexikon();
 }
 
@@ -409,6 +409,9 @@ function zeigeAufgabe() {
   fb.hidden = true;
   fb.className = "feedback";
   byId("weiterBtn").hidden = true;
+  /* M2: Melden-Zustand der Voraufgabe weg */
+  byId("meldenBtn").hidden = true;
+  byId("meldenBox").hidden = true;
 
   const istBool = a.format === "bool";
   byId("jaNein").hidden = !istBool;
@@ -592,6 +595,8 @@ function pruefen() {
   }
   if (erg.ok) state.richtig++;
   state.protokoll.push({ key: a.key, nr: a.nr, titel: a.titel, ok: erg.ok });
+  /* M2: für die Meldung — die angezeigte richtige Antwort dieser Aufgabe */
+  state.letzteAntwort = erg.erwartet;
 
   const beherrschung = STATS.beherrschung(a.key);
   const sterne = "★".repeat(a.prio);
@@ -638,6 +643,12 @@ function pruefen() {
   byId("keypad").hidden = true;      /* Tastenfeld/Ja-Nein nach der Antwort weg */
   byId("jaNein").hidden = true;
   byId("weiterBtn").hidden = false;  /* „Weiter" bleibt gut erreichbar (auch Enter) */
+  /* M2: „Aufgabe melden" unter „Weiter" — nach der Antwort, je Aufgabe einmal */
+  const meldeBtn = byId("meldenBtn");
+  meldeBtn.hidden = false;
+  meldeBtn.disabled = false;
+  meldeBtn.textContent = "Aufgabe melden";
+  byId("meldenBox").hidden = true;
 }
 
 /* Etappe 3: bild — eine Schritt-Rechnung als Schriftrechnung anzeigen
@@ -680,6 +691,146 @@ function weiter() {
 }
 
 byId("weiterBtn").addEventListener("click", weiter);
+
+/* ---------- Aufgabe melden (Paket M2) ---------- */
+
+/* M3: Version der Anzeige — immer zusammen mit CACHE in sw.js erhöhen
+   (siehe DOKU.md). Der Test prüft, dass beide dasselbe sagen. */
+const APP_VERSION = "6";
+
+function meldungenLaden() {
+  try {
+    return RUNDE.meldeLaden(JSON.parse(localStorage.getItem("kr.meldungen") || "[]"));
+  } catch (e) {
+    return [];   /* kaputter Speicher: leer weiterarbeiten (Befund-Artikel) */
+  }
+}
+
+function meldungenSpeichern(liste) {
+  localStorage.setItem("kr.meldungen", JSON.stringify(liste));
+}
+
+function meldenOeffnen() {
+  const a = state.aufgaben[state.idx];
+  if (!a) return;
+  byId("meldenBox").hidden = false;
+  byId("meldenFehler").hidden = true;
+  byId("meldenNotiz").value = "";
+  byId("meldenGruende").querySelectorAll("button").forEach((b) => {
+    b.classList.remove("gewaehlt");
+    b.setAttribute("aria-pressed", "false");
+  });
+  byId("weiterBtn").hidden = true;     /* erst wieder nach Speichern/Abbrechen */
+  byId("meldenBtn").hidden = true;
+  byId("meldenNotiz").focus();
+}
+
+function meldenSchliessen() {
+  byId("meldenBox").hidden = true;
+  byId("weiterBtn").hidden = false;    /* Feedback ist ja noch offen */
+  byId("meldenBtn").hidden = false;
+}
+
+function meldenAbbrechen() { meldenSchliessen(); }
+
+function meldenSpeichernAktion() {
+  const gruende = [...byId("meldenGruende").querySelectorAll("button.gewaehlt")]
+    .map((b) => b.dataset.wert);
+  const notiz = byId("meldenNotiz").value;
+  if (!gruende.length && !notiz.trim()) {
+    byId("meldenFehler").hidden = false;   /* ohne Inhalt ist die Meldung wertlos */
+    return;
+  }
+  const a = state.aufgaben[state.idx];
+  const m = {
+    datum: new Date().toISOString(),
+    version: APP_VERSION,
+    kat: a.kat != null ? String(a.kat) : "",
+    technikNr: a.nr,
+    technikTitel: a.titel,
+    stufe: a.stufe,
+    frage: String(a.frage),
+    richtig: state.letzteAntwort != null ? String(state.letzteAntwort) : "",
+    eingabe: state.eingabe,
+    weg: a.weg != null ? String(a.weg) : "",
+    auswahl: gruende,
+    notiz,
+  };
+  meldungenSpeichern(RUNDE.meldeSpeichern(meldungenLaden(), m));
+  byId("meldenBtn").disabled = true;    /* je Aufgabe einmal melden */
+  byId("meldenBtn").textContent = "Gemeldet ✓";
+  meldenSchliessen();
+}
+
+function renderMeldungen() {
+  const liste = meldungenLaden();
+  const box = byId("meldungenListe");
+  byId("meldungenKopieren").hidden = !liste.length;
+  byId("meldungenLoeschen").hidden = !liste.length;
+  if (!liste.length) {
+    box.innerHTML = `<p class="leer">Keine Meldungen.</p>`;
+    return;
+  }
+  box.innerHTML = liste.map((m, i) =>
+    `<div class="meldung" data-i="${i}">
+      <p class="meldung-kopf">${escapen(RUNDE.datumKurz(m.datum))} · Version ${escapen(String(m.version == null ? "?" : m.version))}</p>
+      <p>${escapen((m.technikNr != null ? "Technik " + m.technikNr : "Technik") +
+        (m.technikTitel ? " · " + m.technikTitel : ""))}${m.stufe != null ? " · Stufe " + escapen(String(m.stufe)) : ""}</p>
+      <p class="meldung-alle">${escapen(m.frage || "")}</p>
+      ${(Array.isArray(m.auswahl) && m.auswahl.length) ? `<p class="meldung-alle">Gründe: ${escapen(m.auswahl.filter(Boolean).join(", "))}</p>` : ""}
+      ${m.notiz ? `<p class="meldung-alle">Notiz: ${escapen(m.notiz)}</p>` : ""}
+      <button class="meldung-weg" data-i="${i}">Löschen</button>
+    </div>`
+  ).join("");
+}
+
+/* Meldungen löschen über Ereignis-Ausbreitung: die Liste wird neu gezeichnet,
+   ohne einzelne Knöpfe wieder einzeln zu verdrahten. */
+byId("meldungenListe").addEventListener("click", (e) => {
+  const b = e.target.closest("button.meldung-weg");
+  if (!b) return;
+  const liste = meldungenLaden();
+  liste.splice(Number(b.dataset.i), 1);
+  meldungenSpeichern(liste);
+  renderMeldungen();
+});
+
+byId("meldungenKopieren").addEventListener("click", async () => {
+  const text = RUNDE.meldeGesamtText(meldungenLaden());
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (e) {
+    /* Fallback für Umgebungen ohne Clipboard-Zugriff */
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); } catch (e2) { alert("Kopieren fehlgeschlagen."); }
+    ta.remove();
+  }
+});
+
+byId("meldungenLoeschen").addEventListener("click", () => {
+  const liste = meldungenLaden();
+  if (!liste.length) return;
+  if (confirm(`Wirklich alle ${liste.length} Meldungen löschen?`)) {
+    meldungenSpeichern([]);
+    renderMeldungen();
+  }
+});
+
+byId("meldenBtn").addEventListener("click", meldenOeffnen);
+byId("meldenAbbrechen").addEventListener("click", meldenAbbrechen);
+byId("meldenSpeichern").addEventListener("click", meldenSpeichernAktion);
+byId("meldenGruende").innerHTML = RUNDE.MELDE_GRUENDE.map((g) =>
+  `<button type="button" data-wert="${escapen(g)}" aria-pressed="false">${escapen(g)}</button>`).join("");
+byId("meldenGruende").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  b.classList.toggle("gewaehlt");
+  b.setAttribute("aria-pressed", b.classList.contains("gewaehlt") ? "true" : "false");
+  byId("meldenFehler").hidden = true;
+});
 
 function renderSummary() {
   const n = state.aufgaben.length;
@@ -1037,6 +1188,10 @@ byId("resetBtn").addEventListener("click", () => {
 
 document.addEventListener("keydown", (e) => {
   if (!screens.practice.classList.contains("active")) return;
+  /* M2: In einem Eingabefeld (Notiz im Melden-Dialog, Statistik-Import) darf
+     Enter/Ziffern nichts auslösen — die normale Feldbedienung bleibt. */
+  if (e.target && (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT")) return;
+  if (!byId("meldenBox").hidden) return;   /* Meldungs-Dialog: keine Spiel-Tasten */
   if (!byId("lernkarte").hidden) return;   /* Lernkarte: erst „Verstanden" */
   if (!byId("feedback").hidden) {
     if (e.key === "Enter") { e.preventDefault(); weiter(); }

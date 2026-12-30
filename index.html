@@ -56,6 +56,17 @@
       </div>
       <div class="feedback" id="feedback" hidden></div>
       <button id="weiterBtn" class="primary" hidden>Weiter</button>
+      <button id="meldenBtn" class="secondary" hidden>Aufgabe melden</button>
+      <div id="meldenBox" class="melden-box" hidden>
+        <p><b>Was stimmt nicht an dieser Aufgabe?</b></p>
+        <div class="chips" id="meldenGruende"></div>
+        <textarea id="meldenNotiz" rows="3" placeholder="Notiz (optional) — was genau ist unklar?"></textarea>
+        <p class="melden-fehler" id="meldenFehler" hidden>Bitte einen Grund wählen oder eine Notiz schreiben.</p>
+        <div class="melden-aktionen">
+          <button id="meldenSpeichern" class="primary">Speichern</button>
+          <button id="meldenAbbrechen" class="secondary">Abbrechen</button>
+        </div>
+      </div>
     </section>
 
     <!-- Runden-Ergebnis -->
@@ -150,6 +161,14 @@
         <button id="resetBtn" class="secondary danger">Zurücksetzen</button>
         <textarea id="statistikText" rows="4" placeholder="Export/Import …"></textarea>
       </div>
+      <div class="einstellung">
+        <p><b>Gemeldete Aufgaben</b></p>
+        <div id="meldungenListe"></div>
+        <button id="meldungenKopieren" class="secondary">Alle kopieren</button>
+        <button id="meldungenLoeschen" class="secondary danger">Alle löschen</button>
+        <p class="hinweis">Meldungen liegen nur in diesem Browser und werden nicht übertragen.
+          „Statistik zurücksetzen" löscht sie nicht.</p>
+      </div>
     </section>
   </main>
 
@@ -169,6 +188,7 @@
   <script src="stats.js"></script>
   <script src="vendor/katex/katex.min.js"></script>
   <script src="formel.js"></script>
+  <script src="runde.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

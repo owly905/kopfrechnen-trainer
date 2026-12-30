@@ -293,6 +293,43 @@ details.trick[open] summary { margin-bottom: 8px; }
   line-height: 1.5;
 }
 
+/* Paket M2: Aufgabe melden — Dialog unter dem Feedback, Liste in Optionen */
+.melden-box {
+  margin-top: 10px;
+  border: 1px solid var(--rand);
+  border-radius: 12px;
+  padding: 12px;
+}
+.melden-box textarea {
+  width: 100%;
+  margin: 10px 0 4px;
+  background: transparent;
+  color: inherit;
+  border: 1px solid var(--rand);
+  border-radius: 8px;
+  padding: 8px;
+  font: inherit;
+  resize: vertical;
+  box-sizing: border-box;
+}
+.melden-fehler { color: #f87171; font-size: 0.85rem; }
+.melden-aktionen { display: flex; gap: 8px; margin-top: 8px; }
+.melden-aktionen button { flex: 1; }
+.meldung { border-bottom: 1px solid var(--rand); padding: 8px 0 10px; }
+.meldung-kopf { color: var(--gedimmt); font-size: 0.85rem; margin-bottom: 2px; }
+.meldung-alle { white-space: pre-wrap; overflow-wrap: anywhere; }
+.meldung-weg {
+  margin-top: 4px;
+  background: none;
+  border: none;
+  color: var(--gedimmt);
+  text-decoration: underline;
+  cursor: pointer;
+  font-size: 0.85rem;
+  padding: 0;
+}
+#meldungenListe p { margin: 2px 0; }
+
 /* ---- Paket L: Formeln (KaTeX über formel.js) ----
    Die Generatoren liefern normalen Text; erst die Anzeige macht LaTeX
    daraus. Ohne FORMEL/KaTeX gibt es im DOM keine .formel-/.hat-formeln-
