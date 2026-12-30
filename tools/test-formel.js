@@ -76,7 +76,7 @@ function decodiere(s) {
 }
 
 function streifeTags(s) {
-  return decodiere(String(s).replace(/<[^>]*>/g, ""));
+  return decodiere(String(s).replace(/<\/?[a-zA-Z][^>]*>/g, ""));
 }
 
 /* katex-Spaene (mit MathML+HTML) aus der Ausgabe entfernen, Rest ist Satztext */
@@ -104,14 +104,92 @@ function ohneKatexSpan(html) {
 const REST_ZEICHEN = new Set([..."^√∛≡≤≥≠≈±∓∩∪⊕⊗¬∈∤⌈⌉⌊⌋", "\\",
   ..."²³¹⁰⁴⁵⁶⁷⁸⁹⁻⁺ⁿ₀₁₂₃₄₅₆₇₈₉₊₋"]);
 
-function restZeichenAusserhalbKatex(html) {
+function restZeichenAusserhalbKatex(html, verweisErlaubt) {
   const text = decodiere(ohneKatexSpan(html));
   const funde = new Set();
   for (const ch of text) {
+    /* R4-Verweise (F₃/F₅, x³/x²) bleiben laut Auftrag Text — ihre Hoch-/
+       Tief-Zeichen dürfen dann außerhalb der Spans stehen. */
+    if (verweisErlaubt && HOCHTIEF_ZEICHEN.has(ch)) continue;
     if (REST_ZEICHEN.has(ch)) funde.add(ch);
     else if (REST_ZEICHEN.has(ch.normalize("NFKC"))) funde.add(ch);
   }
   return [...funde];
+}
+
+/* ---------- Prüfungen für Paket L6 (AUFTRAG-Tests 1–5) ---------- */
+
+/* R4-Verweise am Rohtext erkennen: Buchstabe + Hoch-/Tief-Zeichen + „/". */
+const HOCHTIEF_ZEICHEN = new Set([..."²³¹⁰⁴⁵⁶⁷⁸⁹⁻⁺ⁿ", ..."₀₁₂₃₄₅₆₇₈₉", ..."₊₋"]);
+function verweisImText(text) {
+  return /[A-Za-z][²³¹⁰⁴⁵⁶⁷⁸⁹⁻₀₁₂₃₄₅₆₇₈₉]*\//.test(String(text));
+}
+
+/* Prüfung 2: Klammern einer Formel balanciert und richtig geordnet. */
+function klammerBilanz(s) {
+  const gegen = { ")": "(", "]": "[", "}": "{" };
+  const stapel = [];
+  for (const c of s) {
+    if (c === "(" || c === "[" || c === "{") stapel.push(c);
+    else if (gegen[c]) {
+      if (stapel.pop() !== gegen[c]) return `„${c}" ohne passende Gegenklammer`;
+    }
+  }
+  if (stapel.length) return `offene Klammer „${stapel[stapel.length - 1]}"`;
+  return null;
+}
+
+/* Prüfung 4: im Prosa bleibt keine Rechnung (Zahl Rechenzeichen Zahl).
+   ASCII-"-" und ":" fehlen absichtlich: In Anzeige-Texten kommen sie nicht
+   als Rechenzeichen vor (Wortstrich bzw. Satzzeichen — per Grep geprüft). */
+const PROSA_RECHNUNG = /(\d[\d.,]*)\s*([+−×·÷/=<>≤≥≠≈])\s*(\d[\d.,]*)/g;
+/* R4-Ausnahmen: Verweise, die bewusst Text bleiben. */
+const PROSA_AUSNAHMEN = [
+  /Technik\s+\d+(?:\s*\/\s*\d+)+/g,        /* Technik 29/124, 196/202, 53/54 */
+  /Technik\s+\d+\s+\+\s+\d+/g,             /* Technik 179 + 172 (Zwei-Verweis) */
+  /\bmod\s+\d+(?:\s*\/\s*\d+)+/g,          /* mod 3/9/11 */
+  /\b00\/25\/50\/75\b/g,                   /* 00/25/50/75 → teilbar */
+];
+function rechnungenImProsa(text) {
+  let t = String(text);
+  for (const rx of PROSA_AUSNAHMEN) t = t.replace(rx, " ");
+  const funde = [];
+  let m;
+  PROSA_RECHNUNG.lastIndex = 0;
+  while ((m = PROSA_RECHNUNG.exec(t))) funde.push(m[0]);
+  return funde;
+}
+
+/* Prüfung 5a: „/" in einer LaTeX-Quelle nur innerhalb von ^{…}/_{…}
+   (Hochzahlen). \dfrac und \left(\dfrac{p}{q}\right) enthalten kein „/". */
+function slashVerstoss(tex) {
+  const gruppe = [];
+  let voriges = "";
+  for (let i = 0; i < tex.length; i++) {
+    const c = tex[i];
+    if (c === "\\") { i++; voriges = ""; continue; }  /* Befehlsnamen überspringen */
+    if (c === "{") gruppe.push(voriges === "^" || voriges === "_");
+    else if (c === "}") gruppe.pop();
+    else if (c === "/" && !gruppe.some(Boolean)) {
+      return `„/" außerhalb von Hochzahlen („…${tex.slice(Math.max(0, i - 8), i + 8)}…")`;
+    }
+    if (c !== " ") voriges = c;
+  }
+  return null;
+}
+
+/* Position HINTER der passenden </span> für "<span class=\"katex\">" an at. */
+function spanEnde(html, at) {
+  const tag = /<span\b[^>]*>|<\/span>/g;
+  tag.lastIndex = at + "<span class=\"katex\">".length;
+  let tiefe = 1, t;
+  while (tiefe > 0 && (t = tag.exec(html))) tiefe += t[0].startsWith("</") ? -1 : 1;
+  return tiefe === 0 ? t.index + t[0].length : -1;
+}
+
+/* HTML-Maskierung wie formel.js (dort intern, hier für den Stück-Abgleich). */
+function htmlMask(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 /* ---------- MathML-Kanonisierung (S-Ausdruck) ---------- */
@@ -197,27 +275,28 @@ const PAARE = [
   { kat: "k01", text: "Berechne 0,5 + 0,25.", latex: ["0{,}5+0{,}25"] },
   { kat: "k01", text: "6,84 − 2,4 = 4,44", latex: ["6{,}84-2{,}4=4{,}44"] },
   /* k02 Multiplikation */
-  { kat: "k02", text: "156 × 7 = 100 × 7 + 50 × 7 + 6 × 7", offen: true },
-  { kat: "k02", text: "16 × 35 = 8 × 70", offen: true },
-  { kat: "k02", text: "25 × 12 = 25 × 4 × 3 = 100 × 3", offen: true },
-  { kat: "k02", text: "174 × 102 = 174 × 100 + 174 × 2", offen: true },
-  { kat: "k02", text: "Berechne 12 × 25.", offen: true },
+  { kat: "k02", text: "156 × 7 = 100 × 7 + 50 × 7 + 6 × 7", latex: ["156 \\times 7 = 100 \\times 7 + 50 \\times 7 + 6 \\times 7"] },
+  { kat: "k02", text: "16 × 35 = 8 × 70", latex: ["16 \\times 35 = 8 \\times 70"] },
+  { kat: "k02", text: "25 × 12 = 25 × 4 × 3 = 100 × 3", latex: ["25 \\times 12 = 25 \\times 4 \\times 3 = 100 \\times 3"] },
+  { kat: "k02", text: "174 × 102 = 174 × 100 + 174 × 2", latex: ["174 \\times 102 = 174 \\times 100 + 174 \\times 2"] },
+  { kat: "k02", text: "Berechne 12 × 25.", latex: ["12 \\times 25"] },
   /* k03 Division */
   { kat: "k03", text: "148 / 4 = 100 / 4 + 48 / 4", latex: ["\\dfrac{148}{4}=\\dfrac{100}{4}+\\dfrac{48}{4}"] },
   { kat: "k03", text: "Berechne 720 / 12.", latex: ["\\dfrac{720}{12}"] },
   { kat: "k03", text: "Wie viel ist 96 / 8?", latex: ["\\dfrac{96}{8}"] },
-  { kat: "k03", text: "7 × 10 = 70, 127 − 70 = 57, 7 × 8 = 56, 57 − 56 = 1, 10 + 8 = 18, Ergebnis 18 R 1.", offen: true },
+  { kat: "k03", text: "7 × 10 = 70, 127 − 70 = 57, 7 × 8 = 56, 57 − 56 = 1, 10 + 8 = 18, Ergebnis 18 R 1.",
+    latex: ["7 \\times 10 = 70", "127 - 70 = 57", "7 \\times 8 = 56", "57 - 56 = 1", "10 + 8 = 18"] },
   { kat: "k03", text: "Halbiere 232: 232 / 2 = 116.", latex: ["\\dfrac{232}{2}=116"] },
   /* k04 Prozent */
   { kat: "k04", text: "von 15 % auf 20 % — relative Änderung in Prozent?", offen: true },
-  { kat: "k04", text: "20 % von 150 = 30", offen: true },
+  { kat: "k04", text: "20 % von 150 = 30", latex: ["20 \\%", "150 = 30"] },
   { kat: "k04", text: "15 % = 0,15", latex: ["15\\%=0{,}15"] },
   /* k05 Teilbarkeit */
   { kat: "k05", text: "Ist 285 durch 8 teilbar?", ohneFormel: true },
   { kat: "k05", text: "Welchen Rest lässt 285 bei 8?", ohneFormel: true },
-  { kat: "k05", text: "13 × 5 = 65, 75 − 65 = 10, Rest 10.", offen: true },
-  { kat: "k05", text: "48 = ? × ? (Differenz zweier Quadrate)", offen: true },
-  { kat: "k05", text: "75 ist nicht durch 13 teilbar, also auch 75 nicht.", offen: true },
+  { kat: "k05", text: "13 × 5 = 65, 75 − 65 = 10, Rest 10.", latex: ["13 \\times 5 = 65", "75 - 65 = 10"] },
+  { kat: "k05", text: "48 = ? × ? (Differenz zweier Quadrate)", latex: ["48 = ? \\times ?"] },
+  { kat: "k05", text: "75 ist nicht durch 13 teilbar, also auch 75 nicht.", ohneFormel: true },
   /* k06 Modular */
   { kat: "k06", text: "Was ist 17 mod 5?", latex: [["17\\bmod 5", "17\\bmod5"]] },
   { kat: "k06", text: "Berechne 23 mod 4.", latex: [["23\\bmod 4", "23\\bmod4"]] },
@@ -249,13 +328,13 @@ const PAARE = [
   { kat: "k09", text: "Schreibe 1011₂ als Dezimalzahl.", latex: ["1011_2"] },
   { kat: "k09", text: "1011₂ + 0110₂ = 10001₂", latex: ["1011_2+0110_2=10001_2"] },
   { kat: "k09", text: "Berechne 0 ⊕ 1.", latex: ["0\\oplus 1"] },
-  { kat: "k09", text: "Verschiebe 1 << 4 = 16.", offen: true },
+  { kat: "k09", text: "Verschiebe 1 << 4 = 16.", latex: ["1 \\lt \\lt 4 = 16"] },
   { kat: "k09", text: "13 = 1101₂", latex: ["13=1101_2"] },
   /* k10 Endliche Körper */
   { kat: "k10", text: "Berechne (x² + x)·(x² + 1) + x.", latex: ["(x^2+x)\\cdot(x^2+1)+x"] },
   { kat: "k10", text: "Berechne (x^3+x^2+x) + (1).", latex: ["(x^3+x^2+x)+(1)"] },
   { kat: "k10", text: "Rechne in F₂.", latex: [["\\mathrm{F}_2", "\\text{F}_2", "F_2"]] },
-  { kat: "k10", text: "Ist x^3+x^2+x+1 (1101) irreduzibel über F₂?", offen: true },
+  { kat: "k10", text: "Ist x^3+x^2+x+1 (1101) irreduzibel über F₂?", latex: ["x^{3}+x^{2}+x+1 (1101)", "F_{2}"] },
   { kat: "k10", text: "Gilt p ∤ a?", latex: ["p\\nmid a"] },
   { kat: "k10", text: "Berechne ⌈log₂(n)⌉.", latex: ["\\lceil\\log_2(n)\\rceil"] },
   { kat: "k10", text: "Berechne g^(q−1) ≡ 1 (mod p).", latex: ["g^{q-1}\\equiv 1\\pmod{p}"] },
@@ -263,7 +342,53 @@ const PAARE = [
   /* Sätze ohne Formel (Reste) */
   { kat: "allg", text: "Tippe das Ergebnis ein.", ohneFormel: true },
   { kat: "allg", text: "Multipliziere mit 10 und teile durch 2.", ohneFormel: true },
-  { kat: "allg", text: "z. B. 25 × 4 = 100.", offen: true },
+  { kat: "allg", text: "z. B. 25 × 4 = 100.", latex: ["25 \\times 4 = 100"] },
+  /* Paket L6 (R1–R9): ein festes Paar je Regel-Beispiel. Alte Paare, die
+     Rechnungen als Text erwartet haben, wurden oben auf latex umgestellt
+     (R2) — im Bericht benannt. */
+  /* R1 Leerzeichen (in den Texten ergänzt, hier die berichtigten Sätze) */
+  { kat: "R1", text: "Lösung 21, eindeutig mod 39.", latex: ["\\bmod 39"] },
+  { kat: "R1", text: "Chinesischer Restsatz (CRT)", ohneFormel: true },
+  { kat: "R1", text: "(Technik 29/124)", ohneFormel: true },
+  /* R2 alle Rechnungen, → als \to, Erzwingung nach „Richtig wäre" */
+  { kat: "R2", text: "798 × 99", latex: ["798 \\times 99"] },
+  { kat: "R2", text: "441 − 90 = 51", latex: ["441 - 90 = 51"] },
+  { kat: "R2", text: "8 × 7 + 4", latex: ["8 \\times 7 + 4"] },
+  { kat: "R2", text: "n = 5", latex: ["n = 5"] },
+  { kat: "R2", text: "×99 = ×100", latex: ["\\times 99 = \\times 100"] },
+  { kat: "R2", text: "12 → 13", latex: ["12 \\to 13"] },
+  { kat: "R2", text: "Technik 38", ohneFormel: true },
+  { kat: "R2", text: "Grad-m-Polynom", ohneFormel: true },
+  { kat: "R2", text: "Richtig wäre: 51", erzwungen: true, latex: ["51"] },
+  { kat: "R2", text: "Richtig wäre: 18 R 1", erzwungen: true, latex: ["18 \\text{R} 1"] },
+  { kat: "R2", text: "Richtig wäre: Ja", erzwungen: true, ohneFormel: true },
+  /* R3 Brüche einheitlich stapeln */
+  { kat: "R3", text: "1/5 und 3/8", latex: ["\\dfrac{1}{5}", "\\dfrac{3}{8}"] },
+  { kat: "R3", text: "p/q", latex: ["\\dfrac{p}{q}"] },
+  { kat: "R3", text: "0,125 / 0,5", latex: ["\\dfrac{0{,}125}{0{,}5}"] },
+  { kat: "R3", text: "a·b / ggT(a, b)", latex: ["\\dfrac{a\\cdot b}{\\operatorname{ggT}(a, b)}"] },
+  { kat: "R3", text: "P(A∩B) / P(B)", latex: ["\\dfrac{P(A\\cap B)}{P(B)}"] },
+  { kat: "R3", text: "2^8 / 2^1", latex: ["\\dfrac{2^{8}}{2^{1}}"] },
+  { kat: "R3", text: "123/3 = 120/3 + 3 / 3", latex: ["\\dfrac{123}{3} = \\dfrac{120}{3} + \\dfrac{3}{3}"] },
+  /* R4 Verweise bleiben Text */
+  { kat: "R4", text: "Große Zahl mod 3/9/11", ohneFormel: true },
+  { kat: "R4", text: "über F₃/F₅ gilt 1+1=2", latex: ["1+1=2"] },
+  { kat: "R4", text: "00/25/50/75 → teilbar", ohneFormel: true },
+  /* R5 Dezimalzahlen: ggT-Kommas, 20.000 ist eine Zahl */
+  { kat: "R5", text: "ggT(84, 126) = 42", latex: ["\\operatorname{ggT}(84, 126) = 42"] },
+  { kat: "R5", text: "ggT(30, 12)", latex: ["\\operatorname{ggT}(30, 12)"] },
+  { kat: "R5", text: "20.000 / 4", latex: ["\\dfrac{20.000}{4}"] },
+  /* R6 zerschnittene Wörter */
+  { kat: "R6", text: "für n = p·q", latex: ["n = p\\cdot q"] },
+  /* R7 Klammern nur mit Gegenklammer, \mid, GF(2^m) */
+  { kat: "R7", text: "(Tipp: 6 ≡ −1)", latex: ["6 \\equiv -1"] },
+  { kat: "R7", text: "P(A|B)", latex: ["P(A\\mid B)"] },
+  { kat: "R7", text: "GF(2^m)", latex: ["\\mathrm{GF}(2^{m})"] },
+  /* R8 mod nur mit Zahl/Variable dahinter */
+  { kat: "R8", text: "nach jedem Schritt mod reduzieren", ohneFormel: true },
+  /* R9 Indizes r₁ m₂ */
+  { kat: "R9", text: "x = r₁ + m₁·((r₂ − r₁)·m₁⁻¹ mod m₂)",
+    latex: ["x = r_{1} + m_{1}\\cdot ((r_{2} - r_{1})\\cdot m_{1}^{-1} \\bmod m_{2})"] },
   /* Pass-Through \( … \) (Orchestrator-Ergänzung): Übertrag-/Leih-Bild + x² */
   { kat: "app", passDurchlauf: true, text: "\\( \\begin{array}{r}1357 \\\\ +90 \\\\ \\hline 1447\\end{array} \\)",
     latex: ["\\begin{array}{r}1357 \\\\ +90 \\\\ \\hline 1447\\end{array}"] },
@@ -350,6 +475,38 @@ function start(root) {
     if (!kats || kats.length === 0) fehler.push("KRYPTO_KATS ist leer — keine Kategorie geladen");
   }
 
+  /* Durchsicht-Liste (L6, AUFTRAG): „Text | Stücke" für alle Lexikon-Texte
+     und je Technik 3 Aufgaben (Stufe 1) — zum Durchsehen auf falsche
+     Bedeutung, fehlende Leerzeichen und nicht umgewandelte Rechnungen.
+     Aufruf: node tools/test-formel.js --stuecke  (Ausgabe: STUECKE_AUS). */
+  if (process.argv.includes("--stuecke")) {
+    const zeilen = [];
+    for (const kat of (kats || [])) {
+      for (const t of (kat.techniken || [])) {
+        const felder = [];
+        if (t.titel != null && t.titel !== "") felder.push(["titel", String(t.titel)]);
+        if (typeof t.html === "string" && t.html !== "") felder.push(["inhalt", streifeTags(t.html)]);
+        for (let k = 0; k < 3; k++) {
+          let a = null;
+          try { a = t.gen(1); } catch (_) { continue; }
+          if (!a) continue;
+          if (a.frage) felder.push(["frage", String(a.frage)]);
+          if (a.weg) felder.push(["weg", streifeTags(a.weg)]);
+        }
+        for (const [herkunft, text] of felder) {
+          const st = FORMEL ? FORMEL.teile(text) : [];
+          const stListe = st.map((s) =>
+            (s.formel ? "F" : "T") + "[" + s.text.replace(/\s+/g, " ") + "]").join(" ");
+          zeilen.push(`${kat.id || "?"} ${t.nr ?? "?"} ${herkunft} | ${String(text).replace(/\s+/g, " ")} | ${stListe}`);
+        }
+      }
+    }
+    const ziel = process.env.STUECKE_AUS || path.join(require("os").tmpdir(), "stuecke-liste.txt");
+    fs.writeFileSync(ziel, zeilen.join("\r\n"), "utf8");
+    console.log(`Stück-Liste: ${zeilen.length} Zeilen → ${ziel}`);
+    return { fehler: [], anzahl: zeilen.length, dauerSek: (Date.now() - t0) / 1000 };
+  }
+
   /* kleine Prüfhelfer */
   const f = (msg) => fehler.push(msg);
   function mitKonsolenFang(fn) {
@@ -387,7 +544,7 @@ function start(root) {
     if (katexWarn.length) f(`[KaTeX-Warnung] ${ctx} — ${katexWarn[0].slice(0, 140)}`);
     if (typeof out !== "string" || out === "") { f(`[Leer] ${ctx} — FORMEL.html gab keinen Text`); return; }
     if (/katex-error|#cc0000/i.test(out)) f(`[KaTeX-Fehler] ${ctx} — roter Fehlertext/katex-error im HTML`);
-    const reste = restZeichenAusserhalbKatex(out);
+    const reste = restZeichenAusserhalbKatex(out, verweisImText(text));
     if (reste.length) f(`[Reste] ${ctx} — außerhalb katex-Spans: ${reste.join(" ")}`);
     const v = verlust(text, out);
     if (v) f(`[Verlust] ${ctx} — ${v}`);
@@ -402,7 +559,92 @@ function start(root) {
     } else if (spanAnzahl(out) > 0) {
       f(`[LaTeX unermittelbar] ${ctx} — katex-Span ohne annotation und ohne Mitschnitt`);
     }
+    phaseF(text, out, ctx, false);
     return out;
+  }
+
+  /* ---------- Phase F: Stücke + Scans (L6, AUFTRAG-Tests 1–5) ---------- */
+  function phaseF(text, out, ctx, erzw) {
+    if (!FORMEL || typeof FORMEL.teile !== "function") { f(`[teile] FORMEL.teile fehlt — ${ctx}`); return; }
+    /* Pass-Through \( … \) ganz umschlossen: anderer Weg, hier nicht prüfbar. */
+    const g = String(text).replace(/\s+/g, " ").trim();
+    if (/^\\\(\s/.test(g) && /\s\\\)$/.test(g)) return;
+    let stuecke;
+    try { stuecke = FORMEL.teile(text, !!erzw); } catch (e) {
+      f(`[teile-Absturz] ${ctx} — ${e.message}`); return;
+    }
+    if (!Array.isArray(stuecke) || stuecke.length === 0) { f(`[teile] keine Stücke — ${ctx}`); return; }
+    /* Prüfung 1: Alle Stücke hintereinander ergeben genau den Text. */
+    let join = "";
+    for (const s of stuecke) {
+      if (typeof s.text !== "string" || typeof s.formel !== "boolean") {
+        f(`[teile] Stück ohne text/formel — ${ctx}`); return;
+      }
+      join += s.text;
+    }
+    if (join !== text) f(`[Stücke] ${ctx} — Konkatenation weicht ab`);
+    /* Prüfungen 2, 3, 4 und 5b, Stück für Stück. */
+    for (let i = 0; i < stuecke.length; i++) {
+      const s = stuecke[i];
+      if (s.formel) {
+        if (i > 0 && stuecke[i - 1].formel) f(`[Stücke] ${ctx} — zwei Formel-Stücke direkt hintereinander`);
+        const bilanz = klammerBilanz(s.text);
+        if (bilanz) f(`[Klammern] ${ctx} — ${bilanz} in Formel "${s.text.slice(0, 60)}"`);
+        if (i > 0 && !stuecke[i - 1].formel && /[\p{L}]$/u.test(stuecke[i - 1].text)) {
+          f(`[Grenze] ${ctx} — Buchstabe „${stuecke[i - 1].text.slice(-1)}" direkt vor Formel "${s.text.slice(0, 24)}"`);
+        }
+        if (i + 1 < stuecke.length && !stuecke[i + 1].formel && /^[\p{L}]/u.test(stuecke[i + 1].text)) {
+          f(`[Grenze] ${ctx} — Buchstabe „${stuecke[i + 1].text.slice(0, 1)}" direkt nach Formel "${s.text.slice(-24)}"`);
+        }
+      } else {
+        for (const treffer of rechnungenImProsa(s.text)) {
+          f(`[Rechnung im Text] ${ctx} — "${treffer}"`);
+        }
+        if (/\bTechnik\s*$/u.test(s.text) && stuecke[i + 1] && stuecke[i + 1].formel) {
+          f(`[Technik-Formel] ${ctx} — Formel direkt nach „Technik": "${stuecke[i + 1].text.slice(0, 30)}"`);
+        }
+      }
+    }
+    /* Prüfung 1 (HTML-Seite) + 5a: Außerhalb der katex-Spans steht genau
+       der Satztext — Stück für Stück; „/" nur in Hochzahlen. */
+    if (typeof out !== "string") return;
+    const quellen = latexQuellen(out) || [];
+    let ann = 0;
+    let o = 0;
+    for (let i = 0; i < stuecke.length; i++) {
+      const s = stuecke[i];
+      if (!s.formel) {
+        const soll = htmlMask(s.text);
+        if (!out.startsWith(soll, o)) {
+          f(`[Stücke] ${ctx} — HTML-Text weicht ab: erwartet "${soll.slice(0, 40)}", gefunden "${out.slice(o, o + 40)}"`);
+          return;
+        }
+        o += soll.length;
+        continue;
+      }
+      const davorLeer = i > 0 && !stuecke[i - 1].formel && !/\s$/.test(stuecke[i - 1].text);
+      let p = out[o] === " " ? o + 1 : o;  /* von html() eingefügtes Freizeichen */
+      if (out.startsWith('<span class="katex">', p)) {
+        const ende = spanEnde(out, p);
+        if (ende < 0) { f(`[Stücke] ${ctx} — katex-Span unbalanciert`); return; }
+        o = ende;
+        if (ann < quellen.length) {
+          const sv = slashVerstoss(quellen[ann]);
+          if (sv) f(`[Schrägstrich] ${ctx} — ${sv} (Quelle "${quellen[ann].slice(0, 60)}")`);
+          ann++;
+        }
+      } else {
+        /* Stück bleibt Text (konv null: original; Render-Fallback: eingeebnet) */
+        const original = htmlMask(s.text);
+        if (out.startsWith(original, o)) { o += original.length; continue; }
+        const geglaettet = htmlMask(s.text.replace(/\s+/g, " ").trim());
+        const basis = davorLeer && out[o] === " " ? o + 1 : o;
+        if (out.startsWith(geglaettet, basis)) { o = basis + geglaettet.length; continue; }
+        f(`[Stücke] ${ctx} — HTML-Text weicht ab: erwartet "${original.slice(0, 40)}", gefunden "${out.slice(o, o + 40)}"`);
+        return;
+      }
+    }
+    if (out.length > o) f(`[Stücke] ${ctx} — HTML-Rest hinter den Stücken: "${out.slice(o, o + 40)}"`);
   }
 
   /* Phase A: feste Paare */
@@ -412,7 +654,7 @@ function start(root) {
       const ctx = `Paar ${p.kat}: "${p.text.length > 70 ? p.text.slice(0, 70) + "…" : p.text}"`;
       spyAufrufe.length = 0;
       let out;
-      try { out = FORMEL.html(p.text); } catch (e) { f(`[Absturz] ${ctx} — ${e.message}`); continue; }
+      try { out = FORMEL.html(p.text, !!p.erzwungen); } catch (e) { f(`[Absturz] ${ctx} — ${e.message}`); continue; }
       if (typeof out !== "string" || out === "") { f(`[Leer] ${ctx}`); continue; }
       if (/katex-error|#cc0000/i.test(out)) f(`[KaTeX-Fehler] ${ctx} — roter Fehlertext im HTML`);
       const n = spanAnzahl(out);
@@ -448,10 +690,11 @@ function start(root) {
           if (woerter.length) f(`[Deutsches Wort in Formel] ${ctx} — \\text{${woerter[0]}}`);
         }
       }
-      const reste = restZeichenAusserhalbKatex(out);
+      const reste = restZeichenAusserhalbKatex(out, verweisImText(p.text));
       if (reste.length) f(`[Reste] ${ctx} — außerhalb katex-Spans: ${reste.join(" ")}`);
       const v = verlust(p.text, out);
       if (v) f(`[Verlust] ${ctx} — ${v}`);
+      if (!p.passDurchlauf && !p.passFehler) phaseF(p.text, out, ctx, !!p.erzwungen);
     }
     if (PAARE.length < 60) f(`[Abdeckung] nur ${PAARE.length} feste Paare (mindestens 60 verlangt)`);
   }
