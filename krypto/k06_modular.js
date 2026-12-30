@@ -109,7 +109,7 @@ KRYPTO_KATS.push({
         const schritte = [
           { text: `${a} liegt nur ${d} unter ${p}.`, nr: 99 },
           { text: `${p} − ${d} = ${a}.` },
-          { text: `Ergebnis: -${d}` },
+          { text: `Ergebnis: −${d}` },
         ];
         const weg = schritte.map((s) => s.text).join(" ");
         return {
@@ -236,6 +236,8 @@ KRYPTO_KATS.push({
            was passiert — negative Seite ausrechnen, dann mit (mod m)
            zurueck: −6 × 6 = −36 ≡ 6 (mod 14). */
         const s1 = neg1 ? -mag1 : mag1, s2 = neg2 ? -mag2 : mag2;
+        /* P1-12: negative Faktoren nach „×" in Klammern, echtes Minuszeichen. */
+        const zf = (v) => (v < 0 ? `(−${-v})` : `${v}`);
         const ka = (a - r1) / m, kb = (b - r2) / m;
         const schritte = [
           { text: `${a} − ${r1} = ${ka * m} = ${ka} × ${m} — also ${a} ≡ ${r1} (mod ${m}).`, nr: 103 },
@@ -251,7 +253,7 @@ KRYPTO_KATS.push({
         else if (neg1 !== neg2) {
           /* N6-Prüfer: der Rest-Sprung benannt — k·m dazu zählen. */
           const k = Math.ceil(betrag / m), km = k * m;
-          schritte.push({ text: `${s1} × ${s2} = ${-betrag} — im Modul ${m} wird daraus ${r}: ${km} dazu (${km} = ${k} × ${m}).` });
+          schritte.push({ text: `${zf(s1)} × ${zf(s2)} = −${betrag} — im Modul ${m} wird daraus ${r}: ${km} dazu (${km} = ${k} × ${m}).` });
         } else {
           const k2 = (betrag - prod) / m, km2 = betrag - prod;
           schritte.push({ text: k2 === 0
@@ -514,7 +516,7 @@ KRYPTO_KATS.push({
         } else {
           schritte.push({ text: `${m} − ${r} = ${m - r} — symmetrisch als −${m - r}.` });
         }
-        schritte.push({ text: `Ergebnis: ${sym}` });
+        schritte.push({ text: `Ergebnis: ${sym < 0 ? `−${-sym}` : sym}` });
         const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `${n} in symmetrischer Restklasse mod ${m}`,
@@ -596,24 +598,36 @@ KRYPTO_KATS.push({
     {
       nr: 113, titel: "Erweiterter euklidischer Algorithmus (Bézout)", prio: 3,
       gen(stufe) {
-        const n = wahle(stufe <= 1 ? [20, 21, 26, 33] : stufe === 2 ? [34, 35, 38, 39, 45, 46] : [45, 46, 51, 52, 55, 57, 58, 60]);
-        let a = ri(3, n - 2);
-        while (ggT(a, n) !== 1) a++;
+        /* P1-8: Wertraum „leicht" auf Module bis 60 erweitert — nur Module,
+           bei denen n − 1 einen echten Teiler a ≥ 3 hat (sonst bliebe nur
+           das triviale a = n − 1). Ziehen bleibt unter n − 1 (früher konnte
+           a beim Korrigieren über n hinausrutschen). */
+        const n = wahle(stufe <= 1
+          ? [21, 22, 23, 25, 26, 27, 28, 29, 31, 33, 34, 35, 36, 37, 39, 40, 41, 43, 45, 46, 47, 49, 50, 51, 52, 53, 55, 56, 57, 58, 59]
+          : stufe === 2 ? [34, 35, 38, 39, 45, 46] : [45, 46, 51, 52, 55, 57, 58, 60]);
         /* Echte Euclid-Divisionen bis Rest 1 zaehlen (ohne Vertauschung
            und ohne die letzte 0-Division) — NACHT: hoechstens 3 zeigen. */
         const divBis1 = (x, y) => { let c = 0; while (y > 0) { const t = x % y; c++; if (t === 1) return c; x = y; y = t; } return c; };
         /* N2 (113): Stufen unterscheiden — „leicht" 1 Division bis Rest 1,
-           „normal" 2, „schwer" 2 oder 3. Nach 200 Versuchen gilt die alte
-           Obergrenze (hoechstens 3); a = n − 1 ist immer teilerfremd und
-           liefert genau 1 Division, deshalb maxi n − 1. */
+           „normal" 2, „schwer" 2 oder 3. Nach 200 Versuchen gilt die
+           Obergrenze (hoechstens 3). */
         const sollDiv = stufe <= 1 ? 1 : stufe === 2 ? 2 : (Math.random() < 0.5 ? 2 : 3);
+        /* P1-8: a = n − 1 ist trivial (25⁻¹ mod 26) — echtes a suchen und
+           a = n − 1 erst am Ende mit etwa 1/10 setzen. */
+        const ziehe = () => {
+          let v = ri(3, n - 2);
+          while (ggT(v, n) !== 1) { v++; if (v > n - 2) v = ri(3, n - 2); }
+          return v;
+        };
+        let a = ziehe();
         let ziel = 0;
         while (ziel < 200 && divBis1(n, a) !== sollDiv) {
-          a = ri(3, n - 1);
-          while (ggT(a, n) !== 1) a++;
+          a = ziehe();
           ziel++;
         }
-        while (divBis1(n, a) > 3) { a = ri(3, n - 2); while (ggT(a, n) !== 1) a++; }
+        while (divBis1(n, a) > 3) a = ziehe();
+        /* Nur etwa jede zehnte Aufgabe mit dem trivialen a = n − 1. */
+        if (Math.random() < 0.1) a = n - 1;
         const r = extEuklid(a, n);
         const x = mod(r.x, n);
         const schritte = [

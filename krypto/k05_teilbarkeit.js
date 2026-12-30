@@ -483,8 +483,14 @@ KRYPTO_KATS.push({
         const wN = Math.floor(Math.sqrt(n));
         const kandidaten = reihe.filter((t) => t <= wN);
         const schritte = [{ text: `Prüfung bis zur Wurzel: Wurzel aus ${n} liegt bei etwa ${wN} — teste ${kandidaten.join(", ")}.`, nr: 88 }];
+        /* P1 (Prüfer): 2 und 5 mit Worten prüfen — ein Schritt statt
+           zwei Divisionen, so bleiben es höchstens 9 Schritte. */
+        schritte.push({ text: `${n} ist ${n % 2 ? "ungerade" : "gerade"}${n % 5 ? " und endet nicht auf 0 oder 5" : " und endet auf 0 oder 5"} — ${n % 5 ? "2 und 5 teilen nicht." : "2 teilt nicht, 5 teilt."}` });
         let teiler = null;
         for (const t of kandidaten) {
+          /* 2 und 5 sind wörtlich geprüft — nur Division, wenn es wirklich zutrifft. */
+          if (t === 2 && n % 2 !== 0) continue;
+          if (t === 5 && n % 5 !== 0) continue;
           if (n % t === 0) { teiler = t; break; }
           const q = Math.floor(n / t);
           schritte.push({ text: `${t} passt ${q}-mal in ${n} — ${t} × ${q} = ${t * q}, ${n} − ${t * q} = ${n % t}, Rest ${n % t}.` });

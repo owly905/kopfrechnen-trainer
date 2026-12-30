@@ -693,6 +693,12 @@ function bildHtml(b) {
   const bitsVon = (x) => x.toString(2).length;
   const breit = bin ? Math.max(bitsVon(b.a), bitsVon(b.b), bitsVon(b.erg)) : 0;
   const fmt = (x) => (bin ? x.toString(2).padStart(breit, "0") : String(x));
+  /* P1: Übertrags-/Leih-Zeile — eine kleine 1 über jeder Stelle, an der
+     ein Übertrag ankommt bzw. geliehen wird (uebertrag: Bit i = 1 an
+     Stelle i); leere Stellen bleiben leer. */
+  const uebZeile = (bin && Number.isInteger(b.uebertrag) && b.uebertrag > 0)
+    ? b.uebertrag.toString(2).padStart(breit, "0").replace(/0/g, " ")
+    : null;
   /* Paket L: Schriftrechnung als rechtsbündiges LaTeX-array, \hline
      über der Ergebniszeile; ohne FORMEL/KaTeX bleibt es bei der
      bisherigen Festbreiten-Darstellung (unten). */
@@ -703,8 +709,13 @@ function bildHtml(b) {
       const tx = (x) => (x < 0 ? "-" + (-x) : String(x));
       const zeile = (x) => (bin ? fmt(x) : tx(x));
       const bSpalte = bin ? fmt(b.b) : (b.b < 0 ? `(-${-b.b})` : String(b.b));
+      const uebTex = uebZeile
+        ? uebZeile.split("").map((c) => (c === "1" ? "1" : "\\phantom{0}")).join("") + " \\\\ "
+        : "";
+      /* P1: die Ergebniszeile ohne Auffüll-Nullen (Operanden behalten das Polster) */
+      const ergZeile = bin ? b.erg.toString(2) : zeile(b.erg);
       const html = FORMEL.html(
-        `\\( \\begin{array}{r}${zeile(b.a)} \\\\ ${opTex}${bSpalte} \\\\ \\hline ${zeile(b.erg)}\\end{array} \\)`
+        `\\( \\begin{array}{r}${uebTex}${zeile(b.a)} \\\\ ${opTex}${bSpalte} \\\\ \\hline ${ergZeile}\\end{array} \\)`
       );
       if (typeof html === "string" && html) {
         return `<span class="formel formel-bild" aria-hidden="true">${html}</span>`;
@@ -716,8 +727,9 @@ function bildHtml(b) {
   const w = Math.max(z(b.a).length, z(b.b).length + 2, z(b.erg).length);
   const pad = (x) => z(x).padStart(w, " ");
   return `<pre class="schritt-bild" aria-hidden="true">` +
+    `${uebZeile ? uebZeile.padStart(w, " ") + "\n" : ""}` +
     `${pad(b.a)}\n${op} ${z(b.b).padStart(w - 2, " ")}\n` +
-    `${"─".repeat(w)}\n${pad(b.erg)}</pre>`;
+    `${"─".repeat(w)}\n${(bin ? b.erg.toString(2) : z(b.erg)).padStart(w, " ")}</pre>`;
 }
 
 /* ---------- Wiederholungen (M4) ---------- */

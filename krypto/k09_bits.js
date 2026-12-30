@@ -69,7 +69,7 @@ KRYPTO_KATS.push({
         for (let i = bin.length; i > 0; i -= 4) gruppen.unshift(bin.slice(Math.max(0, i - 4), i));
         const schritte = [{ text: `Stellenwerte von rechts: 1, 2, 4, 8, … — nur die Einsen zählen.`, nr: 165 }];
         const werte = [];
-        const stellen = ["vordere", "zweite", "dritte", "hintere"];
+        const stellen = ["erster", "zweiter", "dritter", "vierter"];
         gruppen.forEach((g, gi) => {
           const kStart = 4 * (gruppen.length - 1 - gi), kEnde = kStart + g.length - 1;
           const gesetzt = [], ort = [];
@@ -79,12 +79,13 @@ KRYPTO_KATS.push({
           }
           if (!gesetzt.length) return; /* leere Gruppe bleibt unerwähnt */
           werte.push(w);
-          /* N4: Stellenwert benennen, nicht "setzen" — die vordere 1 steht für … */
-          const nenne = gesetzt.map((p, i) => `${i === 0 ? "Die" : "die"} ${stellen[ort[i]]} 1 steht für ${p}`);
+          /* N4: Stellenwert benennen — „Die 1 an dritter Stelle steht für 2",
+             auch wenn die Gruppe nur eine einzige 1 hat. */
+          const nenne = gesetzt.map((p, i) => `${i === 0 ? "Die" : "die"} 1 an ${stellen[ort[i]]} Stelle steht für ${p}`);
           schritte.push({
             text: gesetzt.length > 1
-              ? `Gruppe ${g} — ${nenne.join(", ")}. ${gesetzt.join(" + ")} = ${w}.`
-              : `Gruppe ${g} — ${nenne[0]}.`,
+              ? `Gruppe ${g}: ${nenne.join(", ")}. ${gesetzt.join(" + ")} = ${w}.`
+              : `Gruppe ${g}: ${nenne[0]}.`,
           });
         });
         if (werte.length > 1) schritte.push({ text: `${werte.join(" + ")} = ${n}.` });
@@ -262,22 +263,32 @@ KRYPTO_KATS.push({
         const sa = inBin(a, bits), sb = inBin(b, bits);
         const grp = (s) => s.replace(/\B(?=(\d{4})+$)/g, " ");
         /* N4: je Vierergruppe (dieselben wie in der ersten Zeile) ein
-           eigener Schritt — der prägnante Übertragsfall als kurzer Satz
-           mit ₂, dazu das Teilergebnis der Gruppe. */
+           eigener Schritt — was addiert wird als kleine Gleichung
+           („0001 + 0011 = 0100", auch ohne Übertrag; mit ankommendem
+           Übertrag „… + 1 = …"), der prägnante Übertragsfall als
+           kurzer Satz mit ₂. */
         const gruppen = [];
+        const rein = new Array(bits).fill(0);   /* Übertrag, der an Stringspalte j ankommt */
         let ueber = 0;
         for (let i = bits - 1; i >= 0; i -= 4) {
           const von = Math.max(0, i - 3);
           let fall = null;
           let teil = "";
+          const reinGruppe = ueber;   /* Übertrag an der rechten Spalte der Gruppe */
           for (let j = i; j >= von; j--) {
             const x = +sa[j], y = +sb[j], t = x + y + ueber;
+            rein[j] = ueber;
             if (t >= 2 && !fall) fall = { x, y, mit: ueber === 1, ziffer: t % 2, doppelt: t === 3 };
             ueber = t >= 2 ? 1 : 0;
             teil = (t % 2) + teil;   /* j läuft vom rechten Gruppenende nach links — vorne anfügen */
           }
-          gruppen.push({ g: sa.slice(von, i + 1), teil, fall, raus: ueber });
+          gruppen.push({ ga: sa.slice(von, i + 1), gb: sb.slice(von, i + 1), teil, fall, raus: ueber, rein: reinGruppe });
         }
+        /* Übertragszeile als Zahl: Bit p gesetzt heißt, an Stelle p
+           (von rechts ab 0) kommt ein Übertrag an. */
+        let uebertrag = 0;
+        for (let j = 0; j < bits; j++) if (rein[j]) uebertrag += 2 ** (bits - 1 - j);
+        if (ueber) uebertrag += 2 ** bits;   /* Übertrag über das linkeste Ende hinaus */
         return {
           frage: `${a.toString(2)}₂ + ${b.toString(2)}₂ (binär antworten)`,
           antwort: (a + b).toString(2),
@@ -285,14 +296,14 @@ KRYPTO_KATS.push({
           weg: `Stelle für Stelle, Übertrag merken: ${grp(sa)} + ${grp(sb)} → ${(a + b).toString(2)}; dezimal: ${a} + ${b} = ${a + b}`,
           html: `<p>Stellenweise, Übertrag merken: ${grp(sa)} + ${grp(sb)} →
             ${(a + b).toString(2)} (dezimal ${a} + ${b} = ${a + b}).</p>
-            <p><b>Sonderfall:</b> 1 plus 1 → 10 — 0 hinschreiben, Übertrag 1 — der einzige Übertragsfall, alles andere wie dezimal.</p>`,
+            ${uebertrag ? `<p><b>Sonderfall:</b> 1 plus 1 → 10 — 0 hinschreiben, Übertrag 1 — der einzige Übertragsfall, alles andere wie dezimal.</p>` : ""}`,
           schritte: [
             { text: `Beide Zahlen auf gleiche Länge: ${grp(sa)} + ${grp(sb)}.`, nr: 170,
-              bild: { op: "+", a, b, erg: a + b, basis: 2 } },
+              bild: { op: "+", a, b, erg: a + b, basis: 2, uebertrag } },
             ...gruppen.map((gr) => ({
               text: `${gr.fall
                 ? `${gr.fall.x} plus ${gr.fall.y}${gr.fall.mit ? " plus 1" : ""} = ${gr.fall.doppelt ? "11" : "10"}₂: ${gr.fall.ziffer} hinschreiben, 1 merken. `
-                : ""}Gruppe: ${gr.teil}${gr.raus ? ", Übertrag 1" : ""}.`,
+                : ""}${gr.ga} + ${gr.gb}${gr.rein ? " + 1" : ""} ${gr.raus ? `→ ${gr.teil}, Übertrag 1` : `= ${gr.teil}`}.`,
             })),
             { text: `dezimal: ${a} + ${b} = ${a + b}.` },
             { text: `Ergebnis: ${(a + b).toString(2)}` },
@@ -311,22 +322,32 @@ KRYPTO_KATS.push({
         const sa = inBin(a, bits), sb = inBin(b, bits);
         const grp = (s) => s.replace(/\B(?=(\d{4})+$)/g, " ");
         /* N4: je Vierergruppe (dieselben wie in der ersten Zeile) ein
-           eigener Schritt — der prägnante Leih-Fall als kurzer Satz
-           mit ₂, dazu das Teilergebnis der Gruppe. */
+           eigener Schritt — was subtrahiert wird als kleine Gleichung
+           (mit ankommendem Leih „… − 1 = …"), der prägnante Leih-Fall
+           als kurzer Satz mit ₂. */
         const gruppen = [];
+        const rein = new Array(bits).fill(0);   /* Leih, das an Stringspalte j ankommt */
         let leih = 0;
         for (let i = bits - 1; i >= 0; i -= 4) {
           const von = Math.max(0, i - 3);
           let fall = null;
           let teil = "";
+          const reinGruppe = leih;   /* Leih an der rechten Spalte der Gruppe */
           for (let j = i; j >= von; j--) {
             const x = +sa[j], y = +sb[j], d = x - y - leih;
+            rein[j] = leih;
             if (d < 0 && !fall) fall = { x, y, mit: leih === 1 };
             leih = d < 0 ? 1 : 0;
             teil = (d < 0 ? d + 2 : d) + teil;   /* j läuft vom rechten Gruppenende nach links — vorne anfügen */
           }
-          gruppen.push({ g: sa.slice(von, i + 1), teil, fall, raus: leih });
+          gruppen.push({ ga: sa.slice(von, i + 1), gb: sb.slice(von, i + 1), teil, fall, raus: leih, rein: reinGruppe });
         }
+        /* Leihzeile als Zahl, dasselbe Feld uebertrag: Bit p gesetzt
+           heißt, an Stelle p (von rechts ab 0) wird geliehen. Bit über
+           dem linken Ende bleibt 0, weil a > b. */
+        let uebertrag = 0;
+        for (let j = 0; j < bits; j++) if (rein[j]) uebertrag += 2 ** (bits - 1 - j);
+        if (leih) uebertrag += 2 ** bits;
         return {
           frage: `${a.toString(2)}₂ − ${b.toString(2)}₂ (binär antworten)`,
           antwort: (a - b).toString(2),
@@ -337,13 +358,13 @@ KRYPTO_KATS.push({
             <p><b>Sonderfall:</b> 0 minus 1 → leihen: 10 minus 1 → 1, nächste Stelle mindert um 1 — oder Zweierkomplement addieren (Technik 185).</p>`,
           schritte: [
             { text: `Beide Zahlen auf gleiche Länge: ${grp(sa)} − ${grp(sb)}.`, nr: 171,
-              bild: { op: "−", a, b, erg: a - b, basis: 2 } },
+              bild: { op: "−", a, b, erg: a - b, basis: 2, uebertrag } },
             ...gruppen.map((gr) => ({
               text: `${gr.fall
                 ? `${gr.fall.x} minus ${gr.fall.y}${gr.fall.mit ? " minus Leih-1" : ""} → leihen: ` +
                   `${(gr.fall.x + 2).toString(2)}₂ − ${(gr.fall.mit ? [gr.fall.y, 1] : [gr.fall.y]).filter((v) => v > 0).join(" − ")}` +
                   ` = ${gr.fall.x + 2 - gr.fall.y - (gr.fall.mit ? 1 : 0)}, nächste Stelle mindert um 1. `
-                : ""}Gruppe: ${gr.teil}${gr.raus ? ", Leih 1" : ""}.`,
+                : ""}${gr.ga} − ${gr.gb}${gr.rein ? " − 1" : ""} ${gr.raus ? `→ ${gr.teil}, Leih 1` : `= ${gr.teil}`}.`,
             })),
             { text: `dezimal: ${a} − ${b} = ${a - b}.` },
             { text: `Ergebnis: ${(a - b).toString(2)}` },
@@ -566,18 +587,16 @@ KRYPTO_KATS.push({
           format: "bin",
           weg: rechts
             ? `um ${k} nach links ist dasselbe wie um ${r} nach rechts: ${wander}`
-            : `die vorderen ${k} Bit${k > 1 ? "s" : ""} wandern nach hinten: ${wander}`,
+            : `${k === 1 ? "das vordere Bit wandert nach hinten" : `die vorderen ${k} Bits wandern nach hinten`}: ${wander}`,
           html: rechts
-            ? `<p>Um ${k} nach links ist dasselbe wie um ${r} nach rechts: die hinteren ${r} Bit${r > 1 ? "s" : ""}
-            wandern nach vorn. ${wander}.</p>
+            ? `<p>Um ${k} nach links ist dasselbe wie um ${r} nach rechts: ${r === 1 ? "das hintere Bit wandert nach vorn" : `die hinteren ${r} Bits wandern nach vorn`}. ${wander}.</p>
             <p><b>Sonderfall:</b> Rotations-Schaltungen (AES, ChaCha) leben genau davon.</p>`
-            : `<p>Rotation = Verschiebung ohne Verlust: die links rausfallenden ${k} Bit${k > 1 ? "s" : ""}
-            kommen rechts wieder an. ${wander}.</p>
+            : `<p>Rotation = Verschiebung ohne Verlust: ${k === 1 ? "das links rausfallende Bit kommt rechts wieder an" : `die links rausfallenden ${k} Bits kommen rechts wieder an`}. ${wander}.</p>
             <p><b>Sonderfall:</b> Rotations-Schaltungen (AES, ChaCha) leben genau davon.</p>`,
           schritte: [
             { text: rechts
-              ? `Um ${k} nach links ist dasselbe wie um ${r} nach rechts — die hinteren ${r} Bit${r > 1 ? "s" : ""} wandern nach vorn: ${wander}.`
-              : `Die vorderen ${k} Bit${k > 1 ? "s" : ""} wandern nach hinten: ${wander}.`, nr: 178 },
+              ? `Um ${k} nach links ist dasselbe wie um ${r} nach rechts — ${r === 1 ? "das hintere Bit wandert nach vorn" : `die hinteren ${r} Bits wandern nach vorn`}: ${wander}.`
+              : `${k === 1 ? "Das vordere Bit wandert nach hinten" : `Die vorderen ${k} Bits wandern nach hinten`}: ${wander}.`, nr: 178 },
             { text: `Probe: ${se} um ${rechts ? r : k} nach ${rechts ? "links" : "rechts"} → wieder ${s}.` },
             { text: `Ergebnis: ${se}` },
           ],

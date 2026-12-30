@@ -337,6 +337,21 @@ const PRUEF = (() => {
   }
 
   /* Schritt-Text prüfen: End-Nullen + alle =/≈/≡-Gleichungen. */
+  /* P1 (AUFTRAG 59): liest der Test einen richtigen Text falsch, wird
+     der Test verbessert — die Vierergruppen-Gleichungen von 170/171
+     („0001 + 0011 = 0100") las der Leser dezimal (12 ≠ 100). Regel:
+     besteht eine Klausel nur aus 0/1-Ziffern, „+ − × · / :" und "=", und
+     beginnt mindestens eine Zahl mit 0, wird sie als Binärzahlen-Kette
+     gelesen (0001 → 1, 0011 → 3, 0100 → 4). */
+  function binUmschreiben(klausel) {
+    if (!/[01]/.test(klausel)) return null;
+    const zahlen = klausel.match(/\d+/g);
+    if (!zahlen || !zahlen.some((z) => /^0[01]+$/.test(z))) return null;
+    if (!zahlen.every((z) => /^[01]+$/.test(z))) return null;
+    if (/[^\d+\-×*·/:\s=]/.test(klausel)) return null;
+    return klausel.replace(/\d+/g, (z) => String(parseInt(z, 2)));
+  }
+
   function formelPruefen(text) {
     const fehler = [];
     const unlesbar = [];
@@ -350,12 +365,14 @@ const PRUEF = (() => {
         fehler.push(`End-Null "${mz[0]}" — Zahl so schreiben, wie man sie eintippt (dezi)`);
       }
     }
-    for (const klausel of formelKlauseln(normiert)) {
+    for (const kOrig of formelKlauseln(normiert)) {
+      const binKlausel = binUmschreiben(kOrig);
+      const klausel = binKlausel ?? kOrig;
+      const ort = (binKlausel ? kOrig : klausel).slice(0, 60);
       const tokens = formelTokens(klausel);
       for (let i = 0; i < tokens.length; i++) {
         const t = tokens[i];
         if (t.t !== "=" && t.t !== "≈" && t.t !== "≡") continue;
-        const ort = klausel.slice(0, 60);
         const links = walkRueckwaerts(tokens, i);
         const rechts = walkVorwaerts(tokens, i);
         if (links.stopp?.grund === "variabel" || rechts.stopp?.grund === "variabel") { variabel++; continue; }
@@ -575,6 +592,27 @@ const PRUEF = (() => {
     }
     const soll = BILD_OPS[op](a, b);
     if (Math.abs(soll - erg) > 1e-9) return `${feld}: ${a} ${op} ${b} = ${soll}, nicht ${erg}`;
+    /* P1: die Übertrags-/Leih-Zeile (uebertrag: Bit i = 1 heißt an Stelle
+       i kommt ein Übertrag an bzw. wird dort geliehen) rechnerisch nach:
+       Schulrechnung simulieren und die ankommenden Überträge vergleichen. */
+    if (bild.uebertrag != null) {
+      if (basis !== 2) return `${feld}: uebertrag nur bei basis 2`;
+      if (op !== "+" && op !== "−" && op !== "-") return `${feld}: uebertrag nur bei + oder −`;
+      if (!Number.isInteger(bild.uebertrag) || bild.uebertrag < 0) {
+        return `${feld}: uebertrag ist keine nichtnegative ganze Zahl`;
+      }
+      let c = 0, sollU = 0;
+      const st = Math.max(a.toString(2).length, b.toString(2).length, erg.toString(2).length);
+      for (let i = 0; i <= st; i++) {
+        c = op === "+"
+          ? ((((a >> i) & 1) + ((b >> i) & 1) + c) >= 2 ? 1 : 0)
+          : ((((a >> i) & 1) - c - ((b >> i) & 1)) < 0 ? 1 : 0);
+        if (c && i + 1 <= st) sollU |= (1 << (i + 1));
+      }
+      if (bild.uebertrag !== sollU) {
+        return `${feld}: uebertrag ${bild.uebertrag.toString(2)} stimmt nicht (${sollU.toString(2)})`;
+      }
+    }
     return null;
   }
 

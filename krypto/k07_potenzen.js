@@ -543,7 +543,10 @@ KRYPTO_KATS.push({
         const appr = +(a + d / (2 * a)).toFixed(2);
         const korr = d / (2 * a);
         const korrExakt = (1000 * d) % (2 * a) === 0; /* Korrektur exakt darstellbar (z. B. /40) → „=“ statt „≈“ */
-        const korrTxt = korrExakt ? dezi(korr) : deziFix(korr, 3);
+        /* P1 (Prüfer): 3/80 = 0,0375 gerundet 0,038 — toFixed allein
+           vertrauen nicht (der double liegt knapp darunter, toFixed(3)
+           gab 0,037); robust über ×1000 mit Abstand runden. */
+        const korrTxt = korrExakt ? dezi(korr) : dezi(Math.round(korr * 1000 + 1e-9) / 1000);
         const apprExakt = (100 * d) % (2 * a) === 0; /* Ergebnis kommt ohne Rundung aus */
         return {
           frage: `√${n} ≈ ? (Näherung über ${a}², auf 2 Nachkommastellen)`,

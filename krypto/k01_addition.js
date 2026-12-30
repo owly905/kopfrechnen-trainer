@@ -372,8 +372,17 @@ KRYPTO_KATS.push({
       gen(stufe) {
         const k = stufe <= 1 ? 2 : stufe === 2 ? 3 : 4;
         const stellen = stufe <= 1 ? 2 : k;
+        /* P1-Prüfer: die Schritte zeigen die Ziffern so, wie die Frage die
+           Zahl zeigt — End-Nullen weggetrimmt, nie aufgefüllt; endet die
+           Ergänzung selbst auf 0, wird das ausdrücklich gesagt. */
         let ziffern = "";
-        for (let i = 0; i < stellen; i++) ziffern += ri(0, 9);
+        do {
+          ziffern = "";
+          for (let i = 0; i < stellen; i++) ziffern += ri(0, 9);
+        } while (+ziffern === 0);
+        const z = ziffern.replace(/0+$/, "");
+        const komp = [...z].map((d) => String(9 - Number(d))).join("");
+        const kompWert = +("0." + komp);
         const b = Number("0." + ziffern);
         const antw = +(1 - b).toFixed(stellen);
         return {
@@ -387,8 +396,10 @@ KRYPTO_KATS.push({
             <p><b>Sonderfall:</b> Dieselbe Ergänzung brauchst du bei „1 − Wahrscheinlichkeit“
             (Technik 58) — dort heißt sie Gegenwahrscheinlichkeit.</p>`,
           schritte: [
-            { text: `Von ${dezi(+(b.toFixed(stellen)))} bis zur 1 fehlt ${dezi(antw)} — ergänze jede Ziffer auf 9 und die letzte auf 10.`, nr: 10 },
-            { text: `${dezi(+(b.toFixed(stellen)))} + ${dezi(antw)} = 1.` },
+            { text: `Regel: jede Ziffer auf 9 ergänzen, dann die letzte Stelle 1 dazu — die Ergänzung ist genau 1.`, nr: 10 },
+            { text: `9 minus jede Ziffer (${[...z].join(", ")}) — Ergänzungen: ${[...komp].join(", ")} — das ergibt ${dezi(kompWert)}${komp.endsWith("0") ? " (die Null am Ende schreibt man nicht)" : ""}.` },
+            { text: `Zur letzten Stelle 1 dazu: ${dezi(kompWert)} + ${dezi(1 / 10 ** z.length)} = ${dezi(antw)}.` },
+            { text: `Probe: ${dezi(+(b.toFixed(stellen)))} + ${dezi(antw)} = 1.` },
             { text: `Ergebnis: ${dezi(antw)}` },
           ],
         };

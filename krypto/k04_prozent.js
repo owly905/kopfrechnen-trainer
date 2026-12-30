@@ -329,40 +329,49 @@ KRYPTO_KATS.push({
     {
       nr: 62, titel: "Bedingte Wahrscheinlichkeit", prio: 3,
       gen(stufe) {
-        /* N3 (AUFTRAG 213): alles exakt, keine gerundeten Angaben — der
-           Quotient P(A|B) = pa/pb ist von vornherein ein gekürzter Bruch
-           gz/gn; gn ist 2,4,5,8,10,20 oder 25, also terminiert die
-           Dezimalzahl. pb = zPb/1000 und pa = zPa/1000 mit zPb = gn·k,
-           zPa = gz·k — beide exakte Dezimalzahlen in der frage, der Weg
-           ist 0,12 / 0,3 = 120/300 = 2/5 = 0,4. Die Stufen unterscheiden
-           gn und pb: leicht einstellig (0,2–0,5), normal zweistellig,
-           schwer dreistellig (0,125-Körnung bei gn 8). */
-        let gn, gz, k;
+        /* P1 (AUFTRAG P1.3): Kürzen nur in kleinen Schritten — je Kürzen
+           ein eigener Schritt mit 2, 3, 5 oder 10. Der Wertraum entsteht
+           rückwärts: gz/gn ist schon gekürzt; die Aufgabe entsteht, indem
+           man Zähler und Nenner nacheinander mit Faktoren 2/3/5/10
+           multipliziert (F = Produkt der Kette fk). Ein gemeinsamer
+           Großfaktor wie 19 kann so nicht mehr entstehen. pa = zPa/1000
+           und pb = zPb/1000 bleiben exakte Dezimalzahlen mit höchstens 3
+           Nachkommastellen; gn ∈ {2,4,5,8,10,20,25} terminiert. */
+        let gn, gz, fk;
         if (stufe <= 1) {
           gn = wahle([2, 5]);
           gz = gn === 2 ? 1 : ri(1, 4);
-          k = gn === 2 ? wahle([100, 150, 200]) : wahle([40, 60, 80, 100]);
+          fk = gn === 2
+            ? wahle([[2, 5, 10], [3, 5, 10], [5, 5, 10]])
+            : wahle([[3, 10], [2, 5, 10], [2, 5, 5]]);
         } else if (stufe === 2) {
           gn = wahle([4, 10, 20]);
           do { gz = ri(1, gn - 1); } while (kuerze(gz, gn)[0] !== gz);
-          k = gn === 4 ? wahle([30, 35, 40, 45, 55, 60, 65, 70, 80, 85, 90, 110, 115, 120])
-            : gn === 10 ? ri(15, 49)
-            : ri(7, 24);
-          if (gn !== 4 && k % 10 === 0) k--;   /* zPb nicht durch 100 teilbar (wäre einstelliges pb) */
+          fk = gn === 4 ? wahle([[3, 10], [2, 5, 5], [2, 3, 10], [2, 5, 10]])
+            : gn === 10 ? wahle([[3, 5], [5, 5], [2, 5, 5]])
+            : wahle([[2, 2, 3], [2, 3, 3]]);
         } else {
           gn = wahle([8, 25]);
           do { gz = ri(1, gn - 1); } while (kuerze(gz, gn)[0] !== gz);
-          if (gn === 8) { do { k = ri(13, 62); } while (k % 5 === 0); }
-          else { k = wahle([5, 7, 9, 11, 13, 15, 17, 19]); }
+          fk = gn === 8 ? wahle([[3, 5], [3, 10], [2, 3, 10]])
+            : wahle([[3, 3], [3, 5], [2, 3, 3]]);
         }
-        const zPb = gn * k, zPa = gz * k;
+        const F = fk.reduce((a, b) => a * b, 1);
+        const zPa = gz * F, zPb = gn * F;
         const pb = zPb / 1000, pa = zPa / 1000;
         const antw = gz / gn;
-        const gek = zPa !== gz;
+        /* Kürzen rückwärts durch dieselben kleinen Faktoren — je Kürzen ein Schritt. */
+        let z = zPa, nn = zPb;
+        const kuerzSchritte = [];
+        for (let i = fk.length - 1; i >= 0; i--) {
+          const vz = z, vn = nn;
+          z = vz / fk[i]; nn = vn / fk[i];
+          kuerzSchritte.push({ text: `${vz} / ${vn} — beide durch ${fk[i]} geteilt: ${z} / ${nn}.` });
+        }
         const schritte = [
           { text: `Unter den B-Fällen: P(A ∩ B) ist ${dezi(pa)}, P(B) ist ${dezi(pb)} — Anteil bilden.`, nr: 62 },
           { text: `${dezi(pa)} / ${dezi(pb)} = ${zPa} / ${zPb} — beide × 1000.` },
-          ...(gek ? [{ text: `${zPa} / ${zPb} = ${gz} / ${gn} — beide durch ${k} geteilt.` }] : []),
+          ...kuerzSchritte,
           { text: `${gz} / ${gn} = ${dezi(antw)}.` },
           { text: `Ergebnis: ${dezi(antw)}` },
         ];
@@ -437,26 +446,32 @@ KRYPTO_KATS.push({
     {
       nr: 64, titel: "Natürliche Häufigkeiten", prio: 3,
       gen(stufe) {
-        /* N5 (AUFTRAG 227): Stufen unterscheiden sich — „leicht" kleine
-           Fallzahlen und grobe Prozentsätze, „normal" 20.000 Fälle,
-           „schwer" 100.000 mit der größten Spanne. 10 % direkt als
-           Zehntel, nicht als Zehnfaches von 1 %. */
-        const N = stufe <= 1 ? wahle([200, 2000]) : stufe === 2 ? 20000 : 100000;
-        const proz = stufe <= 1 ? wahle([1, 5, 10, 20])
-          : stufe === 2 ? wahle([0.5, 1, 2, 5, 10, 25])
-          : wahle([0.5, 1, 2, 5, 10, 20, 25, 50]);
+        /* P1 (AUFTRAG P1.4): statt Wildwuchs nur noch 6 bis 8 Aufgaben-
+           Muster je Stufe. Ein Muster ist ein Prozentsatz aus
+           {3 %, 7 %, 0,5 %, 25 %} mit einer kleinen Liste glatter
+           Grundzahlen (ganze Tausender wie 3000 oder 45000); so bleiben
+           über die drei Stufen wieder mindestens 25 verschiedene Fragen.
+           25 % wird als Viertel gerechnet (durch 4), 0,5 % als halbes
+           1 %, 3 % und 7 % als Vielfache von 1 %. */
+        const muster = stufe <= 1
+          ? [[3, [3000, 6000]], [7, [3000, 9000]], [25, [3000, 6000]], [0.5, [3000, 6000]], [3, [9000]], [25, [9000]], [7, [6000]]]
+          : stufe === 2
+            ? [[3, [12000, 45000]], [7, [12000, 24000]], [25, [12000, 45000]], [0.5, [12000, 45000]], [3, [24000]], [25, [24000]], [7, [45000]]]
+            : [[3, [15000, 30000]], [7, [15000, 30000]], [25, [15000, 30000]], [0.5, [15000, 30000]], [3, [60000]], [25, [60000]], [7, [60000]], [0.5, [60000]]];
+        const [proz, Ns] = wahle(muster);
+        const N = wahle(Ns);
         const antw = Math.round(N * proz / 100);
-        const schritte = [
-          { text: `Erst 1 % von ${N} bilden: ${N} / 100 = ${N / 100}.`, nr: 64 },
-        ];
-        if (proz === 10) {
-          schritte.push({ text: `10 % direkt als Zehntel: ${N} / 10 = ${antw}.` });
-        } else if (proz === 0.5) {
-          schritte.push({ text: `0,5 % ist die Hälfte von 1 %: ${N / 100} / 2 = ${antw}.` });
-        } else if (proz === 1) {
-          schritte.push({ text: `Das ist schon 1 % — fertig.` });
+        const schritte = [];
+        if (proz === 25) {
+          schritte.push({ text: `25 % — ein Viertel: ${N} durch 4 teilen.`, nr: 64 });
+          schritte.push({ text: `${N} / 4 = ${antw}.` });
         } else {
-          schritte.push({ text: `${deziFix(proz, 0)} % ist das ${proz}-Fache von 1 %: ${N / 100} × ${proz} = ${antw}.` });
+          schritte.push({ text: `Erst 1 % von ${N} bilden: ${N} / 100 = ${N / 100}.`, nr: 64 });
+          if (proz === 0.5) {
+            schritte.push({ text: `0,5 % ist die Hälfte von 1 %: ${N / 100} / 2 = ${antw}.` });
+          } else {
+            schritte.push({ text: `${deziFix(proz, 0)} % ist das ${proz}-Fache von 1 %: ${N / 100} × ${proz} = ${antw}.` });
+          }
         }
         schritte.push({ text: `Ergebnis: ${antw}` });
         const weg = schritte.map((s) => s.text).join(" ");
@@ -471,8 +486,8 @@ KRYPTO_KATS.push({
         };
       },
       html: `<p>Prozente in absolute Fallzahlen übersetzen — Größenordnung statt Bruchteil sehen.</p>
-        <p><b>Beispiel:</b> 0,5 % von 20.000 = 100.</p>
-        <p><b>Sonderfall:</b> Erst 1 % oder 10 % bilden, dann vervielfachen.</p>`,
+        <p><b>Beispiel:</b> 0,5 % von 45000 = 225.</p>
+        <p><b>Sonderfall:</b> Erst 1 % bilden, dann vervielfachen; 25 % als Viertel (durch 4).</p>`,
     },
     {
       nr: 65, titel: "Odds in Wahrscheinlichkeit", prio: 2,
@@ -595,28 +610,50 @@ KRYPTO_KATS.push({
     {
       nr: 69, titel: "Erwartungswert", prio: 3,
       gen(stufe) {
-        const n = stufe <= 2 ? ri(10, 200) : ri(201, 2000);
-        const p = +(ri(1, 30) / 100).toFixed(2);
-        const pz = Math.round(p * 100);
-        const antw = +(n * p).toFixed(2);
-        /* N3 (AUFTRAG 212): das Produkt zerlegen, damit es im Kopf geht —
+        /* P1 (AUFTRAG P1.5): auf „schwer" war 1853 × 26 zu groß. Jetzt
+           entweder glatte Grundzahl (Hunderter wie 1200, 1500, 2400 —
+           der Weg teilt erst durch 100 und multipliziert klein) oder
+           einstellige Erfolgswahrscheinlichkeit (0,01 bis 0,09).
+           N3 (AUFTRAG 212): das Produkt zerlegen, damit es im Kopf geht —
            Zehneranteil plus Einerrest des ungerundeten Faktors; ist der
            kleine Faktor ein Zehnfaches, erst darauf, dann ×10. */
+        let n, p;
+        if (stufe <= 2) {
+          n = ri(10, 200);
+          p = +(ri(1, 30) / 100).toFixed(2);
+        } else if (Math.random() < 0.5) {
+          n = 100 * wahle([12, 15, 18, 24, 30, 36, 45]);
+          p = +(ri(1, 30) / 100).toFixed(2);
+        } else {
+          n = ri(201, 2000);
+          p = +(ri(1, 9) / 100).toFixed(2);
+        }
+        const pz = Math.round(p * 100);
+        const antw = +(n * p).toFixed(2);
         let zerlegt;
-        if (pz >= 10 && pz % 10 !== 0) {
+        if (n > 200 && n % 100 === 0) {
+          zerlegt = `${n} / 100 = ${n / 100}, dann ${n / 100} × ${pz} = ${(n / 100) * pz}`;
+        } else if (pz >= 10 && pz % 10 !== 0) {
           const a = Math.floor(pz / 10) * 10, b = pz - a;
           zerlegt = `${n} × ${pz} = ${n} × ${a} + ${n} × ${b} = ${n * a} + ${n * b} = ${n * pz}`;
         } else if (pz >= 10) {
-          zerlegt = `${n} × ${pz} = ${n} × ${pz / 10} × 10 = ${n * (pz / 10)} × 10 = ${n * pz}`;
-        } else if (n % 10 !== 0) {
+          /* P1-Prüfer: bei pz = 10 ist „× 1 × 10" eine leere Umformung —
+             dann direkt rechnen. */
+          zerlegt = pz === 10
+            ? `${n} × 10 = ${n * pz}`
+            : `${n} × ${pz} = ${n} × ${pz / 10} × 10 = ${n * (pz / 10)} × 10 = ${n * pz}`;
+        } else if (n % 10 !== 0 && pz !== 1) {
           const a = Math.floor(n / 10) * 10, b = n - a;
           zerlegt = `${n} × ${pz} = ${a} × ${pz} + ${b} × ${pz} = ${a * pz} + ${b * pz} = ${n * pz}`;
         } else {
           zerlegt = `${n} × ${pz} = ${n * pz}`;
         }
+        const glatt = n > 200 && n % 100 === 0;
         const schritte = [
           { text: `Erfolgsw'keit ${pz}/100, ${n} Versuche — Erwartungswert: Versuche mal Wahrscheinlichkeit.`, nr: 69 },
-          { text: `${zerlegt} — durch 100 ergibt das ${dezi(antw)} Erfolge im Mittel.` },
+          ...(glatt
+            ? [{ text: `${zerlegt} — das sind ${dezi(antw)} Erfolge im Mittel.` }]
+            : [{ text: `${zerlegt} — durch 100 ergibt das ${dezi(antw)} Erfolge im Mittel.` }]),
           { text: `Ergebnis: ${dezi(antw)}` },
         ];
         const weg = schritte.map((s) => s.text).join(" ");
@@ -711,13 +748,18 @@ KRYPTO_KATS.push({
       gen(stufe) {
         /* N3 (AUFTRAG 210): nur Zweierpotenzen — q = 2^m Zufallswerte aus
            2^b Werten, Paare ungefähr q²/2 = 2^(2m−1), Wahrscheinlichkeit
-           ungefähr 2^(2m−1)/2^b = 1/2^d mit d = b − 2m + 1 ≤ 10 (Bruch
-           bis 1/1024). Gefragt wird d oder der Bruch 1/2^d. Alles bleibt
-           im Kopf: m + m, halbieren zieht 1 ab, b − (2m − 1), 2^d bis
-           1024. „leicht" mit kleinen Bitzahlen, 23 Personen/365 Tage
-           bleibt Beispiel in der Erklärung. */
-        const b = wahle(stufe <= 1 ? [8, 10, 12] : stufe === 2 ? [16, 20, 24] : [32, 64]);
-        const m = ri(Math.max(2, Math.ceil((b - 9) / 2)), Math.floor(b / 2));
+           ungefähr 2^(2m−1)/2^b = 1/2^d. P1 (AUFTRAG P1.6): nur ab 1/8
+           fragen, also 3 ≤ d = b − 2m + 1 ≤ 10 (Bruch zwischen 1/8 und
+           1/1024) — bei 1/2 oder 1/4 ist die Näherung schlecht. Gefragt
+           wird d oder der Bruch 1/2^d. Alles bleibt im Kopf: m + m,
+           halbieren zieht 1 ab, b − (2m − 1), 2^d bis 1024. „leicht" mit
+           kleinen Bitzahlen, 23 Personen/365 Tage bleibt Beispiel in der
+           Erklärung. */
+        /* P1-Prüfer: m ≥ 4 (q ≥ 16) — bei q = 4 zählt q²/2 = 8 Paare, wo
+           nur 6 existieren (+34 %); ab q = 16 liegt die Überschätzung
+           bei höchstens +7 %, auf S1 deshalb Bitzahlen ab 10. */
+        const b = wahle(stufe <= 1 ? [10, 12, 14, 16] : stufe === 2 ? [16, 20, 24] : [32, 64]);
+        const m = ri(Math.max(4, Math.ceil((b - 9) / 2)), Math.floor((b - 2) / 2));
         const d = b - 2 * m + 1;
         const alsBruch = Math.random() < 0.5;
         const schritte = [
@@ -737,11 +779,13 @@ KRYPTO_KATS.push({
           format: alsBruch ? "frac" : "int",
           weg,
           html: `<p>${weg}</p>
+            <p><b>Hinweis:</b> Die Paare-Näherung ist nur für kleine Wahrscheinlichkeiten gut — ab etwa 1/8 abwärts. Bei 1/2 oder 1/4 weicht sie deutlich ab.</p>
             <p><b>Sonderfall:</b> Faustregel: bei ≈ 2^(b/2) Ziehungen wird die Kollision wahrscheinlich (Technik 247).</p>`,
           schritte,
         };
       },
       html: `<p>Kollisionen: P ≈ q(q−1)/(2N) — Paare, nicht Versuche, zählen.</p>
+        <p><b>Hinweis:</b> Die Näherung ist nur für kleine Wahrscheinlichkeiten gut — ab etwa 1/8 abwärts; bei 1/2 oder 1/4 weicht sie deutlich ab.</p>
         <p><b>Beispiel:</b> q = 2^4 Werte aus 8 Bit: 4 + 4 = 8, halbiert 7 — P ungefähr 1/2^7 = 1/128.</p>
         <p><b>Sonderfall:</b> 23 Personen in einem Raum — zwei mit gleichem Geburtstag liegen schon über 50 %.
         Bei q ≈ √(2N) liegt P bei ~50 % — deshalb Halbe-Bit-Regel für Hash-Kollisionen.</p>`,
