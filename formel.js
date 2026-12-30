@@ -28,14 +28,33 @@
     return null;
   }
 
-  /* Zeichen, die zu einem Formel-Kandidaten gehören dürfen (inkl.
-     Variablen-Buchstaben und Freizeichen DAZWISCHEN); deutsche Wörter
-     werden im Zerleger herausgeschnitten. */
-  const MATH_ZEICHEN = /[0-9A-Za-zφψ?+\-−×·÷*/=<>()[\]{}^_%,²³⁰¹⁴⁵⁶⁷⁸⁹⁻₀₁₂₃₄₅₆₇₈₉√∛≡⌈⌉⌊⌋≤≥≠≈⇔⇒∩∪⊕⊗¬∈∤±∓…]/;
+  /* ---------- Tokenizer (Paket L6) ---------- */
+
+  /* Text wird erst in Zeichen-Gruppen geteilt: Wörter (Umlaute und ß
+     gehören dazu), Zahlen (auch 20.000 und 6,84), Hoch/Tief-Zeichen,
+     Rechenzeichen, Klammern, Satzzeichen, Freizeichen. Aus den Gruppen
+     baut teile() die Formeln — Wörter und Satzzeichen beenden sie. */
+  const TOKEN = /(\s+)|([\p{L}]+)|(\d+(?:\.\d{3})*(?:,\d+)?)|([²³⁰¹⁴⁵⁶⁷⁸⁹⁻₀₁₂₃₄₅₆₇₈₉])|([+−×·÷*/=<>≤≥≠≈≡⇔⇒∩∪⊕⊗¬∈∤±∓^_√∛⌈⌉⌊⌋→%…|])|([()[\]{}])|([.,;:!?„“«»"'"–—§°])|([\s\S])/gu;
+
+  function tokenisiere(text) {
+    const tokens = [];
+    for (const m of text.matchAll(TOKEN)) {
+      const typ = m[1] !== undefined ? "space"
+        : m[2] !== undefined ? "wort"
+        : m[3] !== undefined ? "zahl"
+        : m[4] !== undefined ? "hochtief"
+        : m[5] !== undefined ? "math"
+        : m[6] !== undefined ? "klammer"
+        : m[7] !== undefined ? "punkt" : "sonst";
+      tokens.push({ typ, text: m[0] });
+    }
+    return tokens;
+  }
 
   /* Wörter, die IN Formeln erlaubt sind; alles andere mit 2+ Buchstaben
      trennt den Kandidaten (deutscher Satz bleibt Satz). */
-  const MATH_WOERTER = new Set(["mod", "ggT", "kgV", "log", "lim", "max", "min", "ord"]);
+  const MATH_WOERTER = new Set(["mod", "ggT", "kgV", "log", "lim", "max", "min", "ord", "GF", "Grad",
+    "AND", "OR", "NOT", "XOR"]);
 
   /* Sonderzeichen → LaTeX-Befehle (in Formeln). */
   const ZEICHEN = {
@@ -46,6 +65,8 @@
     "¬": "\\neg ", "∈": "\\in ", "∤": "\\nmid ", "±": "\\pm ",
     "∓": "\\mp ", "⌈": "\\lceil ", "⌉": "\\rceil ",
     "⌊": "\\lfloor ", "⌋": "\\rfloor ", "φ": "\\varphi ", "ψ": "\\psi ",
+    "→": "\\to ", "|": "\\mid ",
+    "<": "\\lt ", ">": "\\gt ",
   };
 
   /* Unicode-Hoch- und Tiefstellung → Basiszeichen. */
@@ -56,8 +77,10 @@
 
   /* ---------- Zerleger: Text → Stücke ---------- */
 
-  /* Ein Stück: { formel: true/false, text: Stücktext }. Prosa-Stücke
-     behalten ihre originalen Leerzeichen; Formel-Stücke sind getrimmt. */
+  /* Ein Stück: { formel: true/false, text, plan? }. Prosa-Stücke
+     behalten ihre originalen Leerzeichen; Formel-Stücke haben keine
+     Freizeichen am Rand (die gehören zum Satz). plan ist die Bruch-
+     Analyse des Stücks (nur bei Formel-Stücken). */
 
   function balanz(st, i) {
     /* findet die schließende Klammer für st[i]; liefert {ende} oder null */
@@ -70,126 +93,385 @@
     return null;
   }
 
-  /* Läufe an deutschen Wörtern (2+ Buchstaben, nicht in MATH_WOERTER)
-     trennen; das Wort selbst bleibt als eigenes Prosa-Stück erhalten.
-     Ausnahme: 2-buchstabige Kleinbuchstaben-Wörter IN Klammergruppen
-     sind Variablen (np) und bleiben in der Gruppe — nur wenn direkt
-     ")" folgt (im Lauf oder `nach`, dem ersten Zeichen nach dem Lauf). */
-  function laufZerlegen(lauf, stuecke, nach) {
-    let start = 0, i = 0, tiefe = 0;
-    const n = lauf.length;
-    while (i < n) {
-      if (lauf[i] === "(" || lauf[i] === "[") { tiefe++; i++; continue; }
-      if (lauf[i] === ")" || lauf[i] === "]") { if (tiefe > 0) tiefe--; i++; continue; }
-      const m = /^[A-Za-z]+/.exec(lauf.slice(i));
-      if (!m) { i++; continue; }
-      const wort = m[0];
-      const erlaubt = wort.length === 1 || MATH_WOERTER.has(wort) ||
-        (wort.length === 2 && /^[a-z]{2}$/.test(wort) && tiefe > 0 &&
-         (lauf[i + 2] === ")" ||
-          (lauf[i + 2] === undefined && (nach === ")" || nach === undefined))));
-      if (!erlaubt) {
-        if (i > start) stuecke.push(lauf.slice(start, i));
-        stuecke.push(wort);
-        start = i + wort.length;
+  /* Rechen-/Vergleichszeichen, die einen Bruch-Operanden beenden
+     (Multiplikation ·× bindet, alles andere trennt). */
+  const LEVEL1 = new Set(["+", "−", "=", "<", ">", "≤", "≥", "≠", "≈",
+    "≡", "⇒", "⇔", "→", "∩", "∪", "⊕", "⊗", "¬", "∈", "∤", "±", "∓",
+    "%", "…", "|"]);
+
+  /* Token, die innerhalb eines Bruch-Operanden weiterlaufen dürfen. */
+  function operandToken(t) {
+    if (t.typ === "zahl" || t.typ === "hochtief") return true;
+    if (t.typ === "punkt") return t.text === "?";   /* 1/? — Unbekannter */
+    if (t.typ === "wort") return t.text.length === 1 || MATH_WOERTER.has(t.text);
+    if (t.typ === "math") return !LEVEL1.has(t.text);
+    return false;
+  }
+
+  /* Bruch-Plan: Zähler/Nenner für den „/" an Lauf-Position si (L6 R3/R4).
+     Liefert {ls, le, rs, re} (Zeichenpositionen im Lauf) oder null, wenn
+     kein echter Bruch vorliegt: Kette (3/9/11, 00/25/50/75), Hoch-/Tief-
+     Zeichen in den Operanden (F₃/F₅), leerer Operand. */
+  function bruchOperanden(tokens, base, laufLaenge, si, von, match, plan) {
+    const L = laufLaenge;
+    const at = (k) => tokens[base + k];
+    const klammerAuf = (t) => t.typ === "klammer" && "([{".includes(t.text);
+    const klammerZu = (t) => t.typ === "klammer" && ")]}".includes(t.text);
+    /* Gehört Token j schon zu einem GEFUNDENEN Bruch? (6/18 × 15/8: der
+       Zähler des zweiten „/" darf nicht durch das × in die 18 laufen.) */
+    const ueberlappt = (j) => {
+      if (!plan || plan.size === 0 || j < 0 || j >= L) return false;
+      const a = von[j], b = von[j + 1];
+      for (const pl of plan.values()) {
+        if (a < pl.re && b > pl.ls) return true;
       }
-      i += wort.length;
+      return false;
+    };
+    /* Zähler: rückwärts bis Operator-/Rand-Grenze; eine „)“ öffnet
+       rückwärts ihre ganze Gruppe (P(A∩B) / P(B) → Zähler P(A∩B)). */
+    let j = si - 1;
+    let gruppeEnde = -1;
+    while (j >= 0) {
+      const t = at(j);
+      if (t.typ === "space") { j--; continue; }
+      if (klammerZu(t)) {
+        const m = match[base + j];
+        if (m >= base && m - base < L) {
+          if (gruppeEnde < 0) gruppeEnde = j;
+          j = m - base;
+          continue;
+        }
+      }
+      break;
     }
-    if (start < n) stuecke.push(lauf.slice(start));
-  }
-
-  /* Math-Zeichen mit Blick auf das nächste Zeichen: ein ASCII-Buchstabe,
-     dem ein deutscher Umlaut/ß folgt, gehört zu einem deutschen Wort
-     (z. B. „(Näherung") und darf KEINEN Formel-Lauf starten/strecken. */
-  function mathZeichen(c, naechster) {
-    if (!MATH_ZEICHEN.test(c)) return false;
-    if (/[A-Za-z]/.test(c) && /[ÄÖÜäöüß]/.test(naechster || "")) return false;
-    return true;
-  }
-
-  function zerlege(text) {
-    const stuecke = [];
-    const n = text.length;
-    let i = 0;
-    while (i < n) {
-      if (mathZeichen(text[i], text[i + 1])) {
-        let j = i, letzterMath = i;
-        while (j < n) {
-          const c = text[j];
-          if (mathZeichen(c, text[j + 1])) { j++; letzterMath = j; continue; }
-          if (c === " " && j + 1 < n && mathZeichen(text[j + 1], text[j + 2])) {
-            j += 2; letzterMath = j; continue;
+    if (j < 0) return null;
+    if (!operandToken(at(j)) && !klammerAuf(at(j))) return null;
+    let ls, le;
+    if (gruppeEnde >= 0) { ls = j; le = gruppeEnde + 1; }
+    else { ls = j; le = j + 1; }
+    for (;;) {
+      const t = ls > 0 ? at(ls - 1) : null;
+      if (!t) break;
+      if (t.typ === "space") {
+        let k = ls - 2;
+        while (k >= 0 && at(k).typ === "space") k--;
+        if (k >= 0 && operandToken(at(k)) && !ueberlappt(k)) { ls = k + 1; continue; }
+        break;
+      }
+      if (t.typ === "math" && t.text === "/") break;
+      if (operandToken(t)) {
+        if (ueberlappt(ls - 1)) break;
+        /* Malzeichen: dahinter darf kein anderer Bruch-Operand stehen,
+           sonst würde 6/18 × 15/8 den Zähler „× 18" bekommen. */
+        if (t.text === "·" || t.text === "×") {
+          let q = ls - 2;
+          while (q >= 0 && at(q).typ === "space") q--;
+          if (q >= 0 && ueberlappt(q)) {
+            /* Zähler beginnt erst hinter dem Malzeichen (ohne Leerraum) —
+               sonst stand die Ziffer doppelt: \times 15\dfrac{15}{8}. */
+            let r = ls;
+            while (r < L && at(r).typ === "space") r++;
+            ls = r;
+            break;
           }
+        }
+        ls--; continue;
+      }
+      if (klammerZu(t)) {
+        const m = match[base + ls - 1];
+        if (m >= base && m - base < L) { ls = m - base; continue; }
+        break;
+      }
+      break;
+    }
+    /* Nenner: vorwärts; „(“ nimmt ihre ganze Gruppe. */
+    let rj = si + 1;
+    while (rj < L && at(rj).typ === "space") rj++;
+    if (rj < L && at(rj).typ === "math" && at(rj).text === "−" && rj + 1 < L &&
+        (operandToken(at(rj + 1)) || klammerAuf(at(rj + 1)))) rj++;
+    if (rj >= L) return null;
+    let rs, re;
+    if (klammerAuf(at(rj))) {
+      const m = match[base + rj];
+      if (!(m >= base && m - base < L)) return null;
+      rs = rj; re = m - base + 1;
+    } else if (!operandToken(at(rj))) {
+      return null;
+    } else {
+      rs = rj; re = rs + 1;
+      for (;;) {
+        const t = re < L ? at(re) : null;
+        if (!t) break;
+        if (t.typ === "space") {
+          let k = re + 1;
+          while (k < L && at(k).typ === "space") k++;
+          if (k < L && operandToken(at(k))) { re = k; continue; }
           break;
         }
-        laufZerlegen(text.slice(i, letzterMath), stuecke, text[letzterMath]);
-        i = letzterMath;
-      } else {
-        let j = i;
-        while (j < n && !mathZeichen(text[j], text[j + 1])) j++;
-        stuecke.push(text.slice(i, j));
-        i = j;
+        if (t.typ === "math" && t.text === "/") break;
+        if (t.typ === "math" && (t.text === "·" || t.text === "×")) break;
+        if (operandToken(t)) { re++; continue; }
+        if (klammerAuf(t)) {
+          const m = match[base + re];
+          if (m >= base && m - base < L) { re = m - base + 1; continue; }
+          break;
+        }
+        break;
       }
     }
-    return stuecke
-      .filter((st) => st !== "")
-      .flatMap((st) => {
-        /* Satz-Fragezeichen am Stück-Ende gehört zum Satz — außer es
-           ist Exponent-Platzhalter (x^?) */
-        let teile;
-        if (/\?$/.test(st) && !/\^$/.test(st.slice(0, -1))) {
-          const kopf = st.slice(0, -1);
-          teile = [];
-          if (kopf.trim() !== "") teile.push(kopf);
-          teile.push("?");
-        } else {
-          teile = [st];
-        }
-        /* Eine öffnende Klammer am Stück-Ende gehört zum nachfolgenden
-           deutschen Satz („(Näherung") — nicht in die Formel ziehen. */
-        const letzte = teile.length - 1;
-        const getr = teile[letzte].trimEnd();
-        if (getr.endsWith("(")) {
-          const kopf = getr.slice(0, -1);
-          const neu = [];
-          if (kopf.trim() !== "") neu.push(kopf);
-          neu.push("(");
-          teile.splice(letzte, 1, ...neu);
-        }
-        return teile;
-      })
-      .map((st) => {
-        const getrimmt = st.replace(/\s+/g, " ").trim();
-        if (getrimmt === "") return { formel: false, text: st };
-        return { formel: hatMarker(getrimmt), text: st };
-      });
+    /* Kette? Rechter Operand endet direkt vor dem nächsten „/" oder der
+       Zähler beginnt direkt nach einem. */
+    if (re < L && at(re).typ === "math" && at(re).text === "/") return null;
+    if (ls > 0 && at(ls - 1).typ === "math" && at(ls - 1).text === "/") return null;
+    /* Verweise wie F₃/F₅ bleiben Text (R4): BEIDE Operanden sind genau
+       ein Buchstabe mit Hoch-/Tief-Zeichen dahinter. Echte Größen wie
+       (2²·3·7)/(2·3²·7) oder d²/(8a³) bleiben Brüche. */
+    const verweisOperand = (a, b) => {
+      if (b - a < 2) return false;
+      if (!(at(a).typ === "wort" && at(a).text.length === 1)) return false;
+      for (let k = a + 1; k < b; k++) if (at(k).typ !== "hochtief") return false;
+      return true;
+    };
+    if (verweisOperand(ls, le) && verweisOperand(rs, re)) return null;
+    return { ls: von[ls], le: von[le], rs: von[rs], re: von[re] };
   }
 
-  /* Hat das Stück einen Grund, Formel zu werden? */
-  function hatMarker(st) {
-    if (/[\^_]/.test(st)) return true;                       /* 2^10, F_2^3 */
-    if (/[²³⁰¹⁴⁵⁶⁷⁸⁹⁻]/.test(st)) return true;               /* x², 7⁻¹ */
-    if (/[₀₁₂₃₄₅₆₇₈₉]/.test(st)) return true;               /* 1011₂ */
-    if (/[√∛≡⌈⌉⌊⌋≤≥≠≈⇔⇒∩∪⊕⊗¬∈∤±∓·]/.test(st)) return true;  /* Wurzel, Rest, Operatoren */
-    if (/\bmod\b/.test(st)) return true;                     /* 17 mod 5 */
-    if (/\d\s*%/.test(st)) return true;                      /* 15 % */
-    if (/\d,\d/.test(st)) return true;                       /* 6,84 (Komma direkt zwischen Ziffern) */
-    if (/\d\s*\/\s*[\d(]/.test(st) || /[)]\s*\/\s*[\dA-Za-z(]/.test(st)) return true; /* 15/35, (a − b)/2 */
-    if (/[A-Za-z]\(/.test(st) && /φ|ψ|ggT|kgV|log/.test(st)) return true; /* φ(26), ggT(12, 18) */
+  /* Hat der Lauf einen Grund, Formel zu werden? (L6 R2: jede Folge mit
+     Rechen- oder Vergleichszeichen; dazu Hoch-/Tiefstellung, Wurzeln,
+     mod, %, Dezimalzahlen, echte Brüche, Funktionen, Indizes, →). */
+  function laufMarker(t, erzwingen, hatSlash, alleBruch) {
+    const s = t.trim();
+    if (s === "") return false;
+    if (hatSlash) return alleBruch;   /* „/" nur als echter Bruch (R4) */
+    if (erzwingen && /[\d\p{L}]/u.test(s)) return true;
+    if (/[\^_]/.test(s)) return true;
+    if (/[²³⁰¹⁴⁵⁶⁷⁸⁹⁻₀₁₂₃₄₅₆₇₈₉]/.test(s)) return true;
+    if (/[√∛≡⌈⌉⌊⌋≤≥≠≈⇔⇒∩∪⊕⊗¬∈∤±∓·×÷|+−=<>]/.test(s)) return true;
+    if (/→/.test(s)) return true;
+    if (/\bmod\b/.test(s)) return true;
+    if (/\d\s*%/.test(s)) return true;
+    if (/\d,\d/.test(s)) return true;
+    if (/[A-Za-z]\(/.test(s)) return true;    /* φ(, ggT(, P( … */
+    if (/[A-Za-z]\d/.test(s)) return true;    /* r1, m2 (R9) */
     return false;
+  }
+
+  function zerlege(text, erzwingen) {
+    const tokens = tokenisiere(text);
+    const n = tokens.length;
+    const stuecke = [];
+
+    /* Klammer-Spiegel: match[i] = Token-Index der Gegenklammer oder -1 */
+    const match = new Array(n).fill(-1);
+    const stapel = [];
+    for (let i = 0; i < n; i++) {
+      if (tokens[i].typ !== "klammer") continue;
+      if ("([{".includes(tokens[i].text)) stapel.push(i);
+      else {
+        const j = stapel[stapel.length - 1];
+        if (j !== undefined &&
+            "([{".indexOf(tokens[j].text) === ")]}".indexOf(tokens[i].text)) {
+          match[j] = i; match[i] = j; stapel.pop();
+        }
+      }
+    }
+
+    /* Tiefe der offenen Klammern vor jedem Token (für , ; als Argument-
+       Trenner innerhalb von Klammergruppen). */
+    const tiefeVor = new Array(n).fill(0);
+    { let t0 = 0;
+      for (let i = 0; i < n; i++) {
+        tiefeVor[i] = t0;
+        const tx = tokens[i].typ === "klammer" ? tokens[i].text : null;
+        if (tx === "(" || tx === "[" || tx === "{") t0++;
+        else if ((tx === ")" || tx === "]" || tx === "}") && t0 > 0) t0--;
+      }
+    }
+
+    /* cf: darf das Token Teil einer Formel sein? */
+    const cf = new Array(n).fill(false);
+    for (let i = 0; i < n; i++) {
+      const t = tokens[i];
+      if (t.typ === "zahl" || t.typ === "hochtief") cf[i] = true;
+      else if (t.typ === "math") cf[i] = t.text !== "→";
+      else if (t.typ === "wort") {
+        cf[i] = t.text.length === 1 || MATH_WOERTER.has(t.text) ||
+          /^[A-F]{2}$/.test(t.text) ||   /* Hex-Ketten wie EA, FF, BB */
+          (t.text.length === 2 && /^[a-z]{2}$/.test(t.text) && tiefeVor[i] > 0 &&
+           tokens[i + 1] !== undefined && tokens[i + 1].typ === "klammer" &&
+           tokens[i + 1].text === ")");
+      } else if (t.typ === "punkt") {
+        if ((t.text === "," || t.text === ";") && tiefeVor[i] > 0) cf[i] = true;
+        else if (t.text === "?") {
+          let p = i - 1;
+          while (p >= 0 && tokens[p].typ === "space") p--;
+          if (p >= 0 && tokens[p].typ === "math") cf[i] = true;
+        }
+      }
+      /* space, sonst, Klammern: unten */
+    }
+    /* Klammerpaare: nur wenn der Inhalt dazwischen rein formeltauglich
+       ist, kommen beide Klammern in die Formel (R7). Innere Paare zuerst
+       (kleinste Spannen zuerst). */
+    const paare = [];
+    for (let i = 0; i < n; i++) if (match[i] > i) paare.push([i, match[i]]);
+    paare.sort((a, b) => (a[1] - a[0]) - (b[1] - b[0]));
+    for (const [a, b] of paare) {
+      let rein = true;
+      for (let j = a + 1; j < b; j++) {
+        if (tokens[j].typ !== "space" && !cf[j]) { rein = false; break; }
+      }
+      if (rein) { cf[a] = true; cf[b] = true; }
+    }
+    /* → nur zwischen Formel-Fähigem (R2) */
+    for (let i = 0; i < n; i++) {
+      if (tokens[i].typ === "math" && tokens[i].text === "→") {
+        let v = i - 1; while (v >= 0 && tokens[v].typ === "space") v--;
+        let w = i + 1; while (w < n && tokens[w].typ === "space") w++;
+        cf[i] = v >= 0 && w < n && cf[v] && cf[w];
+      }
+    }
+    /* R8: „mod" ist nur mit Zahl oder Variable dahinter formeltauglich
+       (nach der Klammer-Markierung, damit „mod (n)" geht). */
+    for (let i = 0; i < n; i++) {
+      if (tokens[i].typ === "wort" && tokens[i].text === "mod") {
+        let k = i + 1;
+        while (k < n && tokens[k].typ === "space") k++;
+        cf[i] = k < n && cf[k];
+      }
+    }
+
+    /* Läufe bauen: maximale Folgen aus cf-Tokens; Freizeichen gehören nur
+       INNERHALB dazu (am Rand zum Satz). */
+    let prosa = "";
+    let technikSperre = false;
+    let i = 0;
+    while (i < n) {
+      if (!cf[i]) {
+        const t = tokens[i];
+        if (t.typ === "wort") {
+          if (t.text === "Technik") technikSperre = true;
+          else if (t.text.length >= 2) technikSperre = false;
+        } else if (t.typ === "punkt") technikSperre = false;
+        prosa += t.text;
+        i++;
+        continue;
+      }
+      let ende = i + 1;
+      while (ende < n) {
+        if (cf[ende]) { ende++; continue; }
+        if (tokens[ende].typ === "space") {
+          let k = ende;
+          while (k < n && tokens[k].typ === "space") k++;
+          if (k < n && cf[k]) { ende = k; continue; }
+        }
+        break;
+      }
+      /* Bruch-Plan für den Lauf (nur wenn ein „/" drin ist) */
+      const lauf = tokens.slice(i, ende);
+      const plan = new Map();
+      let alleBruch = true;
+      let hatSlash = false;
+      if (lauf.some((t) => t.typ === "math" && t.text === "/")) {
+        const von = new Array(lauf.length + 1);
+        { let pos = 0;
+          for (let k = 0; k <= lauf.length; k++) {
+            von[k] = pos;
+            if (k < lauf.length) pos += lauf[k].text.length;
+          }
+        }
+        /* „/" in Hoch-/Tief-Klammern (^ ( … ), _ ( … )) bleibt schräg
+           (R3) und zählt nicht als Bruch-Kandidat. */
+        const hochBereiche = [];
+        for (let k = 0; k + 1 < lauf.length; k++) {
+          if (!(lauf[k].typ === "math" &&
+                (lauf[k].text === "^" || lauf[k].text === "_"))) continue;
+          if (lauf[k + 1].typ !== "klammer" ||
+              !"([{".includes(lauf[k + 1].text)) continue;
+          const m = match[i + k + 1];
+          if (m >= i && m - i < lauf.length) {
+            hochBereiche.push([k + 1, m - i]);
+          }
+        }
+        const inHoch = (k) =>
+          hochBereiche.some(([a, b]) => k > a && k < b);
+        for (let k = 0; k < lauf.length; k++) {
+          if (!(lauf[k].typ === "math" && lauf[k].text === "/")) continue;
+          hatSlash = true;
+          if (inHoch(k)) continue;
+          const f = bruchOperanden(tokens, i, lauf.length, k, von, match, plan);
+          if (f) plan.set(von[k], f); else alleBruch = false;
+        }
+      }
+      const laufText = lauf.map((t) => t.text).join("");
+      const gesperrt = technikSperre;   /* nach „Technik" kein Bruch (R4) */
+      technikSperre = false;
+      if (!gesperrt && laufMarker(laufText, erzwingen, hatSlash, alleBruch)) {
+        if (prosa !== "") { stuecke.push({ formel: false, text: prosa }); prosa = ""; }
+        stuecke.push({ formel: true, text: laufText, plan });
+      } else {
+        prosa += laufText;
+      }
+      i = ende;
+    }
+    if (prosa !== "") stuecke.push({ formel: false, text: prosa });
+    return stuecke;
   }
 
   /* ---------- Konverter: Formel-Stück → LaTeX ---------- */
 
-  /* Charakterweise; `bruch` erlaubt \dfrac (oben ja, in Hochzahlen nein —
-     dort bleibt 1/2 schräg). Liefert null bei Unerwartetem → Prosa. */
-  function conv(st, bruch) {
+  /* Plan-Kopie ohne den Bruch pl — Operanden dürfen ihn nicht neu zeichnen. */
+  function planOhne(plan, pl) {
+    const kopie = new Map();
+    if (plan) for (const [k, v] of plan) if (v !== pl) kopie.set(k, v);
+    return kopie;
+  }
+
+  /* Zähler/Nenner eines Bruchs konvertieren; äußere Klammern des
+     Operanden ablegen ((a − b)/2 → \dfrac{a − b}{2}). bruch=true, damit
+     INNERHALB von Operanden weitere Brüche stapeln (Doppelbrüche);
+     der gezeichnete Bruch selbst ist vorher aus dem Plan genommen. */
+  function bruchKern(root, von, bis, plan, erzw) {
+    let a = von, e = bis;
+    const roh = root.slice(a, e);
+    if (/^\(/.test(roh) && /\)$/.test(roh)) {
+      const g = balanz(roh, 0);
+      if (g && g.ende === roh.length - 1) { a += 1; e -= 1; }
+    }
+    return conv(root.slice(a, e), true, a, plan, root, erzw);
+  }
+
+  /* Charakterweise. `bruch` erlaubt \dfrac (oben ja, in Hochzahlen nein —
+     dort bleibt 1/2 schräg). plan liefert die Bruch-Operanden (Zeichen-
+     positionen im Stück), root ist das ganze Stück, off der Versatz von
+     st darin. Liefert null bei Unerwartetem → Prosa. */
+  function conv(st, bruch, off, plan, root, erzw) {
     let out = "";
     let i = 0;
     const n = st.length;
+    let depth = 0;          /* Klammer-Tiefe innerhalb des Stücks */
+    let funkTiefe = -1;     /* Tiefe INNEN in einem ggT(/kgV(-Aufruf */
+    let warteFunk = false;  /* gerade ggT/kgV gesehen, „(" erwartet */
+    /* fracAnfang: Beginn des Zählers → Bruch-Plan (der ganze Bruch wird
+       an der Zähler-Position gezeichnet, nicht erst am „/"). */
+    const fracAnfang = new Map();
+    if (plan) for (const pl of plan.values()) fracAnfang.set(pl.ls, pl);
     while (i < n) {
       const c = st[i];
-      if (c === " ") { out += " "; i++; continue; }
+      if (c === " " || c === "\n" || c === "\t" || c === "\r") {
+        out += " "; i++; continue;
+      }
+      if (bruch && fracAnfang.has(off + i)) {
+        const pl = fracAnfang.get(off + i);
+        const innen = planOhne(plan, pl);
+        const Lz = bruchKern(root, pl.ls, pl.le, innen, erzw);
+        const Rn = bruchKern(root, pl.rs, pl.re, innen, erzw);
+        if (Lz !== null && Rn !== null && Lz !== "" && Rn !== "") {
+          out += "\\dfrac{" + Lz + "}{" + Rn + "}";
+          i = pl.re - off;
+          continue;
+        }
+      }
       if (ZEICHEN[c]) { out += ZEICHEN[c]; i++; continue; }
       if (HOCH[c]) {
         let exp = "";
@@ -210,12 +492,14 @@
             (st[i - 1] === " " || st[i - 1] === "(")) {
           out += "\\oplus "; i++; continue;
         }
+        let inhaltStart = i + 1;
         i++;
         let inhalt;
         if (st[i] === "(" || st[i] === "[") {
           const g = balanz(st, i);
           if (!g) return null;
           inhalt = st.slice(i + 1, g.ende);
+          inhaltStart = i + 1;
           i = g.ende + 1;
         } else {
           const m = /^[0-9A-Za-z?]+/.exec(st.slice(i));
@@ -228,12 +512,13 @@
           }
           else return null;
         }
-        const inner = conv(inhalt, false);   /* in Hochzahlen bleibt 1/2 schräg */
+        const inner = conv(inhalt, false, off + inhaltStart, plan, root, erzw);
         if (inner === null) return null;
         out += c + "{" + inner + "}";
         continue;
       }
       if (c === "√" || c === "∛") {
+        let inhaltStart = i + 1;
         i++;
         out += c === "∛" ? "\\sqrt[3]{" : "\\sqrt{";
         let inhalt;
@@ -241,46 +526,36 @@
           const g = balanz(st, i);
           if (!g) return null;
           inhalt = st.slice(i + 1, g.ende);
+          inhaltStart = i + 1;
           i = g.ende + 1;
         } else {
           const m = /^[0-9A-Za-z²³⁰¹⁴⁵⁶⁷⁸⁹⁻₀₁₂₃₄₅₆₇₈₉]+/.exec(st.slice(i));
           if (!m) return null;
           inhalt = m[0]; i += m[0].length;
         }
-        const inner = conv(inhalt, true);   /* Bruch unter der Wurzel stapelt */
+        const inner = conv(inhalt, true, off + inhaltStart, plan, root, erzw);
         if (inner === null) return null;
         out += inner + "}";
         continue;
       }
-      if (bruch && /[0-9(]/.test(c) && !/[0-9.,\/]/.test(st[i - 1] || "")) {
-        /* echter Bruch: linker Operand (Zahl oder Klammergruppe) + "/" +
-           rechter Operand; mindestens ein Operand ist mehrstellig.
-           Nicht mitten in einer Dezimalzahl anfangen (0,125 / 0,25 →
-           125 ist kein Zähler) und keine Kette 00/25/50/75 aufreißen
-           (rechter Operand direkt vor weiterem "/" → Aufzählung). */
-        const l = bruchOperand(st, i);
-        if (l) {
-          const m = /^\s*\/\s*/.exec(st.slice(l.ende));
-          if (m) {
-            const r = bruchOperand(st, l.ende + m[0].length);
-            if (r && !/^\s*\//.test(st.slice(r.ende)) &&
-                (l.operand.length > 1 || r.operand.length > 1) &&
-                !/^[A-Za-z]{2,}/.test(l.operand.trim()) &&
-                !/^[A-Za-z]{2,}/.test(r.operand.trim())) {
-              const ln = conv(l.operand.trim(), false);
-              const rn = conv(r.operand.trim(), false);
-              if (ln !== null && rn !== null) {
-                out += "\\dfrac{" + ln + "}{" + rn + "}";
-                i = r.ende;
-                continue;
-              }
-            }
+      if (c === "/") {
+        if (bruch && plan && plan.has(off + i)) {
+          const pl = plan.get(off + i);
+          const innen = planOhne(plan, pl);
+          const L = bruchKern(root, pl.ls, pl.le, innen, erzw);
+          const R = bruchKern(root, pl.rs, pl.re, innen, erzw);
+          if (L !== null && R !== null && L !== "" && R !== "") {
+            out += "\\dfrac{" + L + "}{" + R + "}";
+            i = pl.re - off;
+            continue;
           }
         }
+        out += "/"; i++; continue;   /* in Hochzahlen: schräg bleibt */
       }
       if (c === "%") { out += "\\%"; i++; continue; }
       if (c === "…") { out += "\\ldots "; i++; continue; }
       if (c === ",") {
+        if (funkTiefe >= 0 && depth >= funkTiefe) { out += ","; i++; continue; }
         if (/\d/.test(out.slice(-1)) && i + 1 < n && /\d/.test(st[i + 1])) {
           out += "{,}"; i++; continue;
         }
@@ -289,61 +564,100 @@
       if (c === "(") {
         const pm = /^\(\s*mod\s+([^)]+)\)/.exec(st.slice(i));
         if (pm) {
-          const inner = conv(pm[1].trim(), true);
+          const inner = conv(pm[1].trim(), true, 0, null, null, erzw);
           if (inner === null) return null;
           out += "\\pmod{" + inner + "}";
           i += pm[0].length;
           continue;
         }
+        depth++;
+        if (warteFunk) { funkTiefe = depth; warteFunk = false; }
+        const g = balanz(st, i);
+        /* Ein Bruch, der GANZ in Klammern steht, bekommt große Klammern
+           (Legendre-Symbol Technik 162): \left(\dfrac{p}{q}\right). */
+        if (g && bruch && plan) {
+          const inhalt = st.slice(i + 1, g.ende);
+          const relSlash = inhalt.indexOf("/");
+          if (relSlash >= 0 && inhalt.indexOf("/", relSlash + 1) === -1) {
+            const absSlash = off + i + 1 + relSlash;
+            if (plan.has(absSlash)) {
+              const pl = plan.get(absSlash);
+              const innen = planOhne(plan, pl);
+              const innenRoh = (root.slice(pl.ls, pl.le) + "/" +
+                root.slice(pl.rs, pl.re)).replace(/\s+/g, "");
+              if (innenRoh === inhalt.replace(/\s+/g, "")) {
+                const L = bruchKern(root, pl.ls, pl.le, innen, erzw);
+                const R = bruchKern(root, pl.rs, pl.re, innen, erzw);
+                if (L !== null && R !== null && L !== "" && R !== "") {
+                  out += "\\left(\\dfrac{" + L + "}{" + R + "}\\right)";
+                  i = g.ende + 1;
+                  continue;
+                }
+              }
+            }
+          }
+        }
         out += "("; i++; continue;
+      }
+      if (c === ")") {
+        if (funkTiefe >= 0 && depth === funkTiefe) funkTiefe = -1;
+        if (depth > 0) depth--;
+        out += ")"; i++; continue;
       }
       if (/[A-Za-z]/.test(c)) {
         const m = /^[A-Za-z]+/.exec(st.slice(i));
         const wort = m[0];
         if (wort === "mod") { out += "\\bmod "; i += 3; continue; }
-        if (wort === "ggT" || wort === "kgV" || wort === "ord") {
-          out += "\\operatorname{" + wort + "}"; i += wort.length; continue;
+        if (wort === "ggT" || wort === "kgV") {
+          out += "\\operatorname{" + wort + "}";
+          i += wort.length;
+          warteFunk = true;   /* R5: nach ggT(/kgV( nie Dezimalkomma */
+          continue;
         }
+        if (wort === "ord") { out += "\\operatorname{ord}"; i += 3; continue; }
+        if (wort === "Grad") { out += "\\operatorname{Grad}"; i += 4; continue; }
+        if (wort === "GF") { out += "\\mathrm{GF}"; i += 2; continue; }
+        if (wort === "AND") { out += "\\mathrm{AND}"; i += 3; continue; }
+        if (wort === "OR") { out += "\\mathrm{OR}"; i += 2; continue; }
+        if (wort === "NOT") { out += "\\mathrm{NOT}"; i += 3; continue; }
+        if (wort === "XOR") { out += "\\mathrm{XOR}"; i += 3; continue; }
         if (wort === "log") { out += "\\log "; i += 3; continue; }
         if (wort === "min" || wort === "max" || wort === "lim") {
           out += "\\" + wort + " "; i += wort.length; continue;
         }
-        if (wort.length <= 2) { out += wort; i += wort.length; continue; }
+        if (wort.length === 1) {
+          out += wort === "R" && erzw ? "\\text{R}" : wort;
+          i += 1;
+          /* R9: Buchstabe direkt vor Ziffern → Index (r1 → r_{1}) */
+          const dm = /^[0-9]{1,3}/.exec(st.slice(i));
+          if (dm && !/[0-9.,]/.test(st[i + dm[0].length] || "")) {
+            out += "_{" + dm[0] + "}";
+            i += dm[0].length;
+          }
+          continue;
+        }
+        if (wort.length === 2) { out += wort; i += 2; continue; }
         return null;   /* deutsches Wort im Formel-Stück → lieber gar nicht */
       }
       if (/[0-9]/.test(c)) {
         const m = /^[0-9]+/.exec(st.slice(i));
         out += m[0]; i += m[0].length; continue;
       }
-      out += c; i++;   /* = < > ( ) [ ] { } und Übliches durchreichen */
+      out += c; i++;   /* = < > [ ] { } und Übliches durchreichen */
     }
     return out.replace(/\s+/g, " ").trim();
   }
 
-  /* Operand für einen Bruch: Zahl-Zug oder Klammergruppe ab Position i.
-     Klammergruppen werden ohne die äußeren Klammern geliefert
-     ((a − b)/2 → Zähler a − b). */
-  function bruchOperand(st, i) {
-    if (st[i] === "(") {
-      const g = balanz(st, i);
-      if (!g) return null;
-      return { operand: st.slice(i + 1, g.ende), ende: g.ende + 1 };
-    }
-    const m = /^[0-9]+/.exec(st.slice(i));
-    if (!m) return null;
-    return { operand: m[0], ende: i + m[0].length };
-  }
-
   /* Ein Formel-Stück → katex-HTML oder null (dann bleibt es Text). */
-  function stueckFormel(st) {
-    const getrimmt = st.replace(/\s+/g, " ").trim();
+  function stueckFormel(st, erzw) {
+    const roh = st.text;
+    const getrimmt = roh.replace(/\s+/g, " ").trim();
     /* Pass-Through (Orchestrator-Regel): \( ... \) ganz umschlossen. */
     if (/^\\\(\s/.test(getrimmt) && /\s\\\)$/.test(getrimmt)) {
       const tex = getrimmt.slice(2, getrimmt.length - 2).trim();
       return renderDirect(tex) || mask(getrimmt);
     }
-    if (!hatMarker(getrimmt)) return null;
-    const tex = conv(getrimmt, true);
+    const tex = conv(roh, true, 0, st.plan || null, roh, !!erzw);
     if (tex === null || tex === "") return null;
     return renderDirect(tex) || mask(getrimmt);
   }
@@ -351,19 +665,21 @@
   /* ---------- Öffentliche Funktionen ---------- */
 
   /* Reiner Text (Frage, Lösung, schritte, weg, Titel) → HTML-String.
-     Immer ein String, nie null. */
-  function html(text) {
+     Immer ein String, nie null. erzw (2. Parameter) macht auch nackte
+     Zahlen/Variablen zu Formeln — für „Richtig wäre: …" (R2). */
+  function html(text, erzw) {
     const s = text == null ? "" : String(text);
     if (!katexDa()) return mask(s);
+    const erzwingen = !!erzw;
     const getrimmt = s.replace(/\s+/g, " ").trim();
     /* Pass-Through: der GANZE Text ist \( ... \) — eine einzige Formel. */
     if (/^\\\(\s/.test(getrimmt) && /\s\\\)$/.test(getrimmt)) {
-      return stueckFormel(getrimmt) || mask(s);
+      return stueckFormel({ formel: true, text: getrimmt }, erzwingen) || mask(s);
     }
     const teile = [];
-    for (const st of zerlege(s)) {
+    for (const st of zerlege(s, erzwingen)) {
       if (!st.formel) { teile.push(mask(st.text)); continue; }
-      const f = stueckFormel(st.text);
+      const f = stueckFormel(st, erzwingen);
       if (f === null) { teile.push(mask(st.text)); continue; }
       /* Ein Leerzeichen zwischen Satz und Formel, wenn keins da ist. */
       let letzter = teile.length ? teile[teile.length - 1] : "";
@@ -398,7 +714,7 @@
     let geaendert = false;
     for (const st of zerlege(s)) {
       if (!st.formel) { frag.appendChild(document.createTextNode(st.text)); continue; }
-      const f = stueckFormel(st.text);
+      const f = stueckFormel(st);
       if (f === null) { frag.appendChild(document.createTextNode(st.text)); continue; }
       const span = document.createElement("span");
       span.innerHTML = f;
@@ -410,7 +726,13 @@
     }
   }
 
-  const FORMEL = { html: html, element: element };
+  /* Stücke für den Test (L6): zerlege; erzw optional, damit der Test auch
+     die Erzwingung nach „Richtig wäre" prüfen kann. */
+  function teile(text, erzw) {
+    return zerlege(text == null ? "" : String(text), !!erzw);
+  }
+
+  const FORMEL = { html: html, element: element, teile: teile };
 
   globalThis.FORMEL = FORMEL;
   if (typeof module !== "undefined" && module.exports) module.exports = FORMEL;
