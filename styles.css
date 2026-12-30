@@ -133,25 +133,29 @@ h3 { font-size: 1.1rem; color: var(--gedimmt); }
 .feedback .ausfuehrlich { margin-top: 10px; border-top: 1px solid var(--rand); padding-top: 10px; font-size: 0.95rem; }
 .feedback .ausfuehrlich p + p { margin-top: 8px; }
 /* Etappe 2: Schritt-für-Schritt-Weg (nur Erklärung „ausführlich") —
-   zugeklappt bei richtiger Antwort, offen bei falscher */
-.feedback .schritte-box { margin-top: 10px; }
-.feedback .schritte-box summary { cursor: pointer; font-weight: 600; user-select: none; }
-.feedback .schritte-box[open] summary { margin-bottom: 6px; }
-.feedback .schritte { margin: 0; padding-left: 22px; }
-.feedback .schritte li { margin-top: 4px; }
-.feedback .schritt-tech { color: var(--gedimmt); font-size: 0.85rem; }
+   zugeklappt bei richtiger Antwort, offen bei falscher.
+   Paket S/SL: dieselbe Darstellung steht auch in der Lernkarte
+   (Beispielaufgabe) — dort immer offen. */
+.feedback .schritte-box, .lernkarte .schritte-box { margin-top: 10px; }
+.feedback .schritte-box summary,
+.lernkarte .schritte-box summary { cursor: pointer; font-weight: 600; user-select: none; }
+.feedback .schritte-box[open] summary,
+.lernkarte .schritte-box[open] summary { margin-bottom: 6px; }
+.feedback .schritte, .lernkarte .schritte { margin: 0; padding-left: 22px; }
+.feedback .schritte li, .lernkarte .schritte li { margin-top: 4px; }
+.feedback .schritt-tech, .lernkarte .schritt-tech { color: var(--gedimmt); font-size: 0.85rem; }
 /* Etappe 3: bild — Schriftrechnung links, Text rechts; auf schmalem
    Bildschirm steht der Text unter dem Bild. Nichts läuft seitlich raus. */
-.feedback .schritt-zeile { display: flex; align-items: flex-start; gap: 14px; }
-.feedback .schritt-bild {
+.feedback .schritt-zeile, .lernkarte .schritt-zeile { display: flex; align-items: flex-start; gap: 14px; }
+.feedback .schritt-bild, .lernkarte .schritt-bild {
   margin: 2px 0 0; flex: 0 0 auto;
   font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
   font-size: 1em; line-height: 1.3; overflow-x: auto; overflow-y: clip;
 }
-.feedback .schritt-text { min-width: 0; overflow-wrap: anywhere; }
+.feedback .schritt-text, .lernkarte .schritt-text { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 480px) {
-  .feedback .schritt-zeile { flex-direction: column; gap: 0; }
-  .feedback .schritt-bild { margin-top: 4px; }
+  .feedback .schritt-zeile, .lernkarte .schritt-zeile { flex-direction: column; gap: 0; }
+  .feedback .schritt-bild, .lernkarte .schritt-bild { margin-top: 4px; }
 }
 
 /* ---- Runden-Ergebnis ---- */
@@ -279,6 +283,33 @@ details.trick[open] summary { margin-bottom: 8px; }
   border: 1px solid var(--rand);
   padding: 6px 8px;
   text-align: left;
+}
+
+/* Paket S/SL: Lernkarte zeigt zuerst die Beispielaufgabe — deutlich
+   größer als der Fließtext. Der Knopf bleibt am unteren Rand hängen
+   (sticky im scrollenden Overlay, eigene Zeile durch margin-top:auto):
+   auch bei langen Karten sofort zu finden; beim Scrollen läuft der Text
+   darunter weiter — nichts bleibt verdeckt. */
+.lernkarte-aufgabe-stich { margin: 0 0 4px; }
+.lernkarte-aufgabe-gruppe { margin: 0; }
+.lernkarte-aufgabe {
+  font-size: clamp(1.5rem, 7vw, 2.2rem);
+  font-weight: 700;
+  text-align: center;
+  background: var(--hg);
+  border: 1px solid var(--rand);
+  border-radius: 12px;
+  padding: 12px 8px;
+  line-height: 1.35;
+  overflow-wrap: break-word;
+}
+.lernkarte-aufgabe.lang { font-size: clamp(1.15rem, 5vw, 1.7rem); font-weight: 600; line-height: 1.5; }
+.lernkarte-loesung { margin-top: 0; }
+.lernkarte-ergebnis { font-weight: 700; }
+#karteVerstanden {
+  position: sticky;
+  bottom: 4px;
+  margin-top: auto;
 }
 
 /* Fortschritt: Einstufungstest je Station unter dem Stationsbalken */

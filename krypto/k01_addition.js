@@ -102,7 +102,7 @@ KRYPTO_KATS.push({
         };
       },
       html: `<p>Den Subtrahenden zur nächsten runden Zahl aufrunden, den Unterschied wieder dazugeben.</p>
-        <p><b>Beispiel:</b> 95 − 69,2 = 95 − 70 + 0,8 = 25,8.</p>
+        <p><b>Beispiel:</b> 95 − 69 = 95 − 70 + 1 = 26.</p>
         <p><b>Sonderfall:</b> Bei Kommazahlen wie 68,7 runde auf 70 und gib 1,3 zurück —
         Dezimalstellen verrutschen nicht, wenn du die Korrektur separat addierst.</p>`,
     },

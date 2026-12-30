@@ -401,18 +401,20 @@ function zeigeAufgabe() {
   byId("meldenBox").hidden = true;
 
   /* Lernkarte vor der ersten Aufgabe einer neuen Technik (nur Hauptteil):
-     Idee + vorgerechnetes Beispiel, „Verstanden" startet die Aufgabe.
-     P4: Mit ERKLAERUNGEN-Eintrag kommt Ebene 1 (ebene1Html) statt des
-     alten html-Felds; ohne Eintrag bleibt alles wie bisher. */
+     zuerst die Beispielaufgabe, dann Idee, Schritte, Ergebnis, Grafik,
+     zum Schluss Aufpassen — „Verstanden" startet die Aufgabe.
+     P4/S-SL: Mit ERKLAERUNGEN-Eintrag kommt Ebene 1 (ebene1Html) samt
+     fester Beispielaufgabe; ohne Eintrag (html-Feld) ersetzt eine
+     Beispielaufgabe aus gen(1) den „Beispiel:"-Absatz (einmal gezogen und
+     gecacht, nie die erste echte Aufgabe); „Sonderfall" nur im Lexikon. */
   if (!state.wied.aktiv && a.lerneKarte && (erk(a.nr) || a.lernkarteHtml) &&
       !LERNPFAD.karteGesehen(a.nr)) {
     const karte = byId("lernkarte");
-    karte.innerHTML =
-      `<h3>Neu: ${formelHtml(a.titel)}</h3>` +
-      `<div class="lernkarte-inhalt">${erk(a.nr) ? ebene1Html(a.nr) : a.lernkarteHtml}</div>` +
-      `<button id="karteVerstanden" class="primary">Verstanden — Aufgabe starten</button>`;
-    /* Paket L: Idee + Beispiel (html-Feld bzw. Ebene 1) in-place umwandeln */
-    formelElement(karte.querySelector(".lernkarte-inhalt"));
+    karte.innerHTML = lernkarteAufbauen(a);
+    /* Paket L/S-SL: nur die TEXT-Blöcke (.lernkarte-text) in-place
+       umwandeln — das vorgerechnete Beispiel (Kasten, schritteBox,
+       Ergebnis) ist fertiges KaTeX-HTML und darf nicht erneut laufen. */
+    karte.querySelectorAll(".lernkarte-text").forEach((el) => formelElement(el));
     karte.hidden = false;
     byId("karteVerstanden").addEventListener("click", () => {
       LERNPFAD.karteGemerkt(a.nr);
@@ -653,21 +655,11 @@ function pruefen() {
   const kurz = a.weg ? `<p class="weg">Schneller Weg: ${formelHtml(a.weg)}</p>` : "";
   /* Etappe 2: Schritt-für-Schritt-Weg — nur bei Erklärung „ausführlich"
      und nur wenn die Technik Schritte mitliefert. Bei falscher Antwort
-     offen, bei richtiger zugeklappt („Schritte anzeigen"). */
-  const schritte = EINST.erklaerung === "ausführlich" && Array.isArray(a.schritte) && a.schritte.length
-    ? `<details class="schritte-box"${erg.ok ? "" : " open"}>` +
-      `<summary>Schritte anzeigen</summary>` +
-      `<ol class="schritte">` + a.schritte.map((s) => {
-        const tech = s.nr != null && LP_TECHNIKEN[s.nr]
-          ? ` <span class="schritt-tech">(${LP_TECHNIKEN[s.nr].titel})</span>` : "";
-        const b = s.bild ? bildHtml(s.bild) : "";
-        /* display:flex auf dem li selbst killt die <ol>-Nummer — die Zeile
-           liegt deshalb in einem inneren div; ALLE Schritte sind nummeriert */
-        return `<li>` + (b
-          ? `<div class="schritt-zeile">${b}` +
-            `<span class="schritt-text">${formelHtml(s.text)}${tech}</span></div>`
-          : `${formelHtml(s.text)}${tech}`) + `</li>`;
-      }).join("") + `</ol></details>`
+     offen, bei richtiger zugeklappt („Schritte anzeigen").
+     Paket S/SL: derselbe Renderer zeigt auch die Beispielaufgabe der
+     Lernkarte (dort immer offen). */
+  const schritte = EINST.erklaerung === "ausführlich"
+    ? schritteBoxHtml(a.schritte, !erg.ok)
     : "";
   const lang = EINST.erklaerung === "ausführlich" && a.html
     ? `<div class="ausfuehrlich">${a.html}</div>` : "";
@@ -688,6 +680,27 @@ function pruefen() {
   meldeBtn.disabled = false;
   meldeBtn.textContent = "Aufgabe melden";
   byId("meldenBox").hidden = true;
+}
+
+/* Etappe 2 (Paket S/SL): EIN Renderer für den Lösungsweg je Antwort und
+   für die Beispielaufgabe der Lernkarte — dieselbe Darstellung an beiden
+   Orten. offen: details offen (falsche Antwort bzw. Lernkarte). Ohne
+   Schritte: leer. */
+function schritteBoxHtml(schritte, offen) {
+  if (!Array.isArray(schritte) || !schritte.length) return "";
+  return `<details class="schritte-box"${offen ? " open" : ""}>` +
+    `<summary>Schritte anzeigen</summary>` +
+    `<ol class="schritte">` + schritte.map((s) => {
+      const tech = s.nr != null && LP_TECHNIKEN[s.nr]
+        ? ` <span class="schritt-tech">(${LP_TECHNIKEN[s.nr].titel})</span>` : "";
+      const b = s.bild ? bildHtml(s.bild) : "";
+      /* display:flex auf dem li selbst killt die <ol>-Nummer — die Zeile
+         liegt deshalb in einem inneren div; ALLE Schritte sind nummeriert */
+      return `<li>` + (b
+        ? `<div class="schritt-zeile">${b}` +
+          `<span class="schritt-text">${formelHtml(s.text)}${tech}</span></div>`
+        : `${formelHtml(s.text)}${tech}`) + `</li>`;
+    }).join("") + `</ol></details>`;
 }
 
 /* Etappe 3: bild — eine Schritt-Rechnung als Schriftrechnung anzeigen
@@ -805,7 +818,7 @@ byId("weiterBtn").addEventListener("click", weiter);
 
 /* M3: Version der Anzeige — immer zusammen mit CACHE in sw.js erhöhen
    (siehe DOKU.md). Der Test prüft, dass beide dasselbe sagen. */
-const APP_VERSION = "9";
+const APP_VERSION = "10";
 
 function meldungenLaden() {
   try {
@@ -1607,21 +1620,139 @@ function schildHtml(nr) {
   return `<span class="schild">${escapen(SCHILD_TEXT[e.art] || e.art)}</span>`;
 }
 
+/* ---------- Paket S/SL: Lernkarte zeigt zuerst die Aufgabe ---------- */
+
+/* Beispielaufgabe aus gen(1): je Technik EINMAL gezogen und gecacht —
+   Neuzeichnen (Drehen, Zurückkehren) zeigt dasselbe Beispiel. Ist die
+   gezogene frage zufällig genau die erste echte Aufgabe (a.frage steht
+   beim Karten-Zeichnen schon fest), wird neu gezogen — höchstens
+   10 Versuche; bleibt sie erhalten, zeigt die Karte das Cached-Beispiel. */
+const lernkarteBeispiele = new Map();
+
+function lernkarteBeispiel(nr, ersteFrage) {
+  const quelle = LP_TECHNIKEN[nr];
+  if (!quelle || typeof quelle.gen !== "function") return null;
+  const gleich = (f) => ersteFrage != null && String(f) === String(ersteFrage);
+  let bsp = lernkarteBeispiele.get(nr) || null;
+  if (!bsp || gleich(bsp.frage)) {
+    for (let versuch = 0; versuch < 10; versuch++) {
+      let task = null;
+      try { task = quelle.gen(1); } catch (err) { task = null; }
+      if (!task || !task.frage || !Array.isArray(task.schritte) ||
+          !task.schritte.length || task.antwort == null || task.antwort === "") continue;
+      if (gleich(task.frage)) continue;   /* nie die erste echte Aufgabe */
+      bsp = task;
+      lernkarteBeispiele.set(nr, bsp);
+      break;
+    }
+  }
+  return bsp;
+}
+
+/* Dezimalpunkt → Komma für die Ergebnis-Zeile (Antworten sind klein,
+   ein Tausender-Punkt kann darin nicht vorkommen). */
+function antwortDeutsch(v) {
+  return String(v).replace(".", ",");
+}
+
+/* „Beispielaufgabe:"-Kasten — fertig konvertiert (formelHtml), darf
+   NICHT durch formelElement laufen (doppelte KaTeX-Ausgabe). Label und
+   Kasten in einer Gruppe, damit der Flex-Abstand der Karte nicht
+   dazwischen greift. */
+function lernkarteAufgabeKasten(frage) {
+  const text = String(frage);
+  const klasse = text.length > 36 ? "lernkarte-aufgabe lang" : "lernkarte-aufgabe";
+  return `<div class="lernkarte-aufgabe-gruppe">` +
+    `<p class="ekl-stich lernkarte-aufgabe-stich">Beispielaufgabe:</p>` +
+    `<div class="${klasse}">${formelHtml(text)}</div></div>`;
+}
+
+/* Ergebnis-Zeile „Also: <aufgabe> = <antwort>" — fertig konvertiert.
+   Ja/Nein mit Gedankenstrich statt Gleichheitszeichen. */
+function lernkarteErgebnisHtml(task) {
+  const verbind = task.format === "bool" ? " — " : " = ";
+  const text = `Also: ${String(task.frage)}${verbind}${antwortDeutsch(task.antwort)}`;
+  return `<p class="ekl-block lernkarte-ergebnis"><b>${formelHtml(text)}</b></p>`;
+}
+
+/* html-Feld teilen: „Idee" ist alles VOR dem ersten „Beispiel:"-Absatz,
+   der Rest alles DANACH — ohne die „Sonderfall"-Absätze (die bleiben
+   allein im Lexikon). Ohne „Beispiel:": alles Idee, kein Rest. */
+function htmlIdeeUndRest(html) {
+  const s = String(html || "");
+  const strip = (x) => x.replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
+  const re = /<p[^>]*>([\s\S]*?)<\/p>/g;
+  let m;
+  while ((m = re.exec(s))) {
+    if (!/^Beispiel\s*:/.test(strip(m[1]))) continue;
+    const idee = s.slice(0, m.index);
+    const danach = s.slice(m.index + m[0].length);
+    const rest = danach.replace(/<p[^>]*>\s*(?:<b>)?\s*Sonderf[aä]lle?\s*:[\s\S]*?<\/p>/g, "");
+    return { idee, rest };
+  }
+  return { idee: s, rest: "" };
+}
+
+/* Aufbau der Lernkarte — die Aufgabe zuerst. e1-Karte: feste
+   Beispielaufgabe aus e1.aufgabe (alles aus ebene1Html). Übrige Karten
+   (html-Feld): Idee vor „Beispiel:", vorgerechnetes Beispiel aus gen(1),
+   Ergebnis, danach der Rest ohne „Sonderfall". Fehlt in e1 das
+   aufgabe-Feld, zieht ebenfalls gen(1) (Punkt 3: Cache, nie doppelt). */
+function lernkarteAufbauen(a) {
+  const e = erk(a.nr);
+  const mitAufgabeFeld = !!(e && e.e1 && typeof e.e1.aufgabe === "string" &&
+    e.e1.aufgabe.trim() !== "");
+  let kopf = "", inhalt = "", loesung = "", rest = "";
+  if (mitAufgabeFeld) {
+    inhalt = `<div class="lernkarte-inhalt lernkarte-text">${ebene1Html(a.nr)}</div>`;
+  } else {
+    const bsp = lernkarteBeispiel(a.nr, a.frage);
+    if (e && e.e1) {
+      /* e1 ohne aufgabe-Feld: Text aus e1, Beispiel aus gen(1) */
+      inhalt = `<div class="lernkarte-inhalt lernkarte-text">${ebene1Html(a.nr, true)}</div>`;
+    } else {
+      const teile = htmlIdeeUndRest(a.lernkarteHtml || "");
+      if (teile.idee.trim()) inhalt = `<div class="lernkarte-inhalt lernkarte-text">${teile.idee}</div>`;
+      /* Prüfer-Fund SL: der Rest ist oft nur Weißraum zwischen den
+         „Sonderfall"-Absätzen — dann gar keinen gerahmten Kasten
+         erzeugen (nicht einmal ein leeres Element). Gezählt wird
+         echter Text, nicht die Tags. */
+      rest = teile.rest.replace(/<[^>]*>/g, "").replace(/&nbsp;/gi, " ").trim()
+        ? teile.rest : "";
+    }
+    if (bsp) {
+      kopf = lernkarteAufgabeKasten(bsp.frage);
+      loesung = `<div class="lernkarte-loesung">` +
+        schritteBoxHtml(bsp.schritte, true) + lernkarteErgebnisHtml(bsp) + `</div>`;
+    }
+    if (rest) rest = `<div class="lernkarte-inhalt lernkarte-text">${rest}</div>`;
+  }
+  return `<h3>Neu: ${formelHtml(a.titel)}</h3>` + kopf + inhalt + loesung + rest +
+    `<button id="karteVerstanden" class="primary">Verstanden – jetzt selbst rechnen</button>`;
+}
+
 /* Ebene 1 — kompakt (Lernkarte, etwa 1 Minute). Textbausteine escapen
    und als Text einsetzen; formelElement wandelt hinterher in-place
    (Textnotation → KaTeX), gleich wie beim .trick-inhalt. bildHtml ist
-   fertiges HTML (erklaerungen.js) und kommt direkt unter der Idee. */
-function ebene1Html(nr) {
+   fertiges HTML (erklaerungen.js) und kommt direkt unter dem Ergebnis.
+   Paket S/SL: Reihenfolge Beispielaufgabe → Idee → Schritte → Ergebnis
+   → Grafik → Rest (Aufpassen). ohneSchritte (Karten-Fallback, wenn e1
+   kein aufgabe-Feld hat): die e1-Schritte entfallen, gen(1) zeigt sie. */
+function ebene1Html(nr, ohneSchritte) {
   const e = erk(nr);
   if (!e || !e.e1) return "";
   const t = e.e1;
+  const aufgabe = typeof t.aufgabe === "string" ? t.aufgabe.trim() : "";
+  const beispiel = (!ohneSchritte && Array.isArray(t.beispiel)) ? t.beispiel : [];
   let h = `<div class="ekl">`;
+  if (aufgabe) {
+    h += `<p class="ekl-stich lernkarte-aufgabe-stich">Beispielaufgabe:</p>` +
+      `<div class="lernkarte-aufgabe${aufgabe.length > 36 ? " lang" : ""}">${escapen(aufgabe)}</div>`;
+  }
   if (t.idee) h += `<p class="ekl-block ekl-idee"><span class="ekl-stich">Idee:</span> ${escapen(t.idee)}</p>`;
-  if (e.bildHtml) h += e.bildHtml;
-  if (t.erkennen) h += `<p class="ekl-block ekl-erkennen"><span class="ekl-stich">Erkennen:</span> ${escapen(t.erkennen)}</p>`;
-  if (Array.isArray(t.beispiel) && t.beispiel.length) {
-    h += `<div class="ekl-block ekl-beispiel"><span class="ekl-stich">Beispiel:</span><ol class="ekl-beispiel-schritte">`;
-    t.beispiel.forEach((b) => {
+  if (beispiel.length) {
+    h += `<div class="ekl-block ekl-beispiel"><span class="ekl-stich">Schritte:</span><ol class="ekl-beispiel-schritte">`;
+    beispiel.forEach((b) => {
       h += `<li class="ekl-beispiel-schritt">` +
         `<span class="ekl-formel">${escapen(String((b && b.schritt) || ""))}</span>` +
         (b && b.gedanke ? ` <span class="ekl-gedanke">${escapen(b.gedanke)}</span>` : "") +
@@ -1629,6 +1760,20 @@ function ebene1Html(nr) {
     });
     h += `</ol></div>`;
   }
+  if (aufgabe) {
+    const antwort = e1Antwort(nr, aufgabe);
+    /* Das „?" der Aufgabe wird durch die Antwort ersetzt — „= ?" liefert
+       „= 245", „≈ ?" liefert „≈ 20,08" (bei Genähertem bleibt ≈). */
+    const vorder = aufgabe.includes("?")
+      ? aufgabe.replace(/\?\s*$/, "").trim()
+      : `${aufgabe} =`;
+    const kern = antwort != null
+      ? `${vorder} ${antwortDeutsch(antwort)}`
+      : (beispiel.length ? String(beispiel[beispiel.length - 1].schritt || "") : "");
+    if (kern) h += `<p class="ekl-block lernkarte-ergebnis">Also: ${escapen(kern)}</p>`;
+  }
+  if (e.bildHtml) h += e.bildHtml;
+  if (t.erkennen) h += `<p class="ekl-block ekl-erkennen"><span class="ekl-stich">Erkennen:</span> ${escapen(t.erkennen)}</p>`;
   if (t.aufpassen) {
     h += `<div class="ekl-block ekl-aufpassen"><span class="ekl-stich">Aufpassen:</span>` +
       `<p class="ekl-falsch"><span class="ekl-zeichen" aria-hidden="true">✗</span> ${escapen(t.aufpassen.falsch || "")}</p>` +
@@ -1636,6 +1781,60 @@ function ebene1Html(nr) {
   }
   if (t.merksatz) h += `<p class="ekl-block ekl-merksatz"><span class="ekl-stich">Merksatz:</span> ${escapen(t.merksatz)}</p>`;
   return h + `</div>`;
+}
+
+/* Ergebnis der festen Beispielaufgaben der 6 e1-Karten (1, 4, 34, 113,
+   117, 134) — dieselbe Auswertung wie tools/test-lernkarten.js
+   (erwarteteAntwort, Regel 1f). null, wenn die Aufgabe nicht lesbar ist;
+   die Ergebnis-Zeile fällt dann auf die letzte schritte-Zeile zurück. */
+function e1Antwort(nr, aufgabe) {
+  const s = String(aufgabe);
+  const zahl = (x) => parseFloat(String(x).replace(",", "."));
+  if (nr === 1) {
+    const m = s.match(/(\d+(?:,\d+)?)\s*\+\s*(\d+(?:,\d+)?)/);
+    return m ? zahl(m[1]) + zahl(m[2]) : null;
+  }
+  if (nr === 4) {
+    const m = s.match(/(\d+(?:,\d+)?)\s*−\s*(\d+(?:,\d+)?)/);
+    return m ? zahl(m[1]) - zahl(m[2]) : null;
+  }
+  if (nr === 34) {
+    const m = s.match(/(\d+)\s*÷\s*(\d+)/);
+    if (!m || +m[2] === 0 || +m[1] % +m[2] !== 0) return null;
+    return +m[1] / +m[2];
+  }
+  if (nr === 113) {
+    const m = s.match(/(\d+)\s*⁻¹\s*mod\s*(\d+)/);
+    if (!m) return null;
+    const basis = +m[1], mod = +m[2];
+    for (let x = 1; x < mod; x++) if ((basis * x) % mod === 1) return x;
+    return null;
+  }
+  if (nr === 117) {
+    const paar = [];
+    let m;
+    const re = /≡\s*(\d+)\s*\(mod\s*(\d+)\)/g;
+    while ((m = re.exec(s))) paar.push([+m[1], +m[2]]);
+    if (paar.length < 2) return null;
+    const r1 = paar[0][0], m1 = paar[0][1], r2 = paar[1][0], m2 = paar[1][1];
+    for (let k = 0; k < m2; k++) {
+      const x = r1 + k * m1;
+      if ((x - r2) % m2 === 0) return x;
+    }
+    return null;
+  }
+  if (nr === 134) {
+    const m = s.match(/√\s*(\d+(?:,\d+)?)/);
+    if (!m) return null;
+    const n = zahl(m[1]);
+    let anker = Math.round(Math.sqrt(n));
+    for (const k of [anker - 1, anker, anker + 1]) {
+      if (Math.abs(n - k * k) < Math.abs(n - anker * anker)) anker = k;
+    }
+    if (anker < 1) return null;
+    return Math.round((anker + (n - anker * anker) / (2 * anker)) * 100) / 100;
+  }
+  return null;
 }
 
 /* Ebene 2 — Begründen. Fehlende optionale Felder bleiben weg. */

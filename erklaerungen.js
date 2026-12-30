@@ -16,6 +16,7 @@ const ERKLAERUNGEN = (() => {
     1: {
       art: "exakt",
       e1: {
+        aufgabe: "197 + 48 = ?",
         idee: "Eine Zahl wird zur nächsten runden Zahl aufgerundet. Mit runden Werten rechnet es sich leichter; der geliehene Betrag kommt am Ende zurück.",
         erkennen: "Ein Summand liegt nur wenige unter oder über einer runden Zahl (Zehner oder Hunderter).",
         beispiel: [
@@ -24,8 +25,8 @@ const ERKLAERUNGEN = (() => {
           { schritt: "248 − 3 = 245", gedanke: "Die geliehenen 3 am Ende zurückgeben." },
         ],
         aufpassen: {
-          falsch: "Die 3 leihen und das Zurückgeben vergessen: 248 als Ergebnis stehen lassen.",
-          richtig: "Gleich mitdenken: 3 geliehen, also am Ende 248 − 3 = 245.",
+          falsch: "Bei 197 + 48 die 3 leihen und das Zurückgeben vergessen: 248 als Ergebnis stehen lassen statt 245.",
+          richtig: "Gleich mitdenken: 197 + 3 = 200 geliehen, dann 200 + 48 = 248 und am Ende 248 − 3 = 245.",
         },
         merksatz: "Leihen zum runden Wert, am Ende zurückzahlen.",
       },
@@ -63,23 +64,25 @@ const ERKLAERUNGEN = (() => {
   <text x="322.9" y="72" text-anchor="middle" font-size="16" font-weight="bold" fill="#222">245</text>
 </svg>
 </div>
-<p class="bild-satz">Die 197 leiht sich 3 bis zur runden 200, dann kommen 48 dazu, am Ende gehen die 3 zurück.</p>`,
+<p class="bild-satz">So sieht 197 + 48 auf dem Zahlenstrahl aus: Die 197 leiht sich 3 bis zur runden 200, dann kommen 48 dazu, am Ende gehen die 3 zurück.</p>`,
     },
 
     /* ---------- 4: Stellenweise Subtraktion ---------- */
     4: {
       art: "exakt",
       e1: {
+        aufgabe: "347 − 126 = ?",
         idee: "Die Zahl, die man abzieht, in Hunderter, Zehner und Einer zerlegen und stufenweise abziehen, vom größten Block zum kleinsten. Jeder Zug ist eine kleine Aufgabe.",
         erkennen: "Subtraktion, bei der sich die Zahl, die man abzieht, glatt in Zehner- und Hunderterblöcke zerlegen lässt.",
         beispiel: [
+          { schritt: "347 − 126 = 347 − 100 − 20 − 6", gedanke: "Die 126 zerlegen: 100 + 20 + 6." },
           { schritt: "347 − 100 = 247", gedanke: "Erst die Hunderter weg." },
           { schritt: "247 − 20 = 227", gedanke: "Dann die Zehner." },
           { schritt: "227 − 6 = 221", gedanke: "Zuletzt die Einer." },
         ],
         aufpassen: {
-          falsch: "Bei 403 − 126 zuerst die Einer nehmen: 3 − 6 reicht nicht und zwingt zum Leihen — und die gemerkte 1 muss man über zwei Züge behalten.",
-          richtig: "Groß nach klein: 403 − 100 = 303, dann 303 − 20 = 283 — nach jedem Zug eine fertige Zwischenzahl im Kopf; erst der letzte Zug, 283 − 6 = 277, leiht über den Zehner.",
+          falsch: "Bei 347 − 126 die Einer zuerst nehmen und Ziffern rückwärts merken: 7 − 6, dann 4 − 2, dann 3 − 1 — alle drei Teilergebnisse müssen im Kopf bleiben.",
+          richtig: "Groß nach klein: 347 − 126 wird zu 347 − 100 = 247, dann 247 − 20 = 227, zuletzt 227 − 6 = 221 — nach jedem Zug eine fertige Zwischenzahl.",
         },
         merksatz: "Großes zuerst, Einer zum Schluss.",
       },
@@ -117,13 +120,14 @@ const ERKLAERUNGEN = (() => {
   <text x="18" y="72" text-anchor="middle" font-size="16" font-weight="bold" fill="#222">221</text>
 </svg>
 </div>
-<p class="bild-satz">Von 347 wandern erst 100 weg, dann 20, dann 6 — drei leichte Züge bis 221.</p>`,
+<p class="bild-satz">So sieht 347 − 126 auf dem Zahlenstrahl aus: Von 347 wandern erst 100 weg, dann 20, dann 6 — drei leichte Züge bis 221.</p>`,
     },
 
     /* ---------- 34: Division durch Zerlegung ---------- */
     34: {
       art: "exakt",
       e1: {
+        aufgabe: "84 ÷ 7 = ?",
         idee: "Den Dividend in Stücke zerlegen, die glatt durch den Teiler gehen. Die Stücke einzeln teilen und die Quotienten am Ende addieren.",
         erkennen: "Divisionsaufgabe, bei der sich ein großes glattes Vielfaches des Teilers abspalten lässt (Zehner- oder Hunderteranteil).",
         beispiel: [
@@ -133,7 +137,7 @@ const ERKLAERUNGEN = (() => {
           { schritt: "10 + 2 = 12", gedanke: "Die Quotienten zusammenzählen." },
         ],
         aufpassen: {
-          falsch: "Stücke wählen, die nicht glatt durch den Teiler gehen, zum Beispiel 80 + 4 bei 84 ÷ 7 — nicht falsch, nur unbequem: 80 ÷ 7 geht nicht auf, und die Teilquotienten werden mühsam.",
+          falsch: "Stücke wählen, die nicht glatt durch den Teiler gehen — nicht falsch, nur unbequem: Nicht jedes Stück geht so glatt durch 7 wie 70 und 14 bei 84 ÷ 7.",
           richtig: "Stücke wählen, die glatt durch den Teiler gehen: 84 = 70 + 14.",
         },
         merksatz: "Glatt teilbare Stücke zuerst, das Reststück mit Rest dazu.",
@@ -148,7 +152,7 @@ const ERKLAERUNGEN = (() => {
         bedingungen: "Exakt, solange alle Stücke glatt durch t teilbar sind. Zerlegt man ungeschickt (80 + 4 bei 84 ÷ 7), ist das nicht falsch, nur unbequem, weil 80 ÷ 7 nicht aufgeht. Hat n bei der Teilung durch t einen Rest, geht das Zerlegen trotzdem — siehe grenzen.",
         sonderfaelle: "0 ÷ t = 0 (das leere Stück). Im Kopf zuerst ein rundes, großes Vielfache von t abspalten (Zehnerfaches, wenn es geht), dann ist das zweite Stück klein — bei 96 ÷ 8 sind es 80 ÷ 8 + 16 ÷ 8 = 10 + 2 = 12.",
         grenzen: "Auch mit Rest funktioniert das Zerlegen: 86 = 70 + 16, 70 ÷ 7 = 10, 16 = 2 × 7 + 2 — zusammen 12 Rest 2. Unpraktisch, wenn das Ergebnis im kleinen Einmaleins liegt (bis t × 10): dann direkt hinsagen.",
-        kontrolle: "Probe rückwärts: Quotient × Teiler (plus Rest) muss den Dividend ergeben: 12 × 7 + 2 = 86.",
+        kontrolle: "Probe rückwärts: Quotient × Teiler (plus Rest) muss den Dividend ergeben — hier 12 × 7 = 84.",
       },
     },
 
@@ -156,6 +160,7 @@ const ERKLAERUNGEN = (() => {
     113: {
       art: "exakt",
       e1: {
+        aufgabe: "8⁻¹ mod 39 = ?",
         idee: "Statt zu raten: teilen mit Rest, bis der Rest 1 steht, dann die Zeilen rückwärts einsetzen. Heraus kommt das Inverse von a modulo n.",
         erkennen: "Gesucht ist a⁻¹ mod n — die Zahl x, die bei a × x den Rest 1 lässt; Probieren wird zu lang.",
         beispiel: [
@@ -166,7 +171,7 @@ const ERKLAERUNGEN = (() => {
           { schritt: "5 × 8 = 40 ≡ 1 (mod 39)", gedanke: "8 × 5 = 40 = 39 + 1 — Rest 1, passt. Die 5 ist das Inverse." },
         ],
         aufpassen: {
-          falsch: "Bei 1 = 8 − 1 × 7 aufhören — da sind a und n noch nicht allein.",
+          falsch: "Bei 39 = 4 × 8 + 7 schon aufhören — da sind a = 8 und n = 39 noch nicht allein.",
           richtig: "Weiter einsetzen, bis nur a und n übrig sind: 1 = 5 × 8 − 39.",
         },
         merksatz: "Teilen bis 1, Zeilen rückwärts einsetzen.",
@@ -216,7 +221,7 @@ const ERKLAERUNGEN = (() => {
     <span class="bild-zaehler">Schritt 1 von 4</span>
     <button type="button" class="bild-btn" data-bild-richtung="weiter">Weiter</button>
   </div>
-  <p class="bild-satz">Hin: teilen mit Rest, bis der Rest 1 steht. Zurück: jede Zeile umstellen und die vorherige einsetzen — am Ende steht das Inverse 5.</p>
+  <p class="bild-satz">So sieht der Weg zu 8⁻¹ mod 39 aus: Hin — teilen mit Rest, bis der Rest 1 steht. Zurück — jede Zeile umstellen und die vorherige einsetzen; am Ende steht das Inverse 5.</p>
 </div>`,
     },
 
@@ -224,6 +229,7 @@ const ERKLAERUNGEN = (() => {
     117: {
       art: "exakt",
       e1: {
+        aufgabe: "x ≡ 2 (mod 3), x ≡ 3 (mod 5): x = ?",
         idee: "Zwei Restbedingungen zugleich erfüllen: Start bei r1, dann Schritte der Größe m₁, bis auch der Rest modulo m₂ passt (modulo heißt Rest bei Teilung).",
         erkennen: "Zwei Bedingungen wie x ≡ 2 (mod 3), meist mit teilerfremden Moduln.",
         beispiel: [
@@ -275,6 +281,7 @@ const ERKLAERUNGEN = (() => {
     134: {
       art: "naeherung",
       e1: {
+        aufgabe: "√403 ≈ ?",
         idee: "Du kennst eine Quadratzahl in der Nähe. Von ihrer Wurzel aus gehst du nur noch ein kleines Stück weiter.",
         erkennen: "Wurzel aus einer Zahl, die nah an einer bekannten Quadratzahl liegt.",
         beispiel: [
@@ -282,11 +289,12 @@ const ERKLAERUNGEN = (() => {
           { schritt: "403 − 400 = 3", gedanke: "Es fehlen 3." },
           { schritt: "2 × 20 = 40", gedanke: "Die 3 verteilt sich auf zwei Seiten des Quadrats." },
           { schritt: "3 ÷ 40 = 0,075", gedanke: "Pro Seite kommt 0,075 dazu." },
-          { schritt: "√403 ≈ 20,075", gedanke: "20 plus die Korrektur." },
+          { schritt: "20 + 0,075 = 20,075 ≈ 20,08", gedanke: "20 plus die Korrektur; gerundet auf zwei Nachkommastellen." },
+          { schritt: "√403 ≈ 20,08", gedanke: "Das Ergebnis zum Eintippen." },
         ],
         aufpassen: {
-          falsch: "Durch 20 teilen statt durch 40, also 3 ÷ 20 = 0,15 — doppelt so viel wie erlaubt.",
-          richtig: "Durch die doppelte Wurzel teilen: 3 ÷ 40 = 0,075.",
+          falsch: "Bei 403 durch 20 teilen statt durch 40: 3 ÷ 20 = 0,15 — doppelt so viel Korrektur wie erlaubt.",
+          richtig: "Durch die doppelte Wurzel teilen: 403 − 400 = 3, dann 3 ÷ 40 = 0,075.",
         },
         merksatz: "Abstand durch die doppelte Wurzel.",
       },
@@ -298,7 +306,7 @@ const ERKLAERUNGEN = (() => {
           "Das Quadrat der Näherung liegt nur x × x über n — bei kleinem x ist x × x sehr klein, also liegt die Näherung knapp über der gesuchten Wurzel.",
         ],
         bedingungen: "n muss als a × a + d mit kleinem d schreibbar sein (d klein gegenüber a × a). Bei großem d wird die Näherung grob: √8 von 2 × 2 aus ergibt 2 + (4 ÷ 4) = 3, die echte Wurzel ist etwa 2,83.",
-        genau: "Genau sind die Bausteine: 20 × 20 = 400, 403 − 400 = 3, 2 × 20 = 40, 3 ÷ 40 = 0,075. Genähert ist erst √403 ≈ 20,075. Die Näherung ist nie zu klein und für d ≠ 0 immer etwas zu groß. Genauer Wert: 20,07486…, Fehler etwa 0,00014. Beispiel nebeneinander: 20,075 (Näherung) gegen 20,07486… (genau). Für Kopfrechnen auf zwei Nachkommastellen reicht das.",
+        genau: "Genau sind die Bausteine: 20 × 20 = 400, 403 − 400 = 3, 2 × 20 = 40, 3 ÷ 40 = 0,075. Genähert ist erst √403 ≈ 20,075, auf zwei Nachkommastellen 20,08. Die Näherung ist nie zu klein und für d ≠ 0 immer etwas zu groß. Genauer Wert: 20,07486…, Fehler etwa 0,00014. Beispiel nebeneinander: 20,075 (Näherung) gegen 20,07486… (genau). Für Kopfrechnen auf zwei Nachkommastellen reicht das.",
         sonderfaelle: "d negativ: √396 = √(20 × 20 − 4) ≈ 20 − (4 ÷ 40) = 19,9 — die Korrektur kehrt ihr Vorzeichen um, die Näherung bleibt etwas zu groß.",
         grenzen: "Ungültig ist die Regel nie — sie wird nur ungenau. Was dann: bessere Quadratzahl wählen. √8 von 3 × 3 aus: 3 − (1 ÷ 6) ≈ 2,83 statt 3. Kein Anker in Sicht: erst grob eingrenzen (√5000 liegt zwischen 70 × 70 = 4900 und 71 × 71 = 5041), dann korrigieren.",
         kontrolle: "Probe: 20,075 × 20,075 = 403,005625 — knapp über 403, passt.",
@@ -338,7 +346,7 @@ const ERKLAERUNGEN = (() => {
   <text x="342" y="66" text-anchor="middle" font-size="15" fill="#222">20,1</text>
 </svg>
 </div>
-<p class="bild-satz">Der rote Punkt ist die Näherung 20,075, der schwarze Punkt die echte Wurzel — beide liegen fast auf demselben Ort, der Fehler ist nur etwa 0,0001.</p>`,
+<p class="bild-satz">So sieht √403 auf dem Zahlenstrahl aus: Der Punkt oben ist die Näherung 20,075, der Punkt unten die echte Wurzel — beide liegen fast auf demselben Ort, der Fehler ist nur etwa 0,0001.</p>`,
     },
   };
 })();

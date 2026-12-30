@@ -669,7 +669,7 @@ KRYPTO_KATS.push({
         };
       },
       html: `<p>Erwartungswert = n · p.</p>
-        <p><b>Beispiel:</b> 100 × 0,03 = 3.</p>
+        <p><b>Beispiel:</b> 150 × 0,03 = 4,5.</p>
         <p><b>Sonderfall:</b> Für Angriffe: q Versuche × Erfolgswahrscheinlichkeit = erwartete Erfolge (Technik 246).</p>`,
     },
     {
