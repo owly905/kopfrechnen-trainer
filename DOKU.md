@@ -12,7 +12,7 @@ Offline nutzbare Web-App (PWA) fürs Handy (Google Pixel 10 Pro) mit zwei Modi:
 - **Modus 2 – Krypto** (`krypto/`): 205 Techniken in 10 Kategorien
   (k01 Addition … k10 Endliche Körper) zum mentalen Krypto-Kopfrechnen —
   Plus, Multiplikation, Reste, φ, Fermat, Bits, GF(2^m).
-  Mit **Lernpfad**: 12 Stationen, Voraussetzungen, Freischaltung,
+  Mit **Lernpfad**: 13 Stationen, Voraussetzungen, Freischaltung,
   Lernkarten, Einstufungstests (siehe „Der Lernpfad").
 
 Dazu: Fortschritts-Tracking (EMA pro Technik), adaptive Schwierigkeit
@@ -29,13 +29,13 @@ Live: `https://owly905.github.io/kopfrechnen-trainer/`
 | `styles.css` | Optik: dunkles Design, große Touch-Flächen, handy-optimiert |
 | `tricks.js` | Curriculum: Trick-Erklärungen + Muster-Generatoren (Modus 1) |
 | `krypto/helpers.js` | Geteilte Helfer (Zufall, Zahlentheorie, Bits, F₂-Polynome) + `KRYPTO_KATS`-Registry |
-| `krypto/k01_addition.js` … `krypto/k10_koerper.js` | Krypto-Techniken 1–205 (Modus 2); jede Datei macht nur `KRYPTO_KATS.push({id, titel, techniken: [...]})` |
+| `krypto/k01_addition.js` … `krypto/k11_kurven.js` | Krypto-Techniken 1–220 (Modus 2); jede Datei macht nur `KRYPTO_KATS.push({id, titel, techniken: [...]})` — k11: elliptische Kurven (206–220) |
 | `app.js` | Ablauf: Bildschirme, Runden, Tastenfeld, `bewerte()`, Feedback |
 | `formel.js` | Wandelt normalen Text (Fragen, Schritte, Lexikon) in HTML mit KaTeX-Formeln; ohne `katex` bleibt nur maskierter Text |
 | `vendor/katex/` | KaTeX 0.19.5 lokal (`katex.min.js`, `katex.min.css`, `fonts/` mit 20 woff2, `LICENSE`) — kein CDN, damit alles offline läuft |
-| `lernpfad.js` | Lernpfad (Modus 2): 12 Stationen (80 %-Regel), Voraussetzungen, Freischaltung, Stufen-Sperren, Rundenbau (Bremsen, Festigungs-Viertel), Lernkarten, Einstufungstest |
+| `lernpfad.js` | Lernpfad (Modus 2): 13 Stationen (80 %-Regel), Voraussetzungen, Freischaltung, Stufen-Sperren, Rundenbau (Bremsen, Festigungs-Viertel), Lernkarten, Einstufungstest |
 | `stats.js` | Einstellungen (localStorage) + Statistik: EMA, Klassifikation, Stufenwahl, Tages-Serie, Export/Import (inkl. `kr.lernpfad`) |
-| `sw.js` | Service Worker: Offline-Cache (Version `kopfrechnen-v5`) |
+| `sw.js` | Service Worker: Offline-Cache (Version `kopfrechnen-v10`) |
 | `manifest.webmanifest` | Macht die Seite zur „App" (Name, Icon, Vollbild-Modus) |
 | `icons/` | App-Icons (192/512 px), erzeugt von `tools\make-icons.ps1` |
 | `test.html` | Test im Browser (2.000 Aufgaben pro Generator und Stufe) |
@@ -65,8 +65,8 @@ Live: `https://owly905.github.io/kopfrechnen-trainer/`
 ## Der Lernpfad (Modus 2)
 
 Krypto-Chip **„Lernpfad"** (Standard für neue Nutzer; gespeicherte Auswahl
-bleibt): die 202 übbaren Techniken liegen in 12 Stationen (leicht → schwer).
-Die Startseite zeigt `Station 3 von 12 · 6/17 beherrscht`.
+bleibt): die 220 übbaren Techniken liegen in 13 Stationen (leicht → schwer).
+Die Startseite zeigt `Station 3 von 13 · 6/17 beherrscht`.
 
 **Freischaltung:**
 
@@ -222,7 +222,7 @@ erg`) und verlangt bild bei Hinweis-Schritten. `op` ist `"+"` oder
 3. `<script>`-Tag in `index.html` EINFÜGEN (vor `stats.js`) und die Datei
    in `sw.js` bei `DATEIEN` aufnehmen (nur existierende Dateien — sonst
    scheitert `addAll` komplett!).
-4. `CACHE`-Version in `sw.js` erhöhen (aktuell `kopfrechnen-v5`).
+4. `CACHE`-Version in `sw.js` erhöhen (aktuell `kopfrechnen-v10`).
 5. Test laufen lassen: `node tools/test.js` (Exit 0 = bestanden) — prüft
    auch Stationen und Voraussetzungen; für neue Formate einen Zweig im
    `test-nachrechner.js` ergänzen.
