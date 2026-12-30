@@ -210,7 +210,7 @@ KRYPTO_KATS.push({
             html: `<p>Die Kette rückwärts: 1, 2, 4, 8, … 2^${k} = ${2 ** k}.
               Merkpunkte: 2^10 = 1024 ≈ 10³, 2^16 = 65536.</p>`,
             schritte: [
-              { text: `${2 ** k} liegt auf der Zweierpotenz-Kette — das ist 2 hoch ${k}.`, nr: 126 },
+              { text: `${2 ** k} liegt auf der Zweierpotenz-Kette — das ist 2^${k}.`, nr: 126 },
               { text: teile.join(", ") },
               { text: `Ergebnis: ${k}` },
             ],
@@ -230,7 +230,7 @@ KRYPTO_KATS.push({
             Jede Stufe ist exakt Verdoppeln.</p>
             <p><b>Sonderfall:</b> 2^10 ≈ 10³ („1 kB“), 2^20 ≈ 10⁶ — die Brücke zur Zehnerwelt (Technik 252).</p>`,
           schritte: [
-            { text: `Merkzahl: 2 hoch ${k} ist ${2 ** k}.`, nr: 126 },
+            { text: `Merkzahl: 2^${k} = ${2 ** k}.`, nr: 126 },
             { text: teile.length ? teile.join(", ") : "Anker 1024 ist die Zahl selbst." },
             { text: `Ergebnis: ${2 ** k}` },
           ],
@@ -255,14 +255,14 @@ KRYPTO_KATS.push({
             weg: `${k} Nullen → 10^${k}`,
             html: `<p>Die Zahl der Nullen zählen: ${k} Stück → Exponent ${k}.</p>`,
             schritte: [
-              { text: `${"1" + "0".repeat(k)} hat ${k} Nullen — also 10 hoch ${k}.`, nr: 127 },
+              { text: `${"1" + "0".repeat(k)} hat ${k} Nullen — also 10^${k}.`, nr: 127 },
               { text: `Ergebnis: ${k}` },
             ],
           };
         }
         const name = k === 6 ? "Million" : k === 9 ? "Milliarde" : k === 12 ? "Billion" : k === 15 ? "Billiarde" : k === 18 ? "Trillion" : null;
         const schritte = [
-          { text: `10 hoch ${k} ist 1 mit ${k} Nullen: ${10 ** k}.`, nr: 127 },
+          { text: `10^${k} = ${10 ** k} — 1 mit ${k} Nullen.`, nr: 127 },
         ];
         if (name) schritte.push({ text: `Der Name: ${name}.` });
         schritte.push({ text: `Ergebnis: ${10 ** k}` });
@@ -295,7 +295,7 @@ KRYPTO_KATS.push({
               (Basis wird NICHT multipliziert.)</p>`,
             schritte: [
               { text: `Gleiche Basis: Exponenten addieren, ${m} + ${n} = ${m + n}.`, nr: 128 },
-              { text: `Also x hoch ${m + n}.` },
+              { text: `Also x^${m + n}.` },
               { text: `Ergebnis: ${m + n}` },
             ],
           };
@@ -313,7 +313,7 @@ KRYPTO_KATS.push({
             <p><b>Warum:</b> a^m · a^n = (a·a·…·a) m+n-mal — Multiplikation ist „Anhängen“ von Faktoren.</p>`,
           schritte: [
             { text: `Gleiche Basis: Exponenten addieren, ${m} + ${n} = ${m + n}.`, nr: 128 },
-            { text: `${b} hoch ${m + n} ist ${b ** (m + n)}.` },
+            { text: `${b}^${m + n} = ${b ** (m + n)}.` },
             { text: `Ergebnis: ${b ** (m + n)}` },
           ],
         };
@@ -335,7 +335,7 @@ KRYPTO_KATS.push({
             html: `<p>Division gleicher Basis: Exponenten subtrahieren — x^${m} / x^${n} = x^${m - n}.</p>`,
             schritte: [
               { text: `Exponenten subtrahieren, ${m} − ${n} = ${m - n}.`, nr: 129 },
-              { text: `Also x hoch ${m - n}.` },
+              { text: `Also x^${m - n}.` },
               { text: `Ergebnis: ${m - n}` },
             ],
           };
@@ -353,7 +353,7 @@ KRYPTO_KATS.push({
             <p><b>Sonderfall:</b> m = n ⇒ Ergebnis 1 (a^k/a^k = a^0 = 1).</p>`,
           schritte: [
             { text: `Exponenten subtrahieren, ${m} − ${n} = ${m - n}.`, nr: 129 },
-            { text: `${b} hoch ${m - n} ist ${b ** (m - n)}.` },
+            { text: `${b}^${m - n} = ${b ** (m - n)}.` },
             { text: `Ergebnis: ${b ** (m - n)}` },
           ],
         };
@@ -376,7 +376,7 @@ KRYPTO_KATS.push({
               Nicht addieren! Das ist der häufigste Fehler.</p>`,
             schritte: [
               { text: `Exponenten multiplizieren, ${m} × ${n} = ${m * n}.`, nr: 130 },
-              { text: `Also x hoch ${m * n}.` },
+              { text: `Also x^${m * n}.` },
               { text: `Ergebnis: ${m * n}` },
             ],
           };
@@ -396,7 +396,7 @@ KRYPTO_KATS.push({
             <p><b>Sonderfall:</b> (a^m)^n ≠ a^(m+n) — Verwechslung mit a^m · a^n ist der Klassiker.</p>`,
           schritte: [
             { text: `Exponenten multiplizieren, ${m} × ${n} = ${m * n}.`, nr: 130 },
-            { text: `${b} hoch ${m * n} ist ${b ** (m * n)}.` },
+            { text: `${b}^${m * n} = ${b ** (m * n)}.` },
             { text: `Ergebnis: ${b ** (m * n)}` },
           ],
         };
@@ -416,16 +416,16 @@ KRYPTO_KATS.push({
         let [b, k] = ziehen();
         while (b ** k > 1024) [b, k] = ziehen();
         return {
-          frage: `${b} hoch minus ${k} als Bruch`,
+          frage: `${b}^(−${k}) als Bruch`,
           antwort: [1, b ** k],
           format: "frac",
-          weg: `Negativer Exponent heißt Kehrwert: ${b} hoch minus ${k} ist 1/${b ** k}`,
-          html: `<p>Negativer Exponent heißt Kehrwert: ${b} hoch minus ${k} ist 1 durch ${b} hoch ${k}.
-            ${b} hoch ${k} ist ${b ** k} — der Nenner. Eingabe als Bruch, z. B. „1/${b ** k}“.</p>
-            <p><b>Sonderfall:</b> ${b} hoch 0 ist 1 — die Grenze der Kette; kleine negative Exponenten sind große Nenner.</p>`,
+          weg: `Negativer Exponent heißt Kehrwert: ${b}^(−${k}) = 1/${b ** k}`,
+          html: `<p>Negativer Exponent heißt Kehrwert: ${b}^(−${k}) = 1/${b}^${k}.
+            ${b}^${k} = ${b ** k} — der Nenner. Eingabe als Bruch, z. B. „1/${b ** k}“.</p>
+            <p><b>Sonderfall:</b> ${b}^0 = 1 — die Grenze der Kette; kleine negative Exponenten sind große Nenner.</p>`,
           schritte: [
-            { text: `Negativer Exponent heißt Kehrwert: ${b} hoch minus ${k} ist 1 durch ${b} hoch ${k}.`, nr: 131 },
-            { text: `${b} hoch ${k} ist ${b ** k} — der Nenner.` },
+            { text: `Negativer Exponent heißt Kehrwert: ${b}^(−${k}) = 1/${b}^${k}.`, nr: 131 },
+            { text: `${b}^${k} = ${b ** k} — der Nenner.` },
             { text: `Ergebnis: 1/${b ** k}` },
           ],
         };
@@ -484,8 +484,8 @@ KRYPTO_KATS.push({
             Dann hoch ${m}: ${wurzel}^${m} = ${erg}.</p>
             <p><b>Sonderfall:</b> a^(m/n) heißt: erst n-te Wurzel aus a, dann hoch m — Wurzel zuerst ist meist leichter.</p>`,
           schritte: [
-            { text: `Erst die ${n}-te Wurzel: ${wurzel} hoch ${n} ist ${b}.`, nr: 132 },
-            { text: `Dann hoch ${m}: ${wurzel} hoch ${m} ist ${erg}.` },
+            { text: `Erst die ${n}-te Wurzel: ${wurzel}^${n} = ${b}.`, nr: 132 },
+            { text: `Dann hoch ${m}: ${wurzel}^${m} = ${erg}.` },
             { text: `Ergebnis: ${erg}` },
           ],
         };
@@ -532,19 +532,23 @@ KRYPTO_KATS.push({
         const d = ri(1, Math.max(1, Math.min(stufe <= 1 ? 4 : 9, Math.floor(a / 4))));
         const n = a * a + d;
         const appr = +(a + d / (2 * a)).toFixed(2);
+        const korr = d / (2 * a);
+        const korrExakt = (1000 * d) % (2 * a) === 0; /* Korrektur exakt darstellbar (z. B. /40) → „=“ statt „≈“ */
+        const korrTxt = korrExakt ? dezi(korr) : deziFix(korr, 3);
+        const apprExakt = (100 * d) % (2 * a) === 0; /* Ergebnis kommt ohne Rundung aus */
         return {
           frage: `√${n} ≈ ? (Näherung über ${a}², auf 2 Nachkommastellen)`,
           antwort: appr,
           format: "dec",
           toleranz: 0.05,
-          weg: `√(${a}² + ${d}) ≈ ${a} + ${d}/(2·${a}) ≈ ${a} + ${deziFix(d / (2 * a), 3)} ≈ ${deziFix(appr, 2)}`,
+          weg: `√(${a}² + ${d}) ≈ ${a} + ${d}/(2·${a}) ${korrExakt ? "=" : "≈"} ${a} + ${korrTxt} ${apprExakt ? "=" : "≈"} ${dezi(appr)}`,
           html: `<p>${n} liegt ${d} über ${a}² = ${a * a}. Korrekturregel:
-            √(${a}² + ${d}) ≈ ${a} + ${d}/(2·${a}) ≈ ${a} + ${deziFix(d / (2 * a), 3)} ≈ ${deziFix(appr, 2)}.</p>
+            √(${a}² + ${d}) ≈ ${a} + ${d}/(2·${a}) ${korrExakt ? "=" : "≈"} ${a} + ${korrTxt} ${apprExakt ? "=" : "≈"} ${dezi(appr)}.</p>
             <p><b>Sonderfall:</b> Warum: (a + x)² ≈ a² + 2·a·x — linearisieren; der Fehler ist d²/(8a³), hier winzig.</p>`,
           schritte: [
             { text: `${n} liegt ${d} über ${a}² = ${a * a}.`, nr: 134 },
-            { text: `Korrektur: ${d} / ${2 * a} ≈ ${deziFix(d / (2 * a), 3)}.` },
-            { text: `${a} + ${deziFix(d / (2 * a), 3)} ≈ ${deziFix(appr, 2)} — sichtbar gerundet.` },
+            { text: `Korrektur: ${d} / ${2 * a} ${korrExakt ? "=" : "≈"} ${korrTxt}.` },
+            { text: `${a} + ${korrTxt} ${apprExakt ? `= ${dezi(appr)}` : `≈ ${dezi(appr)} — sichtbar gerundet`}.` },
             { text: `Ergebnis: ${dezi(appr)}` },
           ],
         };
@@ -629,7 +633,7 @@ KRYPTO_KATS.push({
         const schritte = [];
         const hoch = bin.length - 1;
         let rest = n - 2 ** hoch;
-        schritte.push({ text: `Größte Zweierpotenz: 2 hoch ${hoch} ist ${2 ** hoch} — abziehen, Rest ${rest}.`, nr: 137 });
+        schritte.push({ text: `Größte Zweierpotenz: 2^${hoch} = ${2 ** hoch} — abziehen, Rest ${rest}.`, nr: 137 });
         const weitere = teile.slice(1);
         const einzeln = weitere.length > 6 ? weitere.slice(0, -4) : weitere;
         const zumSchluss = weitere.length > 6 ? weitere.slice(-4) : [];
@@ -682,9 +686,9 @@ KRYPTO_KATS.push({
             Innen: ${b}^${m} = ${b ** m}; dann hoch ${n}: ${b ** m}^${n} = ${b ** total}.</p>
             <p><b>Sonderfall:</b> 2^20 = (2^10)² = 1024² — der Klassiker für Schlüsselgrößen (1024² = 1048576).</p>`,
           schritte: [
-            { text: `Gruppieren: ${b} hoch ${total} ist (${b} hoch ${m}) hoch ${n}.`, nr: 138 },
-            { text: `Innen: ${b} hoch ${m} ist ${b ** m}.` },
-            { text: `Dann ${b ** m} hoch ${n} ist ${b ** total}.` },
+            { text: `Gruppieren: ${b}^${total} = (${b}^${m})^${n}.`, nr: 138 },
+            { text: `Innen: ${b}^${m} = ${b ** m}.` },
+            { text: `Dann ${b ** m}^${n} = ${b ** total}.` },
             { text: `Ergebnis: ${b ** total}` },
           ],
         };
@@ -710,8 +714,8 @@ KRYPTO_KATS.push({
             <p><b>Sonderfall:</b> Logarithmus ist die Umkehrung des Potenzierens —
             Exponent „herausziehen“.</p>`,
           schritte: [
-            { text: `${basis} hoch ${k} ist ${basis ** k}.`, nr: 139 },
-            { text: `Also log${basis === 10 ? "₁₀" : basis === 2 ? "₂" : "₃"}(${basis ** k}) ist ${k}.` },
+            { text: `${basis}^${k} = ${basis ** k}.`, nr: 139 },
+            { text: `Also log${basis === 10 ? "₁₀" : basis === 2 ? "₂" : "₃"}(${basis ** k}) = ${k}.` },
             { text: `Ergebnis: ${k}` },
           ],
         };
@@ -728,25 +732,26 @@ KRYPTO_KATS.push({
         const n = Math.round(2 ** k * f);
         const klein = n <= 2 ** k ? 2 ** (k - 1) : 2 ** k;
         const gross = n <= 2 ** k ? 2 ** k : 2 ** (k + 1);
+        const exakt = n === 2 ** k; /* n ist selbst die Zweierpotenz → „=“ statt „≈“ */
         const schritte = [
           { text: `${n} liegt zwischen ${klein} und ${gross}.`, nr: 140 },
           { text: `${n} − ${klein} = ${n - klein}, ${gross} − ${n} = ${gross - n}.` },
-          { text: `${n} liegt näher an ${2 ** k} — log₂(${n}) ≈ ${k}.` },
+          { text: exakt ? `${n} ist selbst Zweierpotenz — log₂(${n}) = ${k}.` : `${n} liegt näher an ${2 ** k} — log₂(${n}) ≈ ${k}.` },
           { text: `Ergebnis: ${k}` },
         ];
         return {
-          frage: `${n} liegt welcher Zweierpotenz am nächsten? → log₂(${n}) ≈ ? (Exponent)`,
+          frage: `${n} liegt welcher Zweierpotenz am nächsten? → log₂(${n}) ${exakt ? "=" : "≈"} ? (Exponent)`,
           antwort: k,
           format: "int",
-          weg: `${n} liegt zwischen ${klein} und ${gross}; Abstände: ${n} − ${klein} = ${n - klein}, ${gross} − ${n} = ${gross - n} → näher an ${2 ** k} — log₂ ≈ ${k}`,
+          weg: `${n} liegt zwischen ${klein} und ${gross}; Abstände: ${n} − ${klein} = ${n - klein}, ${gross} − ${n} = ${gross - n} → ${exakt ? `genau ${2 ** k} — log₂ = ${k}` : `näher an ${2 ** k} — log₂ ≈ ${k}`}`,
           html: `<p>${n} liegt zwischen ${klein} und ${gross}. Abstände zu beiden Nachbarn:
             ${n} − ${klein} = ${n - klein}, ${gross} − ${n} = ${gross - n}.</p>
-            <p>Näher an ${2 ** k} — also log₂(${n}) ≈ ${k}. (Wichtig: Schätzen heißt hier „nächste Potenz“, nicht exakt.)</p>
-            <p><b>Sonderfall:</b> 2 hoch 10 ist 1024, also rund 1000: „10 Bit ≈ 3 Dezimalstellen“ — Umrechnung.Bit↔Dezimal.</p>`,
+            <p>${exakt ? `Genau ${2 ** k} — also log₂(${n}) = ${k}.` : `Näher an ${2 ** k} — also log₂(${n}) ≈ ${k}.`} (Wichtig: Schätzen heißt hier „nächste Potenz“, nicht exakt.)</p>
+            <p><b>Sonderfall:</b> 2^10 = 1024, also rund 1000: „10 Bit ≈ 3 Dezimalstellen“ — Umrechnung.Bit↔Dezimal.</p>`,
           schritte,
         };
       },
-      html: `<p>log₂ abschätzen: nächste Zweierpotenz suchen; 2 hoch 10 ≈ 1000 als Anker.</p>
+      html: `<p>log₂ abschätzen: nächste Zweierpotenz suchen; 2^10 ≈ 1000 als Anker.</p>
         <p><b>Beispiel:</b> log₂(1000) ≈ 10.</p>
         <p><b>Sonderfall:</b> Faustformel: 10 Bit ≈ 3 Dezimalstellen; 128-Bit-Sicherheit ≈ 39 Stellen.</p>`,
     },

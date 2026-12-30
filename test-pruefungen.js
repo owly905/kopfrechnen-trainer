@@ -20,8 +20,9 @@
    - kein NaN/undefined/null in den Schritt-Texten
    - nr verweist auf eine Lernpfad-Technik, die nicht SPÄTER im Lernpfad
      steht als die eigene Technik
-   - jede Gleichung in den Texten stimmt (unabhängig nachgerechnet,
-     links nach rechts, nur ein Operatortyp je Gleichung); Stellennamen
+   - jede Formel in den Texten stimmt (Formel-Leser, N1: rechnet ^, ²/³,
+     % von, Brüche mit ×, Punkt vor Strich, log₂, ≡ (mod …) und
+     Bitfolgen mit ⊕/AND/OR wirklich nach; Unlesbares zählt er); Stellennamen
      nach Ziffern ("7 Zehner") werden als Stellenwert gelesen
    - der letzte Schritt nennt das Ergebnis so, wie man es eintippt —
      bei Ja/Nein das Wort mit Grund, bei Rest "q R r"
@@ -52,42 +53,474 @@ const PRUEF = (() => {
     } catch (e) { return new Set(); }
   })();
 
-  /* Gleichungen in Schritt-Texten: komplette Kette vor dem = greifen
-     ("3 + 10 + 6 = 19" als EINE Gleichung, nicht "10 + 6 = 19").
-     Operatoren: + − × · / : (Division, z. B. "480 / 2 = 240"). */
-  /* Etappe 3: rechte Seite darf wiederum eine Kette sein — die Leih-Hinweise
-     nennen das Umpacken ("35 = 20 + 15", "56 Zehner = 46 Zehner + 10 Zehner"),
-     und die rechte Seite muss als Ganzes rechnen, nicht nur die erste Zahl. */
-  const GLEICHUNG = /(-?[\d.,]+(?:\s*[+×·:/-]\s*-?[\d.,]+)*)\s*=\s*(-?[\d.,]+(?:\s*[+×·:/-]\s*-?[\d.,]+)*)/g;
 
   /* Stellennamen nach Ziffern sind Stellenwert-Beschreibungen, keine
      Zahlen: "7 Zehner + 7 Zehner = 14 Zehner" rechnet als "7 + 7 = 14". */
   const STELLWORT = /\s*(Tausendstel|Hundertstel|Zehntel|Tausender|Hunderter|Zehner|Einer)\b/g;
 
   function normText(s) {
-    return String(s).replace(/−/g, "-").replace(/,/g, ".");
+    return String(s).replace(/−/g, "-").replace(/,/g, ".").replace(/\u00a0/g, " ");
   }
 
-  /* Kette auswerten: "3 + 10 + 6" -> 19, links nach rechts.
-     Gemischte Operatoren sind ein Fehler (bewusst streng: der Test soll
-     nicht raten, was gemeint war). Der Blick hinter die Zahl verhindert,
-     dass das Minuszeichen von "-69" als Operator gelesen wird. */
-  function ketteAuswerten(kette) {
-    const teile = kette.trim().split(/(?<=[\d.,])\s*([+×·:/-])\s*/);
-    let wert = Number(teile[0]);
-    if (!Number.isFinite(wert)) return { fehler: `Zahl unlesbar: "${teile[0].slice(0, 40)}"` };
-    let art = null;
-    for (let i = 1; i + 1 < teile.length; i += 2) {
-      const x = Number(teile[i + 1]);
-      if (!Number.isFinite(x)) return { fehler: `Zahl unlesbar: "${teile[i + 1].slice(0, 40)}"` };
-      if (art == null) art = teile[i];
-      else if (teile[i] !== art) return { fehler: `gemischte Operatoren "${art}" und "${teile[i]}"` };
-      if (art === "+") wert += x;
-      else if (art === "-") wert -= x;
-      else if (art === "×" || art === "·") wert *= x;
-      else wert /= x;
+  /* ---------- Formel-Leser (N1 30.12.) ----------
+     Liest die Formeln, die der Nachtlauf in Worte gekleidet hatte,
+     wirklich und rechnet sie nach: ^ und ²/³ (Hochzahlen), % von
+     (Prozent), Brüche mit / und × mit Punkt vor Strich (echte
+     Präzedenz), Dezimalzahlen vor Satzpunkt, log₂(…), ≡ … (mod …),
+     Bitfolgen mit ⊕/AND/OR. 0/1-Ketten gelten nur in Ketten mit
+     Bit-Operator als Binärzahlen ("1 + 1 = 10" bleibt der Fehler
+     2 ≠ 10). Lesbar und falsch -> fehler. Nicht lesbar (Wörter wie
+     in "2 hoch 5 = 32", Kongruenz ohne Modul) -> Zählung in
+     unlesbar, statt es falsch zu lesen. Variablen-Gleichungen
+     ("k = 5") zählt er als variabel — dort gibt es nichts
+     nachzurechnen. Doppelpunkt ist nur Division, wenn direkt davor
+     eine Ziffer steht; sonst trennt er Prosa von der Rechnung. */
+  const WORT_VERBINDER = new Set(["hoch", "minus", "plus", "mal", "gegen",
+    "durch", "geteilt", "ist", "sind", "ergibt", "macht"]);
+  const LEITWORT = new Set(["ist", "sind", "ergibt", "macht"]);
+  const MATH_SONDER = /[\u2070-\u209f\u00b9\u207b\u221a\u2211\u220f\u2299]/;
+  const AUSDR_START = new Set(["z", "(", "-", "log"]);
+
+  function formelKlauseln(text) {
+    /* Satzgrenzen: Punkt ohne Ziffer dahinter, Komma, ; ! ? — – */
+    const s = String(text);
+    const klauseln = [];
+    let aktuell = "";
+    for (let i = 0; i < s.length; i++) {
+      const z = s[i];
+      if (z === "." && /\d/.test(s[i + 1] ?? "")) { aktuell += z; continue; }
+      if (".;,!?—–".includes(z)) {
+        if (aktuell.trim()) klauseln.push(aktuell.trim());
+        aktuell = "";
+        continue;
+      }
+      aktuell += z;
     }
-    return { wert };
+    if (aktuell.trim()) klauseln.push(aktuell.trim());
+    return klauseln;
+  }
+
+  function formelTokens(klausel) {
+    const s = klausel;
+    const hatBitOp = /⊕|\bAND\b|\bOR\b/.test(s);
+    const tokens = [];
+    let i = 0;
+    while (i < s.length) {
+      const z = s[i];
+      if (/\s/.test(z)) { i++; continue; }
+      const a0 = i;
+      if (/\d/.test(z) || (z === "." && /\d/.test(s[i + 1] ?? ""))) {
+        let j = i;
+        while (j < s.length && /\d/.test(s[j])) j++;
+        if (s[j] === "." && /\d/.test(s[j + 1] ?? "")) {
+          j++;
+          while (j < s.length && /\d/.test(s[j])) j++;
+        }
+        const roh = s.slice(i, j);
+        const binr = hatBitOp && /^[01]{2,}$/.test(roh);
+        tokens.push({ t: "z", v: binr ? parseInt(roh, 2) : parseFloat(roh), roh, a: a0, b: j });
+        i = j;
+        continue;
+      }
+      if (s.startsWith("log₂", i)) { tokens.push({ t: "log", a: a0, b: i + 4 }); i += 4; continue; }
+      if (z === "²" || z === "³") { tokens.push({ t: z, a: a0, b: a0 + 1 }); i++; continue; }
+      if ("+×·*/:^%()=≈≡⊕-".includes(z)) {
+        if (z === ":") {
+          const vor = s.slice(0, i).replace(/\s+$/, "");
+          if (!/\d$/.test(vor)) { tokens.push({ t: "x", roh: ":", a: a0, b: a0 + 1 }); i++; continue; }
+        }
+        tokens.push({ t: z, a: a0, b: a0 + 1 });
+        i++;
+        continue;
+      }
+      const w = /^[A-Za-zÄÖÜäöüß]+/.exec(s.slice(i));
+      if (w) { tokens.push({ t: "w", w: w[0], a: a0, b: a0 + w[0].length }); i += w[0].length; continue; }
+      tokens.push({ t: "x", roh: z, a: a0, b: a0 + 1 });
+      i++;
+    }
+    return tokens;
+  }
+  /* Ausdruck parsern: Punkt vor Strich, ^ rechtsbündig, ²/³/% als
+     Nachsatz, log₂, Klammern, ⊕/AND/OR als eigene Bit-Ebene. Wirft
+     bei Unlesbarem — der Aufrufer zählt es dann, statt falsch zu
+     lesen. */
+  function parseAusdruck(tokens, von, bis) {
+    let i = von;
+    const unlesbar = (grund) => {
+      const rest = tokens.slice(Math.min(i, bis), bis)
+        .map((t) => t.roh ?? t.w ?? t.t).join(" ");
+      throw new Error(`${grund} — Rest: "${rest.slice(0, 40)}"`);
+    };
+    const bitEbene = () => {
+      let v = ausdruck();
+      while (i < bis) {
+        const t = tokens[i];
+        if (t.t === "⊕") { i++; v = v ^ ausdruck(); }
+        else if (t.t === "w" && (t.w === "AND" || t.w === "OR")) {
+          const und = t.w === "AND";
+          i++;
+          v = und ? (v & ausdruck()) : (v | ausdruck());
+        } else break;
+      }
+      return v;
+    };
+    const ausdruck = () => {
+      let v = term();
+      while (i < bis) {
+        const t = tokens[i];
+        if (t.t === "+") { i++; v += term(); }
+        else if (t.t === "-") { i++; v -= term(); }
+        else break;
+      }
+      return v;
+    };
+    const term = () => {
+      let v = potenz();
+      while (i < bis) {
+        const t = tokens[i];
+        if (t.t === "×" || t.t === "·" || t.t === "*") { i++; v *= potenz(); }
+        else if (t.t === "/" || t.t === ":") {
+          i++;
+          const d = potenz();
+          if (d === 0) unlesbar("Division durch 0");
+          v /= d;
+        } else break;
+      }
+      return v;
+    };
+    const potenz = () => {
+      const b = basis();
+      if (i < bis && tokens[i].t === "^") { i++; return Math.pow(b, potenz()); }
+      return b;
+    };
+    const nachsatz = (v) => {
+      for (;;) {
+        const t = tokens[i];
+        if (t && t.t === "²") { i++; v = v * v; continue; }
+        if (t && t.t === "³") { i++; v = v * v * v; continue; }
+        if (t && t.t === "%") {
+          i++;
+          if (tokens[i] && tokens[i].t === "w" && tokens[i].w === "von") {
+            i++;
+            v = (v / 100) * potenz();
+          } else v /= 100;
+          continue;
+        }
+        return v;
+      }
+    };
+    const basis = () => {
+      const t = tokens[i];
+      if (!t) unlesbar("Ausdruck unvollständig");
+      if (t.t === "-") { i++; return -basis(); }
+      if (t.t === "(") {
+        i++;
+        const v = bitEbene();
+        if (!tokens[i] || tokens[i].t !== ")") unlesbar("Klammer nicht geschlossen");
+        i++;
+        return nachsatz(v);
+      }
+      if (t.t === "log") {
+        i++;
+        let arg;
+        if (tokens[i] && tokens[i].t === "(") {
+          i++;
+          arg = bitEbene();
+          if (!tokens[i] || tokens[i].t !== ")") unlesbar("Klammer nicht geschlossen");
+          i++;
+        } else arg = potenz();
+        if (!(arg > 0)) unlesbar(`log₂ von ${arg}`);
+        return nachsatz(Math.log2(arg));
+      }
+      if (t.t === "z") { i++; return nachsatz(t.v); }
+      unlesbar(`unerwartet "${t.roh ?? t.w ?? t.t}"`);
+    };
+    const v = bitEbene();
+    if (i !== bis) unlesbar("Ausdruck endet nicht am Rand");
+    return v;
+  }
+  const MOD_WORT = (t) => !!t && t.t === "w" && t.w.toLowerCase() === "mod";
+  const AUSDR_ENDE = (t) => t && (t.t === "z" || t.t === "²" || t.t === "³" || t.t === ")");
+
+  /* Schließt die Klammer an closeIdx ein "(mod m)"? */
+  function istModKlammer(tokens, closeIdx) {
+    let tiefe = 0;
+    for (let k = closeIdx; k >= 0; k--) {
+      if (tokens[k].t === ")") tiefe++;
+      else if (tokens[k].t === "(") {
+        tiefe--;
+        if (tiefe === 0) return MOD_WORT(tokens[k + 1]) && tokens[k + 2] && tokens[k + 2].t === "z";
+      }
+    }
+    return false;
+  }
+
+  function plausibel(t) {
+    return t.t === "z" || t.t === "log" || t.t === "-" ||
+      "+×·*/:^%²³()⊕".includes(t.t) ||
+      (t.t === "w" && (t.w === "AND" || t.w === "OR" || t.w.toLowerCase() === "von"));
+  }
+
+  /* Ausdruck links vom Relationszeichen sammeln. stopp != null heißt:
+     der Ausdruck ist vermutlich nur ein Teil eines Wort-Satzes
+     ("2 hoch 5 = 32") — dann zählt die Gleichung als unlesbar. */
+  function walkRueckwaerts(tokens, i) {
+    let s = i;
+    let stopp = null;
+    while (s > 0) {
+      const p = tokens[s - 1];
+      if (p.t === ")") {
+        if (istModKlammer(tokens, s - 1)) break;
+        if (!AUSDR_ENDE(tokens[s - 2])) break;
+        s--;
+        continue;
+      }
+      if (p.t === "(") {
+        if (!tokens[s] || !AUSDR_START.has(tokens[s].t)) break;
+        s--;
+        continue;
+      }
+      if (plausibel(p)) { s--; continue; }
+      if (p.t === "w") {
+        const w = p.w.toLowerCase();
+        if (w.length === 1) { stopp = { grund: "variabel", wort: p.w }; break; }
+        if (WORT_VERBINDER.has(w)) { stopp = { grund: "verbinder", wort: p.w }; break; }
+        break;
+      }
+      if (p.t === "x") {
+        if (MATH_SONDER.test(p.roh)) stopp = { grund: "sonder", wort: p.roh };
+        break;
+      }
+      break;
+    }
+    return { ab: s, stopp };
+  }
+
+  function walkVorwaerts(tokens, i) {
+    let e = i + 1;
+    let stopp = null;
+    while (e < tokens.length) {
+      const q = tokens[e];
+      if (q.t === "(" && MOD_WORT(tokens[e + 1])) break;
+      if (q.t === "(") {
+        if (!tokens[e + 1] || !AUSDR_START.has(tokens[e + 1].t)) break;
+        e++;
+        continue;
+      }
+      if (q.t === ")") {
+        if (!AUSDR_ENDE(tokens[e - 1])) break;
+        e++;
+        continue;
+      }
+      if (plausibel(q)) { e++; continue; }
+      if (q.t === "w") {
+        const w = q.w.toLowerCase();
+        if (w.length === 1) { stopp = { grund: "variabel", wort: q.w }; break; }
+        /* rechts dürfen "ist/sind/ergibt/macht" als Prosa-Ausleitung
+           folgen ("= 361 ist Merkwissen") — die Gleichung ist komplett.
+           Rechen-Wörter (hoch, mal, minus …) bleiben verdächtig: sie
+           deuten auf eine Wort-Gleichung, die nur teilweise gelesen
+           wurde. */
+        if (WORT_VERBINDER.has(w) && !LEITWORT.has(w)) {
+          stopp = { grund: "verbinder", wort: q.w };
+          break;
+        }
+        break;
+      }
+      if (q.t === "x") {
+        if (MATH_SONDER.test(q.roh)) stopp = { grund: "sonder", wort: q.roh };
+        break;
+      }
+      break;
+    }
+    return { bis: e, stopp };
+  }
+
+  /* Schritt-Text prüfen: End-Nullen + alle =/≈/≡-Gleichungen. */
+  function formelPruefen(text) {
+    const fehler = [];
+    const unlesbar = [];
+    let variabel = 0;
+    const normiert = normText(text).replace(STELLWORT, "");
+    /* N1.5: keine End-Nullen ("0,300", "148,40", "10,0") */
+    const zahlRe = /\d+\.\d+/g;
+    let mz;
+    while ((mz = zahlRe.exec(normiert)) !== null) {
+      if (/0$/.test(mz[0].split(".")[1])) {
+        fehler.push(`End-Null "${mz[0]}" — Zahl so schreiben, wie man sie eintippt (dezi)`);
+      }
+    }
+    for (const klausel of formelKlauseln(normiert)) {
+      const tokens = formelTokens(klausel);
+      for (let i = 0; i < tokens.length; i++) {
+        const t = tokens[i];
+        if (t.t !== "=" && t.t !== "≈" && t.t !== "≡") continue;
+        const ort = klausel.slice(0, 60);
+        const links = walkRueckwaerts(tokens, i);
+        const rechts = walkVorwaerts(tokens, i);
+        if (links.stopp?.grund === "variabel" || rechts.stopp?.grund === "variabel") { variabel++; continue; }
+        if (links.stopp || rechts.stopp) {
+          const wort = (links.stopp ?? rechts.stopp).wort;
+          unlesbar.push(`Gleichung mit "${wort}" unlesbar — "${ort}"`);
+          continue;
+        }
+        if (links.ab === i) { unlesbar.push(`leere linke Seite — "${ort}"`); continue; }
+        if (rechts.bis === i + 1) { unlesbar.push(`leere rechte Seite — "${ort}"`); continue; }
+        let wl, wr;
+        try { wl = parseAusdruck(tokens, links.ab, i); }
+        catch (e) { unlesbar.push(`${e.message} links von "${t.t}" — "${ort}"`); continue; }
+        try { wr = parseAusdruck(tokens, i + 1, rechts.bis); }
+        catch (e) { unlesbar.push(`${e.message} rechts von "${t.t}" — "${ort}"`); continue; }
+        if (t.t === "=") {
+          if (Math.abs(wl - wr) > 1e-9) fehler.push(`"${ort}" stimmt nicht (${wl} ≠ ${wr})`);
+        } else if (t.t === "≈") {
+          if (Math.abs(wl - wr) <= 1e-9) {
+            fehler.push(`≈, obwohl exakt gleich (${wl}) — dann "=" — "${ort}"`);
+          }
+        } else {
+          let modul = null;
+          if (tokens[rechts.bis]?.t === "(" && MOD_WORT(tokens[rechts.bis + 1]) &&
+              tokens[rechts.bis + 2] && tokens[rechts.bis + 2].t === "z" &&
+              tokens[rechts.bis + 3] && tokens[rechts.bis + 3].t === ")") {
+            modul = tokens[rechts.bis + 2].v;
+          } else {
+            for (let k = rechts.bis + 1; k + 3 < tokens.length; k++) {
+              if (tokens[k].t === "(" && MOD_WORT(tokens[k + 1]) &&
+                  tokens[k + 2].t === "z" && tokens[k + 3].t === ")") {
+                modul = tokens[k + 2].v;
+                break;
+              }
+            }
+          }
+          if (modul == null || !(modul > 0)) {
+            unlesbar.push(`Kongruenz ohne (mod …) — "${ort}"`);
+            continue;
+          }
+          const a = ((wl % modul) + modul) % modul;
+          const b = ((wr % modul) + modul) % modul;
+          if (a !== b) fehler.push(`"${ort}" stimmt nicht (mod ${modul}): ${wl} ≢ ${wr}`);
+        }
+      }
+    }
+    return { fehler, unlesbar, variabel };
+  }
+
+  /* ---------- Extraktion für tools/test-stationen.js (N1) ----------
+     Dieselben walks wie formelPruefen, aber statt zu prüfen liefert
+     sie die "="-Gleichungen mit Roh-Strings (Original-Schreibweise)
+     und ausgewerteten Werten. Alles andere (≈/≡, Prosa, Teil-Formeln
+     vor Wort-Verbindern) kommt als { art: "prosa", text } in
+     Textreihenfolge — Zahlen darin zählen beim Bekannt-Scan als
+     "früher im Text", wie es der alte Regex-Scan las. Ist eine Seite
+     nur teilweise lesbar (Wort-Gleichung), ist der Roh-String eben-
+     falls nur teilweise — Zahl-Regeln überspringen ihn dann. */
+  function rohVonBis(klausel, tokens, von, bis) {
+    if (!(von < bis) || bis > tokens.length) return "";
+    return klausel.slice(tokens[von].a, tokens[bis - 1].b).trim();
+  }
+
+  function formelGleichungen(text) {
+    const items = [];
+    /* Bewusst OHNE STELLWORT-Abzug: die Technik-Musterregeln in
+       test-stationen.js sahen Wort-Formen wie "7 Zehner" nie als
+       Rechnung — so bleibt ihre Stärke unverändert. */
+    const normiert = normText(text);
+    for (const klausel of formelKlauseln(normiert)) {
+      const tokens = formelTokens(klausel);
+      let cursor = 0;
+      const prosa = (von, bis) => {
+        const t = rohVonBis(klausel, tokens, von, bis);
+        if (t) items.push({ art: "prosa", text: t });
+      };
+      for (let i = 0; i < tokens.length; i++) {
+        const t = tokens[i];
+        if (t.t !== "=" && t.t !== "≈" && t.t !== "≡") continue;
+        const links = walkRueckwaerts(tokens, i);
+        const rechts = walkVorwaerts(tokens, i);
+        if (t.t !== "=") {
+          /* ≈/≡ prüft formelPruefen; hier zählt nur ihr Prosa-Umfeld. */
+          prosa(cursor, rechts.bis);
+          cursor = rechts.bis;
+          continue;
+        }
+        /* Der alte Regex verlangte beidseitigen Zahlen-Anfang
+           ("-?[\d.]+ … = -?[\d.]+ …"). Beginnt eine Seite mit Operator,
+           Klammer oder Wort ("×9 = ×10 minus …", "(12 / 3 = 4), also …"),
+           sah er dort keine Gleichung — genauso unsichtbar bleiben:
+           der ganze Span läuft als Prosa durch (seine Zahlen zählen
+           beim Bekannt-Scan weiter als "früher im Text"). */
+        const startetZahl = (von) => {
+          const t0 = tokens[von];
+          return !!t0 && (t0.t === "z" ||
+            (t0.t === "-" && !!tokens[von + 1] && tokens[von + 1].t === "z"));
+        };
+        if (!startetZahl(links.ab) || !startetZahl(i + 1)) {
+          prosa(cursor, rechts.bis);
+          cursor = rechts.bis;
+          continue;
+        }
+        prosa(cursor, links.ab);
+        let wl = null;
+        let wr = null;
+        let unlesbar = null;
+        try { wl = parseAusdruck(tokens, links.ab, i); }
+        catch (e) { unlesbar = e.message; }
+        try { wr = parseAusdruck(tokens, i + 1, rechts.bis); }
+        catch (e) { unlesbar = unlesbar ?? e.message; }
+        items.push({
+          art: "gleichung",
+          lhs: rohVonBis(klausel, tokens, links.ab, i),
+          rhs: rohVonBis(klausel, tokens, i + 1, rechts.bis),
+          wl, wr, unlesbar,
+        });
+        cursor = rechts.bis;
+      }
+      prosa(cursor, tokens.length);
+    }
+    return items;
+  }
+
+  /* ---------- Selbsttest (N1.2): mindestens 15 richtige und 15 falsche
+     Gleichungen der neuen Arten; alle falschen müssen auffallen. ---------- */
+  function formelSelbsttest() {
+    const richtig = [
+      "2^10 = 1024", "12² = 144", "(2^2)^2 = 16", "2^(−4) = 1/16",
+      "80² = 6400", "1 % von 800 = 8", "0,5 % von 400 = 2",
+      "40/100 × 3/10 = 120/1000", "40/100 = 2/5", "3 × 4 + 5 = 17",
+      "39 = 4 × 8 + 7", "1 = 5 × 8 − 39", "7 / 2 = 3,5", "480 : 2 = 240",
+      "log₂(8) = 3", "15 ≡ 1 (mod 7)", "8 × 5 ≡ 1 (mod 39)",
+      "10 × 2 = 20 ≡ 6 (mod 7)", "1101 ⊕ 0111 = 1010",
+      "1010 AND 0011 = 0010", "1001 OR 0110 = 1111", "33 ⊕ 9 = 40",
+      "23,75 ≈ 23,8", "0,1 + 0,035 = 0,135",
+      "7 Zehner + 7 Zehner = 14 Zehner", "Ergebnis: 300 + 51 = 351.",
+      "Die Antwort ist 33,6.",
+    ];
+    const falsch = [
+      "2^10 = 1025", "12² = 143", "(2^2)^2 = 15", "2^(−4) = 1/8",
+      "1 % von 800 = 9", "0,5 % von 400 = 3",
+      "40/100 × 3/10 = 120/100", "40/100 = 2/3", "3 × 4 + 5 = 16",
+      "3 + 4 × 2 = 14", "39 = 4 × 8 + 6", "7 / 2 = 3,6", "480 : 2 = 241",
+      "log₂(8) = 4", "15 ≡ 2 (mod 7)", "8 × 5 ≡ 2 (mod 39)",
+      "1101 ⊕ 0111 = 1011", "1010 AND 0011 = 1010", "1001 OR 0110 = 1001",
+      "33 ⊕ 9 = 41", "1 + 1 = 10", "0,1 + 0,04 = 0,135", "5 ≈ 5",
+      "Ergebnis 10,0.", "Rest 0,300 genau.", "148,40 bleibt.",
+    ];
+    const fehler = [];
+    let okR = 0;
+    let okF = 0;
+    richtig.forEach((t) => {
+      const r = formelPruefen(t);
+      if (r.fehler.length === 0) okR++;
+      else fehler.push(`richtig "${t}" — gemeldet: ${r.fehler[0]}`);
+    });
+    falsch.forEach((t) => {
+      const r = formelPruefen(t);
+      if (r.fehler.length > 0) okF++;
+      else fehler.push(`falsch "${t}" — nicht aufgefallen`);
+    });
+    if (okR < 15) fehler.push(`nur ${okR} richtige Gleichungen gelesen (mind. 15 verlangt)`);
+    if (okF < 15) fehler.push(`nur ${okF} falsche Gleichungen aufgefallen (mind. 15 verlangt)`);
+    return { ok: okR, falsch: okF, fehler };
   }
 
   /* Enthält der Schritt das Ergebnis so, wie man es eintippt? Leerzeichen
@@ -235,6 +668,18 @@ const PRUEF = (() => {
     let schritteGeprueft = 0;
     let bildGeprueft = 0;
     const schritteTech = new Set();
+    /* N1: was der Formel-Leser nicht lesen kann, zählt er — kein Fehler. */
+    const unlesbarGesehen = new Set();
+    let unlesbarAnzahl = 0;
+    let unlesbarVariabel = 0;
+    const unlesbarBeispiele = [];
+    function meldUnlesbar(g, stufe, detail) {
+      unlesbarAnzahl++;
+      const key = `${g.name}|${stufe}|${detail.slice(0, 80)}`;
+      if (unlesbarGesehen.has(key)) return;
+      unlesbarGesehen.add(key);
+      if (unlesbarBeispiele.length < 5) unlesbarBeispiele.push(`${g.name}/S${stufe} — ${detail}`);
+    }
 
     function meld(g, stufe, art, detail) {
       const key = `${g.name}|${stufe}|${art}`;
@@ -327,25 +772,15 @@ const PRUEF = (() => {
                     schritteOk = false;
                   }
                 }
-                /* jede Gleichung unabhängig nachrechnen (links nach rechts);
-                   Stellennamen ("7 Zehner") vorher abziehen */
-                const text = normText(s.text).replace(STELLWORT, "");
-                GLEICHUNG.lastIndex = 0;
-                let m;
-                while ((m = GLEICHUNG.exec(text)) !== null) {
-                  const lhs = ketteAuswerten(m[1]);
-                  const rhs = ketteAuswerten(m[2]);
-                  if (lhs.fehler) {
-                    meld(g, stufe, "schritte", `Schritt ${i + 1}: ${lhs.fehler} in "${m[1].trim()}"`);
-                    schritteOk = false;
-                  } else if (rhs.fehler) {
-                    meld(g, stufe, "schritte", `Schritt ${i + 1}: ${rhs.fehler} in "${m[2].trim()}"`);
-                    schritteOk = false;
-                  } else if (Math.abs(lhs.wert - rhs.wert) > 1e-9) {
-                    meld(g, stufe, "schritte", `Schritt ${i + 1}: "${m[1].trim()} = ${m[2].trim()}" stimmt nicht (${lhs.wert} ≠ ${rhs.wert})`);
-                    schritteOk = false;
-                  }
-                }
+                /* jede Formel wirklich nachrechnen (N1-Formel-Leser);
+                   Stellennamen ("7 Zehner") zieht der Leser vorher ab */
+                const fp = formelPruefen(s.text);
+                fp.fehler.forEach((f) => {
+                  meld(g, stufe, "schritte", `Schritt ${i + 1}: ${f}`);
+                  schritteOk = false;
+                });
+                fp.unlesbar.forEach((u) => meldUnlesbar(g, stufe, `Schritt ${i + 1}: ${u}`));
+                unlesbarVariabel += fp.variabel;
                 /* Etappe 3: bild — wenn vorhanden nachrechnen; Schritte mit
                    Übertrags-/Leih-Hinweis müssen ein bild haben */
                 if (s.bild != null) {
@@ -408,6 +843,7 @@ const PRUEF = (() => {
       schritteGeprueft,
       schritteTech: schritteTech.size,
       bildGeprueft,
+      unlesbar: { anzahl: unlesbarAnzahl, variabel: unlesbarVariabel, beispiele: unlesbarBeispiele },
       fehler,
       ladefehler,
       kats,
@@ -425,6 +861,11 @@ const PRUEF = (() => {
     L.push(`Unabhängig nachgerechnet: ${z(rep.nachgerechnet)} — nicht prüfbar: ${z(rep.nichtNachgerechnet)}`);
     L.push(`Schritte geprüft (fertige Stationen): ${z(rep.schritteGeprueft)} Aufgaben in ${rep.schritteTech} Techniken` +
       ` — bild nachgerechnet: ${z(rep.bildGeprueft)} Schritte`);
+    if (rep.unlesbar && rep.unlesbar.anzahl > 0) {
+      L.push(`Nicht lesbar (N1-Zählung, kein Fehler): ${z(rep.unlesbar.anzahl)}` +
+        ` — davon Variablen-Gleichungen: ${z(rep.unlesbar.variabel)}`);
+      rep.unlesbar.beispiele.forEach((x) => L.push(`  - ${x}`));
+    }
     L.push(`Kategorien geladen: ${rep.kats.join(", ") || "keine"}` +
       (rep.fehlendeKats.length ? ` — FEHLEN: ${rep.fehlendeKats.join(", ")}` : ""));
     if (rep.ladefehler.length) {
@@ -441,7 +882,7 @@ const PRUEF = (() => {
     return L.join("\n");
   }
 
-  return { start, text };
+  return { start, text, formelPruefen, formelSelbsttest, formelGleichungen };
 })();
 
 globalThis.PRUEF = PRUEF;

@@ -20,7 +20,7 @@ KRYPTO_KATS.push({
         for (let i = bin.length; i > 0; i -= 4) gruppen.unshift(bin.slice(Math.max(0, i - 4), i));
         /* NACHT: größte Zweierpotenz abziehen, Rest nennen, weiter —
            je Vierergruppe ein Schritt (−-Ketten der gesetzten Bits). */
-        const schritte = [{ text: `Größte Zweierpotenz: 2 hoch ${bin.length - 1} ist ${2 ** (bin.length - 1)} — abziehen.`, nr: 164 }];
+        const schritte = [{ text: `Größte Zweierpotenz: 2^${bin.length - 1} = ${2 ** (bin.length - 1)} — abziehen.`, nr: 164 }];
         let rest = n;
         gruppen.forEach((g, gi) => {
           /* Vierergruppen von rechts: Gruppe gi (von links) deckt die
@@ -30,7 +30,7 @@ KRYPTO_KATS.push({
           for (let k = kEnde; k >= kStart; k--) {
             const p = 2 ** k;
             if (rest >= p) { zuege.push(`${rest} − ${p} = ${rest - p}`); rest -= p; }
-            else nicht.push(`2 hoch ${k} passt nicht`);
+            else nicht.push(`2^${k} passt nicht`);
           }
           const teileS = [];
           if (zuege.length) teileS.push(zuege.join(", "));
@@ -357,12 +357,11 @@ KRYPTO_KATS.push({
           format: "bin",
           weg: `stelleweise: gleich → 0, verschieden → 1: ${grp(sa)} ⊕ ${grp(sb)} → ${grp(se)}`,
           html: `<p>XOR: gleich → 0, unterschiedlich → 1.
-            ${grp(sa)} ⊕ ${grp(sb)} → ${grp(se)} (dezimal ${a} gegen ${b} ergibt ${erg}).</p>
+            ${grp(sa)} ⊕ ${grp(sb)} → ${grp(se)} (dezimal: ${a} ⊕ ${b} = ${erg}).</p>
             <p><b>Sonderfall:</b> XOR mit sich selbst löscht: a ⊕ a → 0 — Grundlage von One-Time-Pad und Parität.</p>`,
           schritte: [
             { text: `Beide auf gleiche Länge: ${grp(sa)} ⊕ ${grp(sb)}.`, nr: 172 },
             ...teile.map((text) => ({ text })),
-            { text: `dezimal zur Kontrolle: ${a} gegen ${b} ergibt ${erg}.` },
             { text: `Ergebnis: ${erg.toString(2)}` },
           ],
         };
@@ -395,14 +394,13 @@ KRYPTO_KATS.push({
           frage: `${a.toString(2)}₂ AND ${b.toString(2)}₂ (binär antworten)`,
           antwort: erg.toString(2),
           format: "bin",
-          weg: `nur wo BEIDE 1 haben, bleibt 1: ${grp(sa)} AND ${grp(sb)} → ${grp(se)} (dezimal ${erg})`,
+          weg: `nur wo BEIDE 1 haben, bleibt 1: ${grp(sa)} AND ${grp(sb)} → ${grp(se)} (dezimal: ${a} AND ${b} = ${erg})`,
           html: `<p>AND: 1 nur bei 1 UND 1. ${grp(sa)} AND ${grp(sb)} →
-            ${grp(se)} (dezimal ${erg}).</p>
+            ${grp(se)} (dezimal: ${a} AND ${b} = ${erg}).</p>
             <p><b>Sonderfall:</b> Ergebnis 0 heißt: keine gemeinsame 1-Bit-Stelle — AND ist der „Filter“.</p>`,
           schritte: [
             { text: `Beide auf gleiche Länge: ${grp(sa)} AND ${grp(sb)}.`, nr: 173 },
             ...teile.map((text) => ({ text })),
-            { text: `dezimal zur Kontrolle: ${a} AND ${b} ergibt ${erg}.` },
             { text: `Ergebnis: ${erg.toString(2)}` },
           ],
         };
@@ -429,14 +427,13 @@ KRYPTO_KATS.push({
           frage: `${a.toString(2)}₂ OR ${b.toString(2)}₂ (binär antworten)`,
           antwort: erg.toString(2),
           format: "bin",
-          weg: `wo MINDESTENS eine 1 steht, bleibt 1: ${grp(sa)} OR ${grp(sb)} → ${grp(se)} (dezimal ${erg})`,
+          weg: `wo MINDESTENS eine 1 steht, bleibt 1: ${grp(sa)} OR ${grp(sb)} → ${grp(se)} (dezimal: ${a} OR ${b} = ${erg})`,
           html: `<p>OR: 1, wenn irgendeine Seite 1 hat. ${grp(sa)} OR ${grp(sb)} →
-            ${grp(se)} (dezimal ${erg}).</p>
-            <p><b>Sonderfall:</b> OR „sammelt“ Bits — Bits setzen geht mit OR (a OR 2 hoch k setzt Bit k).</p>`,
+            ${grp(se)} (dezimal: ${a} OR ${b} = ${erg}).</p>
+            <p><b>Sonderfall:</b> OR „sammelt“ Bits — Bits setzen geht mit OR (a OR 2^k setzt Bit k).</p>`,
           schritte: [
             { text: `Beide auf gleiche Länge: ${grp(sa)} OR ${grp(sb)}.`, nr: 174 },
             ...teile.map((text) => ({ text })),
-            { text: `dezimal zur Kontrolle: ${a} OR ${b} ergibt ${erg}.` },
             { text: `Ergebnis: ${erg.toString(2)}` },
           ],
         };
@@ -732,7 +729,7 @@ KRYPTO_KATS.push({
             Bit ist ${gesetzt ? "gesetzt." : "nicht gesetzt."}</p>
             <p><b>Sonderfall:</b> Erst >> k, dann & 1 — der sichere Zweischritt zum Bit-Lesen.</p>`,
           schritte: [
-            { text: `Bit ${k} prüfen: Maske 2 hoch ${k} ist ${2 ** k} — nur diese Stelle zählt.`, nr: 183 },
+            { text: `Bit ${k} prüfen: Maske 2^${k} = ${2 ** k} — nur diese Stelle zählt.`, nr: 183 },
             { text: `An Stelle ${k} von rechts steht in ${inBin(n, bits)} eine ${gesetzt ? "1" : "0"}.` },
             { text: `${gesetzt ? "Ja" : "Nein"} — Bit ${k} ist ${gesetzt ? "gesetzt" : "nicht gesetzt"}.` },
           ],
@@ -815,10 +812,10 @@ KRYPTO_KATS.push({
             k = bitlaenge(n);
           }
         }
-        const basis = `2 hoch ${k - 1} ist ${2 ** (k - 1)}, 2 hoch ${k} ist ${2 ** k} — ${n} liegt dazwischen.`;
+        const basis = `2^${k - 1} = ${2 ** (k - 1)}, 2^${k} = ${2 ** k} — ${n} liegt dazwischen.`;
         const schritte = k >= 9
           ? [
-              { text: `Anker: 2 hoch 10 ist 1024 — größenordentlich einordnen.`, nr: 186 },
+              { text: `Anker: 2^10 = 1024 — größenordentlich einordnen.`, nr: 186 },
               { text: basis },
             ]
           : [
@@ -832,8 +829,8 @@ KRYPTO_KATS.push({
           frage: `Wie viele Bits braucht ${n} (ohne führende Nullen)?`,
           antwort: k,
           format: "int",
-          weg: `2 hoch ${k - 1} ist ${2 ** (k - 1)}, 2 hoch ${k} ist ${2 ** k} — ${n} liegt dazwischen, also ${k} Bits`,
-          html: `<p>2 hoch ${k - 1} ist ${2 ** (k - 1)}, 2 hoch ${k} ist ${2 ** k} — ${n} liegt dazwischen, also ${k} Bits.</p>
+          weg: `2^${k - 1} = ${2 ** (k - 1)}, 2^${k} = ${2 ** k} — ${n} liegt dazwischen, also ${k} Bits`,
+          html: `<p>2^${k - 1} = ${2 ** (k - 1)}, 2^${k} = ${2 ** k} — ${n} liegt dazwischen, also ${k} Bits.</p>
             <p><b>Sonderfall:</b> Zweierpotenz-Ablesen: ist n kleiner als 2 hoch k, passen höchstens k Bits (Technik 140 für die Umkehrung).</p>`,
           schritte,
         };

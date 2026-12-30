@@ -536,8 +536,13 @@ KRYPTO_KATS.push({
       gen(stufe) {
         const rundeAuf = stufe <= 1 ? 10 : 100;
         const z = stufe <= 1 ? 2 : 3;
-        const a = ri(10 ** (z - 1) + 1, 10 ** z - 1);
-        const b = ri(10 ** (z - 1) + 1, 10 ** z - 1);
+        /* Neu ziehen, bis beide Zahlen wirklich runden (N1.4: keine
+           "20 ≈ 20"-Aufgaben — ein Überschlag ohne Rundung übt nichts). */
+        let a, b;
+        do {
+          a = ri(10 ** (z - 1) + 1, 10 ** z - 1);
+          b = ri(10 ** (z - 1) + 1, 10 ** z - 1);
+        } while (a % rundeAuf === 0 || b % rundeAuf === 0);
         const ra = Math.round(a / rundeAuf) * rundeAuf;
         const rb = Math.round(b / rundeAuf) * rundeAuf;
         return {

@@ -41,8 +41,10 @@ function start(anzahl) {
   const LEIH_MUSTER = /^(\d+) (Einer|Zehner|Hunderter|Tausender) (reichen|reicht) nicht für (\d+)\. (\d+) = (\d+) \+ (\d+)\. (\d+) - (\d+) = (\d+)\. (\d+) \+ (\d+) = (\d+)\.$/;
   const LEIH_GATE = /(reichen|reicht) nicht für/;
 
-  /* Hauptgleichung des Schritt-Präfix (letzte Gleichung vor dem Hinweis). */
-  const GLEICHUNG = /(-?[\d.]+(?:\s*[-+×·:/]\s*-?[\d.]+)*)\s*=\s*(-?[\d.]+(?:\s*[-+×·:/]\s*-?[\d.]+)*)/g;
+  /* N1: Gleichungs-Extraktion kommt aus dem gemeinsamen Formel-Leser
+     (PRUEF.formelGleichungen) — dieselben walks wie formelPruefen,
+     Roh-Strings lhs/rhs + Werte. Keine lokale Regex mehr, damit ^, ²,
+     % von und Bitketten überall gleich gelesen werden. */
 
   /* Stationen 1–3 aus dem Lernpfad lesen (ohne lernpfad.js: leer). */
   const stationTech = (i) => {
@@ -116,8 +118,7 @@ function start(anzahl) {
     z === c * d && [2, 4, 8].includes(c) && d >= 3 &&
     o * c % 10 === 0 && kern(o * c) <= 9;
 
-  /* Gleichungen in einem Schritttext (nach norm). */
-  const GLEICH = /(-?[\d.]+(?:\s*[-+×·:/]\s*-?[\d.]+)*)\s*=\s*(-?[\d.]+(?:\s*[-+×·:/]\s*-?[\d.]+)*)/g;
+  /* N1: die Extraktion unten nutzt PRUEF.formelGleichungen. */
 
   let aufgaben = 0;
 
@@ -262,15 +263,14 @@ function start(anzahl) {
             const bekannt = new Set();
             for (const z of norm(String(a.frage || "")).match(/\d+/g) || []) bekannt.add(+z);
             a.schritte.forEach((s, si) => {
-              const text = norm(s && s.text);
-              let pos = 0;
-              GLEICH.lastIndex = 0;
-              let eq;
-              while ((eq = GLEICH.exec(text)) !== null) {
-                /* Text vor dieser Gleichung gilt schon als bekannt. */
-                for (const z of text.slice(pos, eq.index).match(/\d+/g) || []) bekannt.add(+z);
-                pos = eq.index + eq[0].length;
-                for (const opRaw of eq[1].split(/[-+×·:/]/)) {
+              /* N1: dieselbe Extraktion wie der Formel-Leser; Prosa und
+                 "="-Gleichungen kommen in Textreihenfolge, Roh-Strings. */
+              for (const it of PRUEF.formelGleichungen(s && s.text)) {
+                if (it.art !== "gleichung") {
+                  for (const z of it.text.match(/\d+/g) || []) bekannt.add(+z);
+                  continue;
+                }
+                for (const opRaw of it.lhs.split(/[-+×·:/]/)) {
                   const opStr = opRaw.trim();
                   if (!opStr) continue;
                   const v = Number(opStr);
@@ -279,14 +279,12 @@ function start(anzahl) {
                   const istBlock = [...bekannt].some((n) => blocke(n).includes(v));
                   if (!istBlock) {
                     meld(`${name}/S${stufe}`,
-                      `Schritt ${si + 1}: Zahl ${v} kommt in keinem früheren Schritt vor ("${eq[1].trim().slice(0, 60)}")`);
+                      `Schritt ${si + 1}: Zahl ${v} kommt in keinem früheren Schritt vor ("${it.lhs.slice(0, 60)}")`);
                   }
                 }
                 /* Zahlen der Gleichung selbst sind danach bekannt. */
-                for (const z of eq[0].match(/\d+/g) || []) bekannt.add(+z);
+                for (const z of `${it.lhs} ${it.rhs}`.match(/\d+/g) || []) bekannt.add(+z);
               }
-              /* Rest des Schritttexts nach der letzten Gleichung. */
-              for (const z of text.slice(pos).match(/\d+/g) || []) bekannt.add(+z);
             });
           }
 
@@ -542,6 +540,10 @@ function start(anzahl) {
               }
               if (!schrittRegeln(tech.nr)) return;
 
+              /* N1: eine Extraktion je Schritt, genutzt von den Regeln
+                 B/C und dem Leih-Abgleich unten. */
+              const items = PRUEF.formelGleichungen(s && s.text);
+
               /* Höchstens ein Hinweis-Segment pro Schritt. */
               HINWEIS.lastIndex = 0;
               const treffer = text.match(HINWEIS) || [];
@@ -553,10 +555,9 @@ function start(anzahl) {
                  kleines Einmaleins inkl. Nullen, ×10/100/1000, halbieren/
                  verdoppeln (Faktoren um Zweier-/Zehnerpotenz verschieben). */
               if (st2.has(tech.nr)) {
-                GLEICH.lastIndex = 0;
-                let eq;
-                while ((eq = GLEICH.exec(text)) !== null) {
-                  const lhs = eq[1].trim(), rhs = eq[2].trim();
+                for (const eq of items) {
+                  if (eq.art !== "gleichung") continue;
+                  const lhs = eq.lhs, rhs = eq.rhs;
                   if (!lhs.includes("×") && !lhs.includes("/") && !lhs.includes(":")) continue;
                   if (lhs.includes("×")) {
                     if (/[+\-]/.test(lhs)) {
@@ -601,10 +602,9 @@ function start(anzahl) {
                  (≤ 13, Einmaleins-/anker-Bereich) oder Zehnerpotenz
                  (Ziel-Shift nach ×2, ×4 bzw. Komma). */
               if (st3.has(tech.nr)) {
-                GLEICH.lastIndex = 0;
-                let eq;
-                while ((eq = GLEICH.exec(text)) !== null) {
-                  const lhs = eq[1].trim();
+                for (const eq of items) {
+                  if (eq.art !== "gleichung") continue;
+                  const lhs = eq.lhs;
                   if (!lhs.includes("/") && !lhs.includes(":")) continue;
                   const ops = lhs.split(/[:/]/).map((x) => x.trim());
                   if (!ops.every((x) => /^\d+(?:\.\d+)?$/.test(x))) {
@@ -646,16 +646,16 @@ function start(anzahl) {
                 return;
               }
               /* Derselbe Weg: die Hauptgleichung im Präfix nutzt x, y, erg. */
-              GLEICHUNG.lastIndex = 0;
-              let letzte = null, mm;
-              while ((mm = GLEICHUNG.exec(praefix)) !== null) letzte = mm;
+              const gleichItems = PRUEF.formelGleichungen(praefix)
+                .filter((x) => x.art === "gleichung");
+              const letzte = gleichItems[gleichItems.length - 1] || null;
               if (!letzte) {
                 meld(`${name}/S${stufe}`, `Schritt ${si + 1}: Leih-Schritt ohne Hauptgleichung — "${praefix.slice(0, 60)}"`);
                 return;
               }
-              const lhs = +String(letzte[1]).split(/[-+×·:/]/)[0].trim();
-              if (lhs !== zx || +letzte[2] !== zerg) {
-                meld(`${name}/S${stufe}`, `Schritt ${si + 1}: Leih-Muster (${zx} − ${zy}) passt nicht zur Gleichung "${letzte[0].trim()}"`);
+              const lhs = +String(letzte.lhs).split(/[-+×·:/]/)[0].trim();
+              if (lhs !== zx || +letzte.rhs !== zerg) {
+                meld(`${name}/S${stufe}`, `Schritt ${si + 1}: Leih-Muster (${zx} − ${zy}) passt nicht zur Gleichung "${letzte.lhs} = ${letzte.rhs}"`);
               }
             });
           }

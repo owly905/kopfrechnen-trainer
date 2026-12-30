@@ -130,6 +130,16 @@ if (!globalThis.PRUEF || !globalThis.NACHRECHNE) {
   process.exit(1);
 }
 
+/* ---------- Selbsttest des Formel-Lesers (N1.2) ---------- */
+let lesRep = null;
+try {
+  lesRep = PRUEF.formelSelbsttest();
+} catch (e) {
+  lesRep = { ok: 0, falsch: 0, fehler: [`Selbsttest abgestürzt: ${e.message}`] };
+}
+lesRep.fehler.forEach((x) => console.log("  [Formel-Leser] " + x));
+console.log(`Formel-Leser-Selbsttest (N1): ${lesRep.ok} richtige + ${lesRep.falsch} falsche Gleichungen gelesen — FEHLER: ${lesRep.fehler.length}`);
+
 /* ---------- Pruefung ausfuehren ---------- */
 
 const anzahl = Number(process.argv[2]) || 2000;
@@ -174,6 +184,7 @@ console.log(`Runden-Tests (runde.js): ${rundeRep.anzahl} — FEHLER: ${rundeRep.
 
 const bestanden =
   rep.fehler.length === 0 && rep.ladefehler.length === 0 &&
+  lesRep.fehler.length === 0 &&
   statsRep.fehler.length === 0 && lpRep.fehler.length === 0 &&
   stationRep.fehler.length === 0 && formelRep.fehler.length === 0 &&
   rundeRep.fehler.length === 0;

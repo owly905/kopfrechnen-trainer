@@ -309,6 +309,12 @@ KRYPTO_KATS.push({
           m = Math.round(rest / (b / 100));
         } while (m < 1);
         const antw = +(a / b).toFixed(3);
+        /* N1.4: "≈" nur bei echter Rundung — wenn der Rest genau m-mal
+           hineinpasst, steht "=" und "genau" statt "etwa". */
+        const q39 = rest / (b / 100);
+        const genau = q39 === m;
+        const op39 = genau ? "=" : "≈";
+        const wort39 = genau ? "genau" : "etwa";
         /* R10 (L6): Nullen am Ende weg (14,5 statt 14,500) — deziFix
            rundet und padded, dann trailing zeros abschneiden. */
         const kz = (x) => deziFix(x, 3).replace(/,?0+$/, "");
@@ -321,16 +327,16 @@ KRYPTO_KATS.push({
             { text: `0,1 × ${b} = ${dezi(b / 10)}. — das ist ein Zehntel.`, nr: 39 },
             { text: `${a} − ${dezi(b / 10)} = ${rest} — der Rest fehlt.` },
             { text: `1 % von ${b} — ${b} / 100 = ${b / 100}.` },
-            { text: `Der Rest passt etwa ${m}-mal hinein: ${rest} / ${b / 100} ≈ ${m}.` },
-            { text: `0,1 + ${dezi(m / 100)} ≈ ${kz(antw)}.` },
+            { text: `Der Rest passt ${wort39} ${m}-mal hinein: ${rest} / ${b / 100} ${op39} ${m}.` },
+            { text: `0,1 + ${dezi(m / 100)} ${op39} ${kz(antw)}.` },
             { text: `Ergebnis: ${kz(antw)}` },
           ],
-          weg: `0,1 × ${b} = ${dezi(b / 10)} — das ist ein Zehntel. ${a} − ${dezi(b / 10)} = ${rest} — der Rest fehlt. 1 % von ${b} — ${b} / 100 = ${b / 100}. Der Rest passt etwa ${m}-mal hinein: ${rest} / ${b / 100} ≈ ${m}. 0,1 + ${dezi(m / 100)} ≈ ${kz(antw)}`,
+          weg: `0,1 × ${b} = ${dezi(b / 10)} — das ist ein Zehntel. ${a} − ${dezi(b / 10)} = ${rest} — der Rest fehlt. 1 % von ${b} — ${b} / 100 = ${b / 100}. Der Rest passt ${wort39} ${m}-mal hinein: ${rest} / ${b / 100} ${op39} ${m}. 0,1 + ${dezi(m / 100)} ${op39} ${kz(antw)}`,
           html: `<p>Schritt 1 — Ausgangswert: 0,1 × ${b} = ${dezi(b / 10)} — ein Zehntel.
             Schritt 2 — Rest: ${a} − ${dezi(b / 10)} = ${rest}.
             Schritt 3 — Maßstab: 1 % von ${b} — ${b} / 100 = ${b / 100}.
-            Schritt 4 — Der Rest passt etwa ${m}-mal hinein: ${rest} / ${b / 100} ≈ ${m}.
-            Ergebnis: 0,1 + ${dezi(m / 100)} ≈ ${kz(antw)}</p>
+            Schritt 4 — Der Rest passt ${wort39} ${m}-mal hinein: ${rest} / ${b / 100} ${op39} ${m}.
+            Ergebnis: 0,1 + ${dezi(m / 100)} ${op39} ${kz(antw)}</p>
             <p><b>Sonderfall:</b> Genau so rechnet man Anteile wie 95/692 ≈ 13,7 % in Bayes-Aufgaben (Technik 63).</p>`,
         };
       },
@@ -413,6 +419,12 @@ KRYPTO_KATS.push({
            Toleranz 0,005). */
         const antw = +(nRund / dRund).toFixed(2);
         const kz2 = (x) => deziFix(x, 2).replace(/,?0+$/, "");
+        /* N1.4: "≈" nur bei echter Rundung — teilt der gerundete Nenner
+           glatt, steht "=" mit vollem Wert statt der 2-Stellen-Kurzfassung. */
+        const qu42 = nRund / dRund;
+        const qu42Exakt = Math.abs(qu42 * 100 - Math.round(qu42 * 100)) < 1e-9;
+        const op42 = qu42Exakt ? "=" : "≈";
+        const wert42 = qu42Exakt ? dezi(qu42) : kz2(qu42);
         /* Identische Rundungen nicht als „145 ≈ 145" schreiben. */
         const rundTeile = [nRund === n ? null : `${n} ≈ ${nRund}`, dRund === d ? null : `${d} ≈ ${dRund}`].filter(Boolean);
         const rundText = rundTeile.length === 0
@@ -427,13 +439,13 @@ KRYPTO_KATS.push({
           toleranz: 0.005,
           schritte: [
             { text: `${rundText}`, nr: 42 },
-            { text: `${nRund} / ${dRund} ≈ ${kz2(nRund / dRund)}.` },
+            { text: `${nRund} / ${dRund} ${op42} ${wert42}.` },
             { text: `Ergebnis: ${kz2(antw)}` },
           ],
-          weg: `${n} ≈ ${nRund}, ${d} ≈ ${dRund} — beide auf runde Werte. ${nRund} / ${dRund} ≈ ${kz2(nRund / dRund)}`,
+          weg: `${n} ≈ ${nRund}, ${d} ≈ ${dRund} — beide auf runde Werte. ${nRund} / ${dRund} ${op42} ${wert42}`,
           html: `<p>Runde beide auf „sprechende" Werte (Zehner/Hunderter, gern teilbar):
             ${n} ≈ ${nRund}, ${d} ≈ ${dRund}.
-            Dann grob teilen: ${nRund} / ${dRund} ≈ ${kz2(nRund / dRund)}.</p>
+            Dann grob teilen: ${nRund} / ${dRund} ${op42} ${wert42}.</p>
             <p><b>Sonderfall:</b> Kontrolle: beide in dieselbe Richtung gerundet → Fehler hebt sich teils auf.</p>`,
         };
       },

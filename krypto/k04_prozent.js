@@ -18,13 +18,13 @@ KRYPTO_KATS.push({
           html: `<p>10 % heißt „Komma eine Stelle nach links“: ${n} → ${dezi(n / 10)}.</p>
             <p><b>Sonderfall:</b> Bei Zahlen < 10 eine Null voranstellen: 10 % von 8 = 0,8.</p>`,
           schritte: [
-            { text: `10 % = Zehntel — Komma eine Stelle nach links.`, nr: 53 },
+            { text: `10 % — ein Zehntel: Komma eine Stelle nach links.`, nr: 53 },
             { text: `${n} / 10 = ${dezi(n / 10)}` },
             { text: `Ergebnis: ${dezi(n / 10)}` },
           ],
         };
       },
-      html: `<p>10 % = Zehntel — Komma um eine Stelle nach links.</p>
+      html: `<p>10 % — ein Zehntel: Komma um eine Stelle nach links.</p>
         <p><b>Beispiel:</b> 692 → 69,2.</p>
         <p><b>Sonderfall:</b> Baustein für alle anderen Prozentrechnungen (Technik 56).</p>`,
     },
@@ -37,15 +37,15 @@ KRYPTO_KATS.push({
           antwort: +(n / 100).toFixed(2),
           format: "dec",
           weg: `${n} / 100 = ${dezi(n / 100)}`,
-          html: `<p>1 % = Hundertstel — Komma zwei Stellen nach links: ${n} → ${dezi(n / 100)}.</p>`,
+          html: `<p>1 % — ein Hundertstel: Komma zwei Stellen nach links, ${n} → ${dezi(n / 100)}.</p>`,
           schritte: [
-            { text: `1 % = Hundertstel — Komma zwei Stellen nach links.`, nr: 54 },
+            { text: `1 % — ein Hundertstel: Komma zwei Stellen nach links.`, nr: 54 },
             { text: `${n} / 100 = ${dezi(n / 100)}` },
             { text: `Ergebnis: ${dezi(n / 100)}` },
           ],
         };
       },
-      html: `<p>1 % = Hundertstel — Komma zwei Stellen nach links.</p>
+      html: `<p>1 % — ein Hundertstel: Komma zwei Stellen nach links.</p>
         <p><b>Beispiel:</b> 692 → 6,92.</p>
         <p><b>Sonderfall:</b> 2 % = doppelt 1 %, 0,1 % = ein Zehntel davon (Technik 55).</p>`,
     },
@@ -58,15 +58,15 @@ KRYPTO_KATS.push({
           antwort: +(n / 1000).toFixed(3),
           format: "dec",
           weg: `${n} / 1000 = ${dezi(n / 1000)}`,
-          html: `<p>0,1 % = Tausendstel — Komma drei Stellen nach links: ${n} → ${dezi(n / 1000)}.</p>`,
+          html: `<p>0,1 % — ein Tausendstel: Komma drei Stellen nach links, ${n} → ${dezi(n / 1000)}.</p>`,
           schritte: [
-            { text: `0,1 % = Tausendstel — Komma drei Stellen nach links.`, nr: 55 },
+            { text: `0,1 % — ein Tausendstel: Komma drei Stellen nach links.`, nr: 55 },
             { text: `${n} / 1000 = ${dezi(n / 1000)}` },
             { text: `Ergebnis: ${dezi(n / 1000)}` },
           ],
         };
       },
-      html: `<p>0,1 % = Tausendstel — Komma drei Stellen nach links.</p>
+      html: `<p>0,1 % — ein Tausendstel: Komma drei Stellen nach links.</p>
         <p><b>Beispiel:</b> 692 → 0,692.</p>
         <p><b>Sonderfall:</b> Typische Größe für Falsch-Positiv-Raten und Krypto-Fehlerraten.</p>`,
     },
@@ -141,11 +141,11 @@ KRYPTO_KATS.push({
         }
         const antw = +(a * b / 100).toFixed(2);
         const bt = dezi(b);
-        const bruch = b === 25 ? `${bt} % = Viertel: ${a} / 4 = ${antw}`
-          : b === 50 ? `${bt} % = Hälfte: ${a} / 2 = ${antw}`
-          : b === 75 ? `${bt} % = Dreiviertel: ${a} / 4 = ${a / 4}, ${a / 4} × 3 = ${antw}`
-          : b === 12.5 ? `${bt} % = Achtel: ${a} / 8 = ${antw}`
-          : `${bt} % = das Zweieinhalbfache: ${a} × 2 = ${2 * a}, ${2 * a} + ${a / 2} = ${antw}`;
+        const bruch = b === 25 ? `${bt} % — ein Viertel: ${a} / 4 = ${antw}`
+          : b === 50 ? `${bt} % — die Hälfte: ${a} / 2 = ${antw}`
+          : b === 75 ? `${bt} % — drei Viertel: ${a} / 4 = ${a / 4}, ${a / 4} × 3 = ${antw}`
+          : b === 12.5 ? `${bt} % — ein Achtel: ${a} / 8 = ${antw}`
+          : `${bt} % — das Zweieinhalbfache: ${a} × 2 = ${2 * a}, ${2 * a} + ${a / 2} = ${antw}`;
         return {
           frage: `${a} % von ${bt}`,
           antwort: antw,
@@ -171,13 +171,11 @@ KRYPTO_KATS.push({
            Nachkommastelle (z. B. 73,1 %) */
         const p = stufe <= 2 ? ri(2, 99) : +(ri(11, 998) / 10);
         const q = +(100 - p).toFixed(stufe <= 2 ? 0 : 1);
-        const pTxt = stufe <= 2 ? String(p) : deziFix(p, 1);
+        const pTxt = stufe <= 2 ? String(p) : dezi(p);
         const qTxt = stufe <= 2 ? String(q) : dezi(q);
         const schritte = [
           { text: `100 % minus ${pTxt} % — was zum vollen Hundert fehlt.`, nr: 58 },
-          ...(stufe <= 2
-            ? [{ text: `100 − ${pTxt} = ${qTxt}.` }]
-            : [{ text: `Hundert minus ${pTxt} ergibt etwa ${qTxt}.` }]),
+          { text: `100 − ${pTxt} = ${qTxt}.` },
           { text: `Ergebnis: ${qTxt}` },
         ];
         const weg = schritte.map((s) => s.text).join(" ");
@@ -238,10 +236,11 @@ KRYPTO_KATS.push({
         const x1 = +(z1 / n1).toFixed(3), x2 = +(z2 / n2).toFixed(3);
         const antw = +(x1 * x2).toFixed(3);
         const [gz, gn] = kuerze(z1 * z2, n1 * n2);
+        const exakt = Math.abs(gz / gn - antw) < 1e-9;
         const schritte = [
           { text: `Unabhängig — „UND“ heißt multiplizieren: P(A) ist ${z1}/${n1}, P(B) ist ${z2}/${n2}.`, nr: 60 },
           { text: `${z1} × ${z2} = ${z1 * z2}, ${n1} × ${n2} = ${n1 * n2} — Produktbruch ${z1 * z2}/${n1 * n2}${gz !== z1 * z2 ? `, gekürzt ${gz}/${gn}` : ""}.` },
-          { text: `Als Dezimalzahl ≈ ${deziFix(antw, 3)} (auf 3 Nachkommastellen).` },
+          { text: `${z1}/${n1} × ${z2}/${n2} ${exakt ? "=" : "≈"} ${dezi(antw)}${exakt ? "" : " (auf 3 Nachkommastellen)"}.` },
           { text: `Ergebnis: ${dezi(antw)}` },
         ];
         const weg = schritte.map((s) => s.text).join(" ");
@@ -271,7 +270,7 @@ KRYPTO_KATS.push({
         const schritte = [
           { text: `Disjunkt — „ODER“ heißt addieren: P(A) ist ${za}/100, P(B) ist ${zb}/100.`, nr: 61 },
           { text: `${za} + ${zb} = ${za + zb} — also ${za + zb}/100.` },
-          { text: `Als Dezimalzahl ≈ ${deziFix(antw, 2)}.` },
+          { text: `${dezi(a)} + ${dezi(b)} = ${dezi(antw)}.` },
           { text: `Ergebnis: ${dezi(antw)}` },
         ];
         const weg = schritte.map((s) => s.text).join(" ");
@@ -297,9 +296,10 @@ KRYPTO_KATS.push({
         const faktor = ri(2, 4);
         const pa = +(pb / faktor).toFixed(3);
         const antw = +(pa / pb).toFixed(2);
+        const exakt = Math.abs(pa / pb - antw) < 1e-9;
         const schritte = [
           { text: `Unter den B-Fällen: P(A ∩ B) ist ${dezi(pa)}, P(B) ist ${dezi(pb)} — Anteil bilden.`, nr: 62 },
-          { text: `${dezi(pa)} / ${dezi(pb)} ≈ ${deziFix(antw, 2)} (auf 2 Nachkommastellen).` },
+          { text: `${dezi(pa)} / ${dezi(pb)} ${exakt ? "=" : "≈"} ${dezi(antw)}${exakt ? "" : " (auf 2 Nachkommastellen)"}.` },
           { text: `Ergebnis: ${dezi(antw)}` },
         ];
         const weg = schritte.map((s) => s.text).join(" ");
@@ -341,7 +341,7 @@ KRYPTO_KATS.push({
         ];
         const weg = schritte.map((s) => s.text).join(" ");
         return {
-          frage: `${N} Fälle, ${deziFix(basis * 100, 1)} % davon erkrankt. ` +
+          frage: `${N} Fälle, ${dezi(basis * 100)} % davon erkrankt. ` +
             `Test erkennt Kranke zu ${Math.round(tpr * 100)} %, Gesunde zu ${Math.round(fpr * 100)} % falsch-positiv. ` +
             `Wie viel der Positiven sind wirklich krank? (Anteil als Bruch)`,
           antwort: [az, an],
@@ -428,8 +428,8 @@ KRYPTO_KATS.push({
         while (z === n) { z = ri(1, 3); n = ri(3, 6); [z, n] = kuerze(z, n); }
         const k = stufe <= 1 ? ri(2, 3) : ri(3, 4);
         const schritte = [
-          { text: `(${z}/${n}) hoch ${k} — Zähler und Nenner einzeln potenzieren.`, nr: 66 },
-          { text: `${z} hoch ${k} ist ${z ** k}, ${n} hoch ${k} ist ${n ** k} — der Bruch ${z ** k}/${n ** k}, schon gekürzt.` },
+          { text: `(${z}/${n})^${k} — Zähler und Nenner einzeln potenzieren.`, nr: 66 },
+          { text: `${z}^${k} = ${z ** k}, ${n}^${k} = ${n ** k} — der Bruch ${z ** k}/${n ** k}, schon gekürzt.` },
           { text: `Ergebnis: ${z ** k}/${n ** k}` },
         ];
         const weg = schritte.map((s) => s.text).join(" ");
@@ -457,7 +457,7 @@ KRYPTO_KATS.push({
         const [az, an] = kuerze(n ** k - gz ** k, n ** k);
         const schritte = [
           { text: `Umkehren: „mindestens ein Erfolg“ über das Gegenteil „kein Erfolg“.`, nr: 67 },
-          { text: `Kein Erfolg ${(k > 1 ? `in allen ${k} Versuchen` : "")}: ${gz} hoch ${k} ist ${gz ** k}, ${n} hoch ${k} ist ${n ** k} — der Bruch ${gz ** k}/${n ** k}.` },
+          { text: `Kein Erfolg ${(k > 1 ? `in allen ${k} Versuchen` : "")}: ${gz}^${k} = ${gz ** k}, ${n}^${k} = ${n ** k} — der Bruch ${gz ** k}/${n ** k}.` },
           { text: `Gegenwahrscheinlichkeit: ${n ** k} − ${gz ** k} = ${n ** k - gz ** k} — als Bruch ${az}/${an}${(az !== n ** k - gz ** k) ? ", gekürzt" : ""}.` },
           { text: `Ergebnis: ${az}/${an}` },
         ];
@@ -486,7 +486,7 @@ KRYPTO_KATS.push({
         const antw = +(a + b).toFixed(2);
         const schritte = [
           { text: `Union Bound — die Schranke ist die Summe beider Wahrscheinlichkeiten.`, nr: 68 },
-          { text: `${za} + ${zb} = ${za + zb} — als Dezimalzahl ${deziFix(antw, 2)}.` },
+          { text: `${za} + ${zb} = ${za + zb} — als Dezimalzahl ${dezi(antw)}.` },
           { text: `Das ist eine OBERGRENZE — die Überlappung wird großzügig doppelt gezählt.` },
           { text: `Ergebnis: ${dezi(antw)}` },
         ];
@@ -515,8 +515,8 @@ KRYPTO_KATS.push({
         const pz = Math.round(p * 100);
         const antw = +(n * p).toFixed(2);
         const schritte = [
-          { text: `Erfolgsw'keit ${pz}/100, ${n} Versuche — Erwartungswert = Versuche mal Wahrscheinlichkeit.`, nr: 69 },
-          { text: `${n} × ${pz} = ${n * pz} — durch 100 ergibt das ${deziFix(antw, 2)} Erfolge im Mittel.` },
+          { text: `Erfolgsw'keit ${pz}/100, ${n} Versuche — Erwartungswert: Versuche mal Wahrscheinlichkeit.`, nr: 69 },
+          { text: `${n} × ${pz} = ${n * pz} — durch 100 ergibt das ${dezi(antw)} Erfolge im Mittel.` },
           { text: `Ergebnis: ${dezi(antw)}` },
         ];
         const weg = schritte.map((s) => s.text).join(" ");
@@ -542,7 +542,7 @@ KRYPTO_KATS.push({
         const antw = +(1 / p).toFixed(1);
         const schritte = [
           { text: `Merksatz: erwartete Wartezeit ist Eins durch p.`, nr: 70 },
-          { text: `Eins durch ${dezi(p)} — das sind im Mittel ${deziFix(antw, 1)} Versuche.` },
+          { text: `Eins durch ${dezi(p)} — das sind im Mittel ${dezi(antw)} Versuche.` },
           { text: `Ergebnis: ${dezi(antw)}` },
         ];
         const weg = schritte.map((s) => s.text).join(" ");
@@ -570,7 +570,7 @@ KRYPTO_KATS.push({
         const schritte = [
           { text: `Kleines p — Näherung: n mal p statt exakt zu potenzieren.`, nr: 71 },
           { text: `${dezi(p)} ist ${pz}/1000 — ${n} × ${pz} = ${n * pz}, also ${n * pz}/1000.` },
-          { text: `Als Dezimalzahl ≈ ${deziFix(antw, 3)} (auf 3 Nachkommastellen).` },
+          { text: `${n * pz}/1000 = ${dezi(antw)}.` },
           { text: `Ergebnis: ${dezi(antw)}` },
         ];
         const weg = schritte.map((s) => s.text).join(" ");
@@ -602,8 +602,8 @@ KRYPTO_KATS.push({
         const antw = +(q * (q - 1) / (2 * 2 ** k)).toFixed(4);
         const schritte = [
           { text: `Paare statt Versuche zählen: ${q} × ${q - 1} = ${q * (q - 1)}, halbiert ${q * (q - 1) / 2} Paare.`, nr: 72 },
-          { text: `Jedes Paar trifft mit 1/${2 ** k} — 2 hoch ${k} ist ${2 ** k}.` },
-          { text: `Paare durch ${2 ** k} — ≈ ${deziFix(antw, 4)} Kollisionswahrscheinlichkeit (auf 4 Nachkommastellen).` },
+          { text: `Jedes Paar trifft mit 1/${2 ** k} — 2^${k} = ${2 ** k}.` },
+          { text: `${q * (q - 1) / 2}/${2 ** k} ≈ ${dezi(antw)} — Kollisionswahrscheinlichkeit (auf 4 Nachkommastellen).` },
           { text: `Ergebnis: ${dezi(antw)}` },
         ];
         const weg = schritte.map((s) => s.text).join(" ");
@@ -629,7 +629,7 @@ KRYPTO_KATS.push({
         const antw = +(plus / 100).toFixed(2);
         const schritte = [
           { text: `Raten läge bei 50 % — der Angreifer trifft ${50 + plus} %.`, nr: 73 },
-          { text: `${50 + plus} − 50 = ${plus} ${plus === 1 ? "Prozentpunkt" : "Prozentpunkte"} — als Anteil ${deziFix(antw, 2)}.` },
+          { text: `${50 + plus} − 50 = ${plus} ${plus === 1 ? "Prozentpunkt" : "Prozentpunkte"} — als Anteil ${dezi(antw)}.` },
           { text: `Ergebnis: ${dezi(antw)}` },
         ];
         const weg = schritte.map((s) => s.text).join(" ");
@@ -662,7 +662,7 @@ KRYPTO_KATS.push({
           { text: `Zwei Wege zu B: über A und über das Gegenteil von A.`, nr: 74 },
           { text: `Weg über A: ${pa100} von 100, mal ${pba10} von 10 — ergibt ${pa100 * pba10} von 1000.` },
           { text: `Weg über das Gegenteil: ${100 - pa100} von 100, mal ${pbna10} von 10 — ergibt ${(100 - pa100) * pbna10} von 1000.` },
-          { text: `Summe: ${pa100 * pba10} + ${(100 - pa100) * pbna10} = ${pa100 * pba10 + (100 - pa100) * pbna10} — von 1000 ergibt das ≈ ${deziFix(antw, 3)}.` },
+          { text: `Summe: ${pa100 * pba10} + ${(100 - pa100) * pbna10} = ${pa100 * pba10 + (100 - pa100) * pbna10} — ${pa100 * pba10 + (100 - pa100) * pbna10}/1000 = ${dezi(antw)}.` },
           { text: `Ergebnis: ${dezi(antw)}` },
         ];
         const weg = schritte.map((s) => s.text).join(" ");
