@@ -620,12 +620,36 @@ KRYPTO_KATS.push({
     {
       nr: 137, titel: "Exponenten binär zerlegen", prio: 3,
       gen(stufe) {
-        const n = stufe <= 1 ? ri(5, 15) : stufe === 2 ? ri(16, 63) : ri(64, 255);
+        const n = stufe <= 1 ? ri(5, 31) : stufe === 2 ? ri(16, 63) : ri(64, 255);
         const bin = n.toString(2);
         const teile = [];
         for (let i = 0; i < bin.length; i++) {
           if (bin[i] === "1") teile.push(2 ** (bin.length - 1 - i));
         }
+        const schritte = [];
+        const hoch = bin.length - 1;
+        let rest = n - 2 ** hoch;
+        schritte.push({ text: `Größte Zweierpotenz: 2 hoch ${hoch} ist ${2 ** hoch} — abziehen, Rest ${rest}.`, nr: 137 });
+        const weitere = teile.slice(1);
+        const einzeln = weitere.length > 6 ? weitere.slice(0, -4) : weitere;
+        const zumSchluss = weitere.length > 6 ? weitere.slice(-4) : [];
+        for (const p of einzeln) {
+          const neu = rest - p;
+          schritte.push({ text: `${rest} − ${p} = ${neu}, Rest ${neu} — Bit an Stelle ${Math.log2(p)} ist 1.` });
+          rest = neu;
+        }
+        if (zumSchluss.length) {
+          const kette = [];
+          for (const p of zumSchluss) {
+            const neu = rest - p;
+            kette.push(`${rest} − ${p} = ${neu}`);
+            rest = neu;
+          }
+          const ks = zumSchluss.map(p => Math.log2(p));
+          schritte.push({ text: `${kette.join(", ")} — die Bits an Stelle ${ks.slice(0, -1).join(", ")} und ${ks[ks.length - 1]} sind 1.` });
+        }
+        schritte.push({ text: `Stellen von links: ${bin}.` });
+        schritte.push({ text: `Ergebnis: ${bin}` });
         return {
           frage: `${n} in Binär`,
           antwort: bin,
@@ -634,6 +658,7 @@ KRYPTO_KATS.push({
           html: `<p>Zweierpotenzen abräumen: ${n} = ${teile.join(" + ")}.
             Binär: ${bin} (größtes Bit links).</p>
             <p><b>Sonderfall:</b> Diese Zerlegung wählt die Schritte in Square-and-Multiply (Technik 141).</p>`,
+          schritte,
         };
       },
       html: `<p>Exponent als Summe von Zweierpotenzen: 13 = 8+4+1 → 1101.</p>
