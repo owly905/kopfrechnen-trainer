@@ -139,21 +139,11 @@ KRYPTO_KATS.push({
       gen(stufe) {
         const p = stufe <= 1 ? primZufall(5, 13) : stufe === 2 ? primZufall(11, 19) : primZufall(11, 23);
         const a = ri(2, p - 2);
-        if (stufe === 3) {
-          const r = ri(1, p - 2), e = ri(3, 6) * (p - 1) + r;
-          return {
-            frage: `${a}^${e} mod ${p}`,
-            antwort: modpow(a, r, p),
-            format: "int",
-            weg: `Fermat: ${a}^${p - 1} ≡ 1; ${e} = ${Math.floor(e / (p - 1))}·${p - 1} + ${r} → ${a}^${e} ≡ ${a}^${r} = ${modpow(a, r, p)}`,
-            html: `<p>${e} = ${Math.floor(e / (p - 1))}·${p - 1} + ${r}. Da ${a}^${p - 1} ≡ 1 (Fermat),
-              bleibt ${a}^${r} = ${modpow(a, r, p)}.</p>
-              <p><b>Sonderfall:</b> Gilt nur, weil ${p} prim ist und ${p} ∤ ${a} — die zwei Voraussetzungen immer prüfen.</p>`,
-          };
-        }
-        const m = ri(1, stufe <= 1 ? 2 : 4);
-        /* E.146: Rest r zulassen — sonst ist die Antwort in Stufe 1–2 immer 1 */
-        const r = ri(0, p - 2);
+        const m = stufe === 3 ? ri(3, 6) : ri(1, stufe <= 1 ? 2 : 4);
+        /* N6-Prüfer: Rest-Exponent klein halten, damit die letzte Potenz
+           im Kopf bleibt (wie Technik 147). Schritte sind hier noch
+           verboten — Station 11 wartet auf Pakete 7/8 (AUFTRAG). */
+        const r = stufe === 3 ? ri(1, 3) : ri(0, 3);
         const e = (p - 1) * m + r;
         return {
           frage: `${a}^${e} mod ${p}`,
@@ -229,6 +219,8 @@ KRYPTO_KATS.push({
         const p = stufe <= 1 ? primZufall(2, 5) : stufe === 2 ? primZufall(3, 7) : primZufall(2, 7);
         const k = stufe <= 2 ? ri(2, 3) : ri(3, 4);
         const n = p ** k;
+        /* N6-Prüfer: schritte sind hier noch verboten (Station 11 wartet
+           auf Pakete 7/8) — der Weg zeigt die Herkunft. */
         return {
           frage: `φ(${p}^${k}) = φ(${n})`,
           antwort: n - p ** (k - 1),
@@ -362,6 +354,8 @@ KRYPTO_KATS.push({
       gen(stufe) {
         const p = stufe <= 1 ? primZufall(7, 13) : stufe === 2 ? primZufall(11, 19) : primZufall(13, 29);
         const erg = phi(p - 1);
+        /* N6-Prüfer: schritte sind hier noch verboten (Station 11 wartet
+           auf Pakete 7/8) — der Weg zeigt die φ-Formel. */
         return {
           frage: `Wie viele Generatoren hat die zyklische Gruppe Z_${p}* (Ordnung ${p - 1})?`,
           antwort: erg,
@@ -438,6 +432,8 @@ KRYPTO_KATS.push({
         let a;
         if (ja) a = wahle([...reste]);
         else { do { a = ri(1, p - 1); } while (reste.has(a)); }
+        /* N6-Prüfer: schritte sind hier noch verboten (Station 11 wartet
+           auf Pakete 7/8) — der Weg zeigt Euler bzw. die Probe. */
         return {
           frage: `Ist ${a} ein quadratischer Rest mod ${p}? (x² ≡ ${a} lösbar?)`,
           antwort: ja,

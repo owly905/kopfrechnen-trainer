@@ -20,7 +20,10 @@ KRYPTO_KATS.push({
         for (let i = bin.length; i > 0; i -= 4) gruppen.unshift(bin.slice(Math.max(0, i - 4), i));
         /* NACHT: größte Zweierpotenz abziehen, Rest nennen, weiter —
            je Vierergruppe ein Schritt (−-Ketten der gesetzten Bits). */
-        const schritte = [{ text: `Größte Zweierpotenz: 2^${bin.length - 1} = ${2 ** (bin.length - 1)} — abziehen.`, nr: 164 }];
+        const schritte = [
+          { text: `Größte Zweierpotenz: 2^${bin.length - 1} = ${2 ** (bin.length - 1)} — abziehen.`, nr: 164 },
+          { text: `Regel: die Zweierpotenz gehört zur Stelle ihres Exponenten — abziehen heißt Bit 1.` },
+        ];
         let rest = n, restNull = false;
         gruppen.forEach((g, gi) => {
           /* N4: nur die Stellen nennen, die passen — Vierergruppen von
@@ -36,7 +39,7 @@ KRYPTO_KATS.push({
             const p = 2 ** k;
             if (rest >= p) { abzuege.push(`${rest} − ${p} = ${rest - p}`); rest -= p; }
           }
-          if (abzuege.length) schritte.push({ text: `${abzuege.join(", ")} — Gruppe ${g}.` });
+          if (abzuege.length) schritte.push({ text: `${abzuege.join(", ")} — Gruppe ${g} (${kEnde === kStart ? `Stelle 2^${kEnde}` : `Stellen 2^${kEnde} bis 2^${kStart}`}).` });
         });
         schritte.push({ text: `Gruppen von links: ${gruppen.join(" ")} → ${bin}.` });
         schritte.push({ text: `Ergebnis: ${bin}` });
@@ -883,6 +886,8 @@ KRYPTO_KATS.push({
         const a = ri(2 ** (b1 - 1), 2 ** b1 - 1);
         const b = ri(2 ** (b2 - 1), 2 ** b2 - 1);
         const erg = f2mul(a, b);
+        /* N6-Prüfer: schritte sind hier noch verboten (Station 12 wartet
+           auf Pakete 7/8) — der Weg zeigt das versetzte XOR-Schema. */
         return {
           frage: `${a.toString(2)} ⊗ ${b.toString(2)} (F₂, ohne Überträge, binär antworten)`,
           antwort: erg.toString(2),

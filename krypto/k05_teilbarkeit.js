@@ -487,8 +487,11 @@ KRYPTO_KATS.push({
         for (const t of kandidaten) {
           if (n % t === 0) { teiler = t; break; }
           const q = Math.floor(n / t);
-          schritte.push({ text: `${t} × ${q} = ${t * q}, ${n} − ${t * q} = ${n % t}, Rest ${n % t}.` });
+          schritte.push({ text: `${t} passt ${q}-mal in ${n} — ${t} × ${q} = ${t * q}, ${n} − ${t * q} = ${n % t}, Rest ${n % t}.` });
         }
+        /* N6-Prüfer: der entscheidende Teilertest selbst zeigen, nicht nur
+           die Faktorisierung im Fazit. */
+        if (teiler !== null) schritte.push({ text: `${teiler} × ${n / teiler} = ${n} — geht glatt auf.` });
         schritte.push(ja
           ? { text: `Ja — kein Teiler bis etwa ${wN} gefunden.` }
           : { text: `Nein — ${n} = ${teiler} × ${n / teiler}.` });
@@ -739,7 +742,7 @@ KRYPTO_KATS.push({
         let treffer = null;
         for (const p of primes) {
           const q = Math.floor(Y / p), pq = p * q, r = Y % p;
-          pruef.push(`${p} × ${q} = ${pq}, ${Y} − ${pq} = ${r}, Rest ${r} — ${r === 0 ? "geht auf" : "geht nicht auf"}`);
+          pruef.push(`${p} passt ${q}-mal in ${Y} — ${p} × ${q} = ${pq}, ${Y} − ${pq} = ${r}, Rest ${r} — ${r === 0 ? "geht auf" : "geht nicht auf"}`);
           if (r === 0) { treffer = p; break; }
         }
         const schluss = ja

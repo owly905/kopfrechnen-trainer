@@ -325,14 +325,16 @@ KRYPTO_KATS.push({
             { text: `${a} − ${dezi(b / 10)} = ${rest} — der Rest fehlt.` },
             { text: `1 % von ${b} — ${b} / 100 = ${b / 100}.` },
             { text: `Der Rest passt genau ${dezi(m)}-mal hinein: ${rest} / ${b / 100} = ${dezi(m)}.` },
+            { text: `${dezi(m)} % als Zahl — durch 100: ${dezi(m)} / 100 = ${kz(m / 100)}.` },
             { text: `0,1 + ${kz(m / 100)} = ${kz(antw)}.` },
             { text: `Ergebnis: ${kz(antw)}` },
           ],
-          weg: `0,1 × ${b} = ${dezi(b / 10)} — das ist ein Zehntel. ${a} − ${dezi(b / 10)} = ${rest} — der Rest fehlt. 1 % von ${b} — ${b} / 100 = ${b / 100}. Der Rest passt genau ${dezi(m)}-mal hinein: ${rest} / ${b / 100} = ${dezi(m)}. 0,1 + ${kz(m / 100)} = ${kz(antw)}`,
+          weg: `0,1 × ${b} = ${dezi(b / 10)} — das ist ein Zehntel. ${a} − ${dezi(b / 10)} = ${rest} — der Rest fehlt. 1 % von ${b} — ${b} / 100 = ${b / 100}. Der Rest passt genau ${dezi(m)}-mal hinein: ${rest} / ${b / 100} = ${dezi(m)}. ${dezi(m)} % als Zahl — durch 100: ${dezi(m)} / 100 = ${kz(m / 100)}. 0,1 + ${kz(m / 100)} = ${kz(antw)}`,
           html: `<p>Schritt 1 — Ausgangswert: 0,1 × ${b} = ${dezi(b / 10)} — ein Zehntel.
             Schritt 2 — Rest: ${a} − ${dezi(b / 10)} = ${rest}.
             Schritt 3 — Maßstab: 1 % von ${b} — ${b} / 100 = ${b / 100}.
             Schritt 4 — Der Rest passt genau ${dezi(m)}-mal hinein: ${rest} / ${b / 100} = ${dezi(m)}.
+            Schritt 5 — ${dezi(m)} % als Zahl: ${dezi(m)} / 100 = ${kz(m / 100)}.
             Ergebnis: 0,1 + ${kz(m / 100)} = ${kz(antw)}</p>
             <p><b>Sonderfall:</b> Genau so rechnet man Anteile wie 95/692 ≈ 13,7 % in Bayes-Aufgaben (Technik 63).</p>`,
         };
@@ -792,7 +794,7 @@ KRYPTO_KATS.push({
           antwort: [az, an],
           format: "frac",
           schritte: [
-            { text: `Die Periode ${ziffern} in den Zähler, ${len === 1 ? "eine Neun" : "zwei Neunen"} in den Nenner: ${z}/${n}.`, nr: 51 },
+            { text: `Die Periode sind ${len === 1 ? "die Ziffer" : "die zwei Ziffern"} „${ziffern}“ — in den Zähler, ${len === 1 ? "eine Neun" : "zwei Neunen"} in den Nenner: ${z}/${n}.`, nr: 51 },
             ...(kuerz ? [{ text: `${z}/${n} = ${az}/${an}.` }] : []),
             { text: `Ergebnis: ${az}/${an}` },
           ],

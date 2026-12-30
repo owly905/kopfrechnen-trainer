@@ -236,8 +236,10 @@ KRYPTO_KATS.push({
            was passiert — negative Seite ausrechnen, dann mit (mod m)
            zurueck: −6 × 6 = −36 ≡ 6 (mod 14). */
         const s1 = neg1 ? -mag1 : mag1, s2 = neg2 ? -mag2 : mag2;
+        const ka = (a - r1) / m, kb = (b - r2) / m;
         const schritte = [
-          { text: `${a} − ${a - r1} = ${r1}, ${b} − ${b - r2} = ${r2} — also ${a} ≡ ${r1} und ${b} ≡ ${r2} (mod ${m}).`, nr: 103 },
+          { text: `${a} − ${r1} = ${ka * m} = ${ka} × ${m} — also ${a} ≡ ${r1} (mod ${m}).`, nr: 103 },
+          { text: `${b} − ${r2} = ${kb * m} = ${kb} × ${m} — also ${b} ≡ ${r2} (mod ${m}).` },
         ];
         if (neg1 || neg2) {
           const teile = [];
@@ -246,8 +248,16 @@ KRYPTO_KATS.push({
           schritte.push({ text: `${teile.join(", ")} — als negative Repräsentanten rechnen.` });
         }
         if (mag1 === 0 || mag2 === 0) schritte.push({ text: `Ein Rest ist 0 — das Produkt ist 0.` });
-        else if (neg1 !== neg2) schritte.push({ text: `${s1} × ${s2} = ${-betrag} — also ${-betrag} ≡ ${r} (mod ${m}).` });
-        else schritte.push({ text: `${mag1} × ${mag2} = ${betrag}, ${betrag} − ${betrag - prod} = ${prod}.` });
+        else if (neg1 !== neg2) {
+          /* N6-Prüfer: der Rest-Sprung benannt — k·m dazu zählen. */
+          const k = Math.ceil(betrag / m), km = k * m;
+          schritte.push({ text: `${s1} × ${s2} = ${-betrag} — im Modul ${m} wird daraus ${r}: ${km} dazu (${km} = ${k} × ${m}).` });
+        } else {
+          const k2 = (betrag - prod) / m, km2 = betrag - prod;
+          schritte.push({ text: k2 === 0
+            ? `${mag1} × ${mag2} = ${betrag} — schon unter ${m}, der Rest bleibt ${prod}.`
+            : `${mag1} × ${mag2} = ${betrag} — ${km2} = ${k2} × ${m} abziehen: ${betrag} − ${km2} = ${prod}.` });
+        }
         schritte.push({ text: `Ergebnis: ${r}` });
         const weg = schritte.map((s) => s.text).join(" ");
         return {
@@ -560,7 +570,7 @@ KRYPTO_KATS.push({
         let q = (a * x - 1) / n;
         while (q > 6) { a = ri(2, n - 1); while (ggT(a, n) !== 1) a++; x = inversMod(a, n); q = (a * x - 1) / n; }
         const schritte = [
-          { text: `Vielfache von ${n} plus 1 durchsehen — das erste, das ${a} teilt, liefert das Inverse.`, nr: 112 },
+          { text: `Vielfache von ${n} plus 1 durchsehen — das erste, das durch ${a} teilbar ist, liefert das Inverse.`, nr: 112 },
         ];
         for (let k = 1; k < q; k++) {
           schritte.push({ text: `${k} × ${n} = ${k * n}, ${k * n} + 1 = ${k * n + 1} — nicht durch ${a} teilbar.` });
@@ -690,7 +700,7 @@ KRYPTO_KATS.push({
           { text: `Versuche: ${versuche.join(", ")}.`, nr: 114 },
           a * inv < n
             ? { text: `${a} × ${inv} = ${a * inv} — schon unter ${n}.` }
-            : { text: `${a} × ${inv} = ${a * inv}, ${a * inv} − ${Math.floor(a * inv / n) * n} = ${r}.` },
+            : { text: `${a} × ${inv} = ${a * inv} — ${a * inv - r} = ${Math.floor(a * inv / n)} × ${n} abziehen → ${r}.` },
           { text: `Ergebnis: ${r}` },
         ];
         const weg = schritte.map((s) => s.text).join(" ");
@@ -726,7 +736,7 @@ KRYPTO_KATS.push({
           { text: `Versuche: ${versuche.join(", ")}.`, nr: 115 },
           inv * b < n
             ? { text: `${inv} × ${b} = ${inv * b} — schon unter ${n}.` }
-            : { text: `${inv} × ${b} = ${inv * b}, ${inv * b} − ${Math.floor(inv * b / n) * n} = ${x}.` },
+            : { text: `${inv} × ${b} = ${inv * b} — ${inv * b - x} = ${Math.floor(inv * b / n)} × ${n} abziehen → ${x}.` },
           { text: `Einsetzen zur Probe: ${a} × ${x} = ${a * x} ≡ ${b} (mod ${n}).` },
           { text: `Ergebnis: ${x}` },
         ];
@@ -783,7 +793,7 @@ KRYPTO_KATS.push({
           schritte.push({ text: `Ja — ${g2} teilt ${b}.` });
         } else {
           schritte.push({ text: Math.floor(b / g2) === 0
-            ? `Unter ${g2} — der Rest ist ${b % g2}, geht nicht auf.`
+            ? `Unter ${g2} — 0 × ${g2} = 0, ${b} − 0 = ${b % g2} — Rest ${b % g2}, geht nicht auf.`
             : `${g2} × ${Math.floor(b / g2)} = ${g2 * Math.floor(b / g2)}, ${b} − ${g2 * Math.floor(b / g2)} = ${b % g2} — Rest ${b % g2}, geht nicht auf.` });
           schritte.push({ text: `Nein — ${g2} teilt ${b} nicht.` });
         }

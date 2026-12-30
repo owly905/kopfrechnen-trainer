@@ -150,6 +150,8 @@ KRYPTO_KATS.push({
         const a = ri(2 ** (bits - 1), 2 ** bits - 1);
         const b = ri(1, 2 ** (bits - 1) - 1);
         const erg = a ^ b;
+        /* N6-Prüfer: schritte sind hier noch verboten (Station 12 wartet
+           auf Pakete 7/8) — der Weg zeigt die XOR-Regel. */
         return {
           frage: `${a.toString(2)} ⊕ ${b.toString(2)} — Polynomaddition über F₂ (binär antworten)`,
           antwort: erg.toString(2),
@@ -214,6 +216,8 @@ KRYPTO_KATS.push({
         const grad = stufe <= 1 ? ri(3, 4) : stufe === 2 ? ri(4, 5) : ri(5, 6);
         let luecke = ri(1, grad - 1);
         const a = 2 ** grad + 2 ** luecke;
+        /* N6-Prüfer: schritte sind hier noch verboten (Station 12 wartet
+           auf Pakete 7/8) — der Weg zeigt die Bit-Deutung. */
         return {
           frage: `${a.toString(2)} = x^${grad} + x^? — fehlender Exponent?`,
           antwort: luecke,

@@ -260,24 +260,24 @@ KRYPTO_KATS.push({
     {
       nr: 60, titel: "Wahrscheinlichkeiten multiplizieren", prio: 3,
       gen(stufe) {
-        let z1 = ri(1, 3), n1 = ri(4, 9), z2 = ri(1, 3), n2 = ri(4, 9);
+        /* N3 (AUFTRAG 210): keine gerundeten Angaben in der Frage — die
+           Wahrscheinlichkeiten stehen als Brüche. N6-Prüfer: der Weg muss
+           ohne Taschenrechner laufen — deshalb Nenner, deren Produkt die
+           1000 teilt: die Enddivision ist ein Komma-Schub (auf
+           Tausendstel erweitern), keine echte Division. */
+        let n1 = wahle([2, 5, 10]), n2 = wahle([4, 5, 10, 20, 25, 50]);
+        let z1 = ri(1, Math.min(3, n1 - 1)), z2 = ri(1, Math.min(3, n2 - 1));
         [z1, n1] = kuerze(z1, n1);
         [z2, n2] = kuerze(z2, n2);
-        const x1 = +(z1 / n1).toFixed(3), x2 = +(z2 / n2).toFixed(3);
-        const antw = +(x1 * x2).toFixed(3);
-        const [gz, gn] = kuerze(z1 * z2, n1 * n2);
-        const exakt = Math.abs(gz / gn - antw) < 1e-9;
-        /* N2 (AUFTRAG 207): die schwere Division zeigen, nicht nur das
-           Ergebnis — jeden Bruch einzeln als Dezimaldivision (exakt "=",
-           sonst "≈" auf 3 Nachkommastellen). */
-        const op1 = Math.abs(z1 / n1 - x1) < 1e-9 ? "=" : "≈";
-        const op2 = Math.abs(z2 / n2 - x2) < 1e-9 ? "=" : "≈";
+        const Z = z1 * z2, N = n1 * n2;
+        const [gz, gn] = kuerze(Z, N);
+        const k = 1000 / gn; /* gn teilt 1000 — Komma-Schub statt Division */
+        const antw = gz * k / 1000;
         const schritte = [
           { text: `Unabhängig — „UND“ heißt multiplizieren: P(A) ist ${z1}/${n1}, P(B) ist ${z2}/${n2}.`, nr: 60 },
-          { text: `${z1} / ${n1} ${op1} ${dezi(x1)}${op1 === "≈" ? " (auf 3 Nachkommastellen)" : ""}.` },
-          { text: `${z2} / ${n2} ${op2} ${dezi(x2)}${op2 === "≈" ? " (auf 3 Nachkommastellen)" : ""}.` },
-          { text: `${z1} × ${z2} = ${z1 * z2}, ${n1} × ${n2} = ${n1 * n2} — Produktbruch ${z1 * z2}/${n1 * n2}${gz !== z1 * z2 ? `, gekürzt ${gz}/${gn}` : ""}.` },
-          { text: `${z1}/${n1} × ${z2}/${n2} ${exakt ? "=" : "≈"} ${dezi(antw)}${exakt ? "" : " (auf 3 Nachkommastellen)"}.` },
+          { text: `Zähler mal Zähler: ${z1} × ${z2} = ${Z}. Nenner mal Nenner: ${n1} × ${n2} = ${N} — Produktbruch ${Z}/${N}.` },
+          ...(gz !== Z ? [{ text: `${Z}/${N} = ${gz}/${gn} — beide durch ${Z / gz} geteilt.` }] : []),
+          { text: `Auf Tausendstel erweitern — Nenner ${gn} × ${k} = 1000, Zähler ${gz} × ${k} = ${gz * k}: das ergibt ${dezi(antw)}.` },
           { text: `Ergebnis: ${dezi(antw)}` },
         ];
         const weg = schritte.map((s) => s.text).join(" ");
@@ -362,7 +362,7 @@ KRYPTO_KATS.push({
         const schritte = [
           { text: `Unter den B-Fällen: P(A ∩ B) ist ${dezi(pa)}, P(B) ist ${dezi(pb)} — Anteil bilden.`, nr: 62 },
           { text: `${dezi(pa)} / ${dezi(pb)} = ${zPa} / ${zPb} — beide × 1000.` },
-          ...(gek ? [{ text: `${zPa} / ${zPb} = ${gz} / ${gn} — gekürzt.` }] : []),
+          ...(gek ? [{ text: `${zPa} / ${zPb} = ${gz} / ${gn} — beide durch ${k} geteilt.` }] : []),
           { text: `${gz} / ${gn} = ${dezi(antw)}.` },
           { text: `Ergebnis: ${dezi(antw)}` },
         ];
@@ -407,12 +407,13 @@ KRYPTO_KATS.push({
         const gesund = N - krank;
         const fn = krank - tp, tn = gesund - fp;
         const gek = az !== tp;
+        const gg = gek ? tp / az : 0; /* gemeinsamer Faktor — N6-Prüfer: benennen, nicht nur anwenden */
         const proz = (x) => String(+(x * 100).toFixed(6));
         const schritte = [
           { text: `Von ${N} Fällen sind ${krank} krank, ${gesund} gesund.`, nr: 63 },
           { text: `Der Test trifft bei ${proz(tpr)} % der Kranken: ${tp} richtig positive, ${fn} falsch negative.` },
           { text: `Bei ${proz(fpr)} % der Gesunden falsch positiv: ${fp} falsch positive, ${tn} richtig negative.` },
-          { text: `Unter den ${tp + fp} Positiven sind ${tp} wirklich krank — Anteil ${tp}/${tp + fp}${gek ? `, gekürzt ${az}/${an}` : ""}.` },
+          { text: `Unter den ${tp + fp} Positiven sind ${tp} wirklich krank — Anteil ${tp}/${tp + fp}${gek ? `, beide durch ${gg} geteilt: ${az}/${an}` : ""}.` },
           { text: `Ergebnis: ${az}/${an}` },
         ];
         const weg = schritte.map((s) => s.text).join(" ");
@@ -653,7 +654,9 @@ KRYPTO_KATS.push({
         const schritte = [
           { text: `Merksatz: erwartete Wartezeit ist Eins durch p.`, nr: 70 },
           ...(alsBruch ? [{ text: `${bruch} = ${dez} — als Dezimalzahl.` }] : []),
-          { text: `Eins durch ${dez} — das sind im Mittel ${dezi(antw)}${antw !== 1 / p ? " (auf 2 Nachkommastellen gerundet)" : ""} Versuche.` },
+          ...(antw !== 1 / p
+            ? [{ text: `Eins durch ${dez} — beide × 100: 100 / ${Math.round(p * 100)} ≈ ${dezi(antw)} Versuche (auf 2 Nachkommastellen gerundet).` }]
+            : [{ text: `Eins durch ${dez} — das sind im Mittel ${dezi(antw)} Versuche.` }]),
           { text: `Ergebnis: ${dezi(antw)}` },
         ];
         const weg = schritte.map((s) => s.text).join(" ");
