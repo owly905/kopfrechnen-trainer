@@ -550,7 +550,9 @@ const PRUEF = (() => {
 
   /* Etappe 3: bild — Schriftrechnung eines Schritts ({ op, a, b, erg }).
      Form prüfen und a op b = erg unabhängig nachrechnen (op wie im Text:
-     „−" und "-" gelten als Minus, "×"/"*"/"·" als Mal). */
+     „−" und "-" gelten als Minus, "×"/"*"/"·" als Mal). N4: optionales
+     basis: 2 — die Zeilen werden binär (Vierergruppen von rechts)
+     angezeigt; Zahlen müssen dann nichtnegative ganze sein. */
   const BILD_OPS = {
     "+": (x, y) => x + y,
     "-": (x, y) => x - y, "−": (x, y) => x - y,
@@ -560,7 +562,11 @@ const PRUEF = (() => {
   function pruefeBild(bild, nr) {
     const feld = `Schritt ${nr}: bild`;
     if (!bild || typeof bild !== "object" || Array.isArray(bild)) return `${feld} ist kein Objekt`;
-    const { op, a, b, erg } = bild;
+    const { op, a, b, erg, basis } = bild;
+    if (basis !== undefined && basis !== 2) return `${feld}: unbekannte basis ${JSON.stringify(basis)}`;
+    if (basis === 2 && ![a, b, erg].every((x) => Number.isInteger(x) && x >= 0)) {
+      return `${feld}: basis 2 braucht nichtnegative ganze Zahlen`;
+    }
     if (typeof op !== "string" || !Object.prototype.hasOwnProperty.call(BILD_OPS, op)) {
       return `${feld}: unbekanntes op ${JSON.stringify(op)}`;
     }
@@ -792,6 +798,28 @@ const PRUEF = (() => {
                   schritteOk = false;
                 }
               });
+              /* N4 (172-174): die Gruppenschritte zerlegen genau die
+                 Gruppen der ersten Zeile (Vierergruppen von rechts). */
+              if ([172, 173, 174].includes(g.lpNr) && schritte.length > 2) {
+                const bitTokens = (s) => (s.match(/\b[01]{2,}\b/g) ?? []);
+                const opPos = schritte[0].text.search(/⊕|AND|OR/);
+                const gr1 = opPos >= 0 ? bitTokens(schritte[0].text.slice(0, opPos)) : [];
+                const gr2 = opPos >= 0 ? bitTokens(schritte[0].text.slice(opPos)) : [];
+                const teileA = [], teileB = [];
+                let muster = true;
+                schritte.slice(1, -1).forEach((s) => {
+                  const p = s.text.search(/⊕|AND|OR/);
+                  const q = s.text.indexOf("→");
+                  if (p < 0 || q < 0 || q < p) { muster = false; return; }
+                  teileA.push(...bitTokens(s.text.slice(0, p)));
+                  teileB.push(...bitTokens(s.text.slice(p, q)));
+                });
+                const gleich = (x, y) => [...x].sort().join("|") === [...y].sort().join("|");
+                if (opPos < 0 || !muster || !gleich(teileA, gr1) || !gleich(teileB, gr2)) {
+                  meld(g, stufe, "schritte",
+                    `Gruppenschritte zerlegen die erste Zeile nicht (Zeile 1: ${gr1.join(" ")} / ${gr2.join(" ")}; Schritte: ${teileA.join(" ")} / ${teileB.join(" ")})`);
+                }
+              }
               /* letzter Schritt nennt das Ergebnis so, wie man es eintippt;
                  Ja/Nein-Aufgaben brauchen das Wort mit Grund im letzten Schritt */
               if (schritteOk) {

@@ -683,10 +683,16 @@ function pruefen() {
 
 /* Etappe 3: bild — eine Schritt-Rechnung als Schriftrechnung anzeigen
    ({ op, a, b, erg }): Zahlen rechtsbündig in Festbreite, Strich über
-   dem Ergebnis. aria-hidden, der Text nennt die Rechnung ja schon. */
+   dem Ergebnis. aria-hidden, der Text nennt die Rechnung ja schon.
+   N4: basis 2 — binäre Schriftrechnung, alle Zeilen auf die breiteste
+   (meist das Ergebnis) links mit Nullen aufgefüllt. */
 function bildHtml(b) {
   if (!b || typeof b !== "object") return "";
   if (![b.a, b.b, b.erg].every((x) => Number.isFinite(x))) return "";
+  const bin = b.basis === 2 && b.a >= 0 && b.b >= 0 && b.erg >= 0;
+  const bitsVon = (x) => x.toString(2).length;
+  const breit = bin ? Math.max(bitsVon(b.a), bitsVon(b.b), bitsVon(b.erg)) : 0;
+  const fmt = (x) => (bin ? x.toString(2).padStart(breit, "0") : String(x));
   /* Paket L: Schriftrechnung als rechtsbündiges LaTeX-array, \hline
      über der Ergebniszeile; ohne FORMEL/KaTeX bleibt es bei der
      bisherigen Festbreiten-Darstellung (unten). */
@@ -695,16 +701,17 @@ function bildHtml(b) {
       const opTex = b.op === "−" || b.op === "-" ? "-" :
         (b.op === "×" || b.op === "*" ? "\\times " : "+");
       const tx = (x) => (x < 0 ? "-" + (-x) : String(x));
-      const bSpalte = b.b < 0 ? `(-${-b.b})` : String(b.b);
+      const zeile = (x) => (bin ? fmt(x) : tx(x));
+      const bSpalte = bin ? fmt(b.b) : (b.b < 0 ? `(-${-b.b})` : String(b.b));
       const html = FORMEL.html(
-        `\\( \\begin{array}{r}${tx(b.a)} \\\\ ${opTex}${bSpalte} \\\\ \\hline ${tx(b.erg)}\\end{array} \\)`
+        `\\( \\begin{array}{r}${zeile(b.a)} \\\\ ${opTex}${bSpalte} \\\\ \\hline ${zeile(b.erg)}\\end{array} \\)`
       );
       if (typeof html === "string" && html) {
         return `<span class="formel formel-bild" aria-hidden="true">${html}</span>`;
       }
     } catch (e) { /* Fallback unten */ }
   }
-  const z = (x) => String(x).replace("-", "−");
+  const z = (x) => (bin ? fmt(x) : String(x).replace("-", "−"));
   const op = b.op === "−" || b.op === "-" ? "−" : (b.op === "×" || b.op === "*" ? "×" : "+");
   const w = Math.max(z(b.a).length, z(b.b).length + 2, z(b.erg).length);
   const pad = (x) => z(x).padStart(w, " ");

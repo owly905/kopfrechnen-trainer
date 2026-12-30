@@ -21,22 +21,22 @@ KRYPTO_KATS.push({
         /* NACHT: größte Zweierpotenz abziehen, Rest nennen, weiter —
            je Vierergruppe ein Schritt (−-Ketten der gesetzten Bits). */
         const schritte = [{ text: `Größte Zweierpotenz: 2^${bin.length - 1} = ${2 ** (bin.length - 1)} — abziehen.`, nr: 164 }];
-        let rest = n;
+        let rest = n, restNull = false;
         gruppen.forEach((g, gi) => {
-          /* Vierergruppen von rechts: Gruppe gi (von links) deckt die
-             Zweierpotenzen kStart…kEnde ab (auch bei kürzerer Kopfgruppe). */
+          /* N4: nur die Stellen nennen, die passen — Vierergruppen von
+             rechts, Gruppe gi deckt kStart…kEnde ab. Ist der Rest 0,
+             reicht ein Satz, die übrigen Gruppen bleiben ungenannt. */
+          if (rest === 0) {
+            if (!restNull) { schritte.push({ text: `Der Rest ist 0, alle weiteren Stellen sind 0.` }); restNull = true; }
+            return;
+          }
           const kStart = 4 * (gruppen.length - 1 - gi), kEnde = kStart + g.length - 1;
-          const zuege = [], nicht = [];
+          const abzuege = [];
           for (let k = kEnde; k >= kStart; k--) {
             const p = 2 ** k;
-            if (rest >= p) { zuege.push(`${rest} − ${p} = ${rest - p}`); rest -= p; }
-            else nicht.push(`2^${k} passt nicht`);
+            if (rest >= p) { abzuege.push(`${rest} − ${p} = ${rest - p}`); rest -= p; }
           }
-          const teileS = [];
-          if (zuege.length) teileS.push(zuege.join(", "));
-          if (nicht.length) teileS.push(nicht.join(", "));
-          teileS.push(`Gruppe ${g}`);
-          schritte.push({ text: `${teileS.join(" — ")}.` });
+          if (abzuege.length) schritte.push({ text: `${abzuege.join(", ")} — Gruppe ${g}.` });
         });
         schritte.push({ text: `Gruppen von links: ${gruppen.join(" ")} → ${bin}.` });
         schritte.push({ text: `Ergebnis: ${bin}` });
@@ -66,19 +66,22 @@ KRYPTO_KATS.push({
         for (let i = bin.length; i > 0; i -= 4) gruppen.unshift(bin.slice(Math.max(0, i - 4), i));
         const schritte = [{ text: `Stellenwerte von rechts: 1, 2, 4, 8, … — nur die Einsen zählen.`, nr: 165 }];
         const werte = [];
+        const stellen = ["vordere", "zweite", "dritte", "hintere"];
         gruppen.forEach((g, gi) => {
           const kStart = 4 * (gruppen.length - 1 - gi), kEnde = kStart + g.length - 1;
-          const gesetzt = [];
+          const gesetzt = [], ort = [];
           let w = 0;
           for (let k = kEnde; k >= kStart; k--) {
-            if (g[kEnde - k] === "1") { gesetzt.push(2 ** k); w += 2 ** k; }
+            if (g[kEnde - k] === "1") { gesetzt.push(2 ** k); ort.push(kEnde - k); w += 2 ** k; }
           }
           if (!gesetzt.length) return; /* leere Gruppe bleibt unerwähnt */
           werte.push(w);
+          /* N4: Stellenwert benennen, nicht "setzen" — die vordere 1 steht für … */
+          const nenne = gesetzt.map((p, i) => `${i === 0 ? "Die" : "die"} ${stellen[ort[i]]} 1 steht für ${p}`);
           schritte.push({
             text: gesetzt.length > 1
-              ? `${g} hat ${gesetzt.join(" und ")} gesetzt: ${gesetzt.join(" + ")} = ${w}.`
-              : `${g} hat ${gesetzt[0]} gesetzt.`,
+              ? `Gruppe ${g} — ${nenne.join(", ")}. ${gesetzt.join(" + ")} = ${w}.`
+              : `Gruppe ${g} — ${nenne[0]}.`,
           });
         });
         if (werte.length > 1) schritte.push({ text: `${werte.join(" + ")} = ${n}.` });
@@ -255,19 +258,22 @@ KRYPTO_KATS.push({
         const a = ri(1, 2 ** bits - 1), b = ri(1, 2 ** bits - 1);
         const sa = inBin(a, bits), sb = inBin(b, bits);
         const grp = (s) => s.replace(/\B(?=(\d{4})+$)/g, " ");
-        /* bei 8 Bit je Vierergruppe ein Schritt, sonst 2 Schritte */
-        const gr = bits === 8 ? 4 : Math.ceil(bits / 2);
-        const teile = [];
+        /* N4: je Vierergruppe (dieselben wie in der ersten Zeile) ein
+           eigener Schritt — der prägnante Übertragsfall als kurzer Satz
+           mit ₂, dazu das Teilergebnis der Gruppe. */
+        const gruppen = [];
         let ueber = 0;
-        for (let i = bits - 1; i >= 0; i -= gr) {
-          const von = Math.max(0, i - gr + 1), satz = [];
+        for (let i = bits - 1; i >= 0; i -= 4) {
+          const von = Math.max(0, i - 3);
+          let fall = null;
+          let teil = "";
           for (let j = i; j >= von; j--) {
             const x = +sa[j], y = +sb[j], t = x + y + ueber;
-            satz.push(`${x} plus ${y}${ueber ? " plus 1" : ""} → ${t.toString(2)}` +
-              (t >= 2 ? ` — ${t % 2} hinschreiben, Übertrag 1` : ""));
+            if (t >= 2 && !fall) fall = { x, y, mit: ueber === 1, ziffer: t % 2, doppelt: t === 3 };
             ueber = t >= 2 ? 1 : 0;
+            teil = (t % 2) + teil;   /* j läuft vom rechten Gruppenende nach links — vorne anfügen */
           }
-          teile.push(`Von rechts: ${satz.join(", ")}.`);
+          gruppen.push({ g: sa.slice(von, i + 1), teil, fall, raus: ueber });
         }
         return {
           frage: `${a.toString(2)}₂ + ${b.toString(2)}₂ (binär antworten)`,
@@ -278,8 +284,13 @@ KRYPTO_KATS.push({
             ${(a + b).toString(2)} (dezimal ${a} + ${b} = ${a + b}).</p>
             <p><b>Sonderfall:</b> 1 plus 1 → 10 — 0 hinschreiben, Übertrag 1 — der einzige Übertragsfall, alles andere wie dezimal.</p>`,
           schritte: [
-            { text: `Beide Zahlen auf gleiche Länge: ${grp(sa)} + ${grp(sb)}.`, nr: 170 },
-            ...teile.map((text) => ({ text })),
+            { text: `Beide Zahlen auf gleiche Länge: ${grp(sa)} + ${grp(sb)}.`, nr: 170,
+              bild: { op: "+", a, b, erg: a + b, basis: 2 } },
+            ...gruppen.map((gr) => ({
+              text: `${gr.fall
+                ? `${gr.fall.x} plus ${gr.fall.y}${gr.fall.mit ? " plus 1" : ""} = ${gr.fall.doppelt ? "11" : "10"}₂: ${gr.fall.ziffer} hinschreiben, 1 merken. `
+                : ""}Gruppe: ${gr.teil}${gr.raus ? ", Übertrag 1" : ""}.`,
+            })),
             { text: `dezimal: ${a} + ${b} = ${a + b}.` },
             { text: `Ergebnis: ${(a + b).toString(2)}` },
           ],
@@ -296,25 +307,22 @@ KRYPTO_KATS.push({
         let a = ri(2 ** (bits - 1), 2 ** bits - 1), b = ri(1, 2 ** (bits - 1) - 1);
         const sa = inBin(a, bits), sb = inBin(b, bits);
         const grp = (s) => s.replace(/\B(?=(\d{4})+$)/g, " ");
-        const gr = bits === 8 ? 4 : Math.ceil(bits / 2);
-        const teile = [];
+        /* N4: je Vierergruppe (dieselben wie in der ersten Zeile) ein
+           eigener Schritt — der prägnante Leih-Fall als kurzer Satz
+           mit ₂, dazu das Teilergebnis der Gruppe. */
+        const gruppen = [];
         let leih = 0;
-        for (let i = bits - 1; i >= 0; i -= gr) {
-          const von = Math.max(0, i - gr + 1), satz = [];
+        for (let i = bits - 1; i >= 0; i -= 4) {
+          const von = Math.max(0, i - 3);
+          let fall = null;
+          let teil = "";
           for (let j = i; j >= von; j--) {
             const x = +sa[j], y = +sb[j], d = x - y - leih;
-            if (d >= 0) {
-              satz.push(`${x} minus ${y}${leih ? " minus Leih-1" : ""} → ${d}`);
-              leih = 0;
-            } else if (x === 0 && y + leih === 1) {
-              satz.push(`${x} minus ${y}${leih ? " minus Leih-1" : ""} → leihen: 10 minus 1 → 1, nächste Stelle mindert um 1`);
-              leih = 1;
-            } else {
-              satz.push(`${x} minus ${y}${leih ? " minus Leih-1" : ""} → leihen, nächste Stelle mindert um 1, hier bleibt ${x + 2 - y - leih}`);
-              leih = 1;
-            }
+            if (d < 0 && !fall) fall = { x, y, mit: leih === 1 };
+            leih = d < 0 ? 1 : 0;
+            teil = (d < 0 ? d + 2 : d) + teil;   /* j läuft vom rechten Gruppenende nach links — vorne anfügen */
           }
-          teile.push(`Von rechts: ${satz.join(", ")}.`);
+          gruppen.push({ g: sa.slice(von, i + 1), teil, fall, raus: leih });
         }
         return {
           frage: `${a.toString(2)}₂ − ${b.toString(2)}₂ (binär antworten)`,
@@ -325,8 +333,15 @@ KRYPTO_KATS.push({
             ${(a - b).toString(2)}₂ (dezimal ${a} − ${b} = ${a - b}).</p>
             <p><b>Sonderfall:</b> 0 minus 1 → leihen: 10 minus 1 → 1, nächste Stelle mindert um 1 — oder Zweierkomplement addieren (Technik 185).</p>`,
           schritte: [
-            { text: `Beide Zahlen auf gleiche Länge: ${grp(sa)} − ${grp(sb)}.`, nr: 171 },
-            ...teile.map((text) => ({ text })),
+            { text: `Beide Zahlen auf gleiche Länge: ${grp(sa)} − ${grp(sb)}.`, nr: 171,
+              bild: { op: "−", a, b, erg: a - b, basis: 2 } },
+            ...gruppen.map((gr) => ({
+              text: `${gr.fall
+                ? `${gr.fall.x} minus ${gr.fall.y}${gr.fall.mit ? " minus Leih-1" : ""} → leihen: ` +
+                  `${(gr.fall.x + 2).toString(2)}₂ − ${(gr.fall.mit ? [gr.fall.y, 1] : [gr.fall.y]).filter((v) => v > 0).join(" − ")}` +
+                  ` = ${gr.fall.x + 2 - gr.fall.y - (gr.fall.mit ? 1 : 0)}, nächste Stelle mindert um 1. `
+                : ""}Gruppe: ${gr.teil}${gr.raus ? ", Leih 1" : ""}.`,
+            })),
             { text: `dezimal: ${a} − ${b} = ${a - b}.` },
             { text: `Ergebnis: ${(a - b).toString(2)}` },
           ],
@@ -345,7 +360,7 @@ KRYPTO_KATS.push({
         const erg = a ^ b;
         const sa = inBin(a, bits), sb = inBin(b, bits), se = inBin(erg, bits);
         const grp = (s) => s.replace(/\B(?=(\d{4})+$)/g, " ");
-        const gr = bits === 8 ? 4 : Math.ceil(bits / 2);
+        const gr = 4; /* N4: immer Vierergruppen von rechts — dieselben wie in der ersten Zeile */
         const teile = [];
         for (let i = bits - 1; i >= 0; i -= gr) {
           const von = Math.max(0, i - gr + 1);
@@ -384,7 +399,7 @@ KRYPTO_KATS.push({
         const erg = a & b;
         const sa = inBin(a, bits), sb = inBin(b, bits), se = inBin(erg, bits);
         const grp = (s) => s.replace(/\B(?=(\d{4})+$)/g, " ");
-        const gr = bits === 8 ? 4 : Math.ceil(bits / 2);
+        const gr = 4; /* N4: immer Vierergruppen von rechts — dieselben wie in der ersten Zeile */
         const teile = [];
         for (let i = bits - 1; i >= 0; i -= gr) {
           const von = Math.max(0, i - gr + 1);
@@ -417,7 +432,7 @@ KRYPTO_KATS.push({
         const erg = a | b;
         const sa = inBin(a, bits), sb = inBin(b, bits), se = inBin(erg, bits);
         const grp = (s) => s.replace(/\B(?=(\d{4})+$)/g, " ");
-        const gr = bits === 8 ? 4 : Math.ceil(bits / 2);
+        const gr = 4; /* N4: immer Vierergruppen von rechts — dieselben wie in der ersten Zeile */
         const teile = [];
         for (let i = bits - 1; i >= 0; i -= gr) {
           const von = Math.max(0, i - gr + 1);
@@ -536,18 +551,32 @@ KRYPTO_KATS.push({
         const n = ri(2 ** (bits - 1), 2 ** bits - 1);
         const k = ri(1, bits - 1);
         const erg = ((n << k) | (n >> (bits - k))) & (2 ** bits - 1);
+        const s = inBin(n, bits), se = inBin(erg, bits);
+        /* N4: zeigen, welche Bits wandern — der Trennstrich markiert sie.
+           Ist die Rechtsdrehung kürzer (um 7 links = um 1 rechts), so
+           beschreiben wir diese; die Bitblöcke sind dieselben. */
+        const r = bits - k, rechts = k > r;
+        const wander = `${s.slice(0, k)} | ${s.slice(k)} → ${s.slice(k)} | ${s.slice(0, k)}`;
         return {
-          frage: `${inBin(n, bits)} um ${k} nach LINKS rotieren (${bits} Bit, binär antworten)`,
-          antwort: inBin(erg, bits),
+          frage: `${s} um ${k} nach LINKS rotieren (${bits} Bit, binär antworten)`,
+          antwort: se,
           format: "bin",
-          weg: `vorne ${k} Bit${k > 1 ? "s" : ""} abschneiden, hinten anhängen: ${inBin(n, bits)} → ${inBin(erg, bits)}`,
-          html: `<p>Rotation = Verschiebung ohne Verlust: die links rausfallenden ${k} Bit${k > 1 ? "s" : ""}
-            kommen rechts wieder an. ${inBin(n, bits)} → ${inBin(erg, bits)}.</p>
+          weg: rechts
+            ? `um ${k} nach links ist dasselbe wie um ${r} nach rechts: ${wander}`
+            : `die vorderen ${k} Bit${k > 1 ? "s" : ""} wandern nach hinten: ${wander}`,
+          html: rechts
+            ? `<p>Um ${k} nach links ist dasselbe wie um ${r} nach rechts: die hinteren ${r} Bit${r > 1 ? "s" : ""}
+            wandern nach vorn. ${wander}.</p>
+            <p><b>Sonderfall:</b> Rotations-Schaltungen (AES, ChaCha) leben genau davon.</p>`
+            : `<p>Rotation = Verschiebung ohne Verlust: die links rausfallenden ${k} Bit${k > 1 ? "s" : ""}
+            kommen rechts wieder an. ${wander}.</p>
             <p><b>Sonderfall:</b> Rotations-Schaltungen (AES, ChaCha) leben genau davon.</p>`,
           schritte: [
-            { text: `Die obersten ${k} Bit${k > 1 ? "s" : ""} wandern nach hinten: ${inBin(n, bits)} → ${inBin(erg, bits)}.`, nr: 178 },
-            { text: `Probe: ${inBin(erg, bits)} um ${bits - k} nach links → wieder ${inBin(n, bits)}.` },
-            { text: `Ergebnis: ${inBin(erg, bits)}` },
+            { text: rechts
+              ? `Um ${k} nach links ist dasselbe wie um ${r} nach rechts — die hinteren ${r} Bit${r > 1 ? "s" : ""} wandern nach vorn: ${wander}.`
+              : `Die vorderen ${k} Bit${k > 1 ? "s" : ""} wandern nach hinten: ${wander}.`, nr: 178 },
+            { text: `Probe: ${se} um ${rechts ? r : k} nach ${rechts ? "links" : "rechts"} → wieder ${s}.` },
+            { text: `Ergebnis: ${se}` },
           ],
         };
       },
@@ -804,23 +833,30 @@ KRYPTO_KATS.push({
     {
       nr: 186, titel: "Bitlänge bestimmen", prio: 3,
       gen(stufe) {
-        let n = stufe <= 1 ? ri(2, 255) : stufe === 2 ? ri(256, 65535) : ri(1024, 65536);
+        /* N4: Stufen unterscheiden — leicht bis 255, normal bis 4095,
+           schwer bis 65536 (schwer meidet die Nähe zu 2^k). */
+        let n = stufe <= 1 ? ri(2, 255) : stufe === 2 ? ri(256, 4095) : ri(4096, 65536);
         let k = bitlaenge(n);
         if (stufe > 2) {
           while (n < 1.05 * 2 ** (k - 1) || n > 0.95 * 2 ** k) {
-            n = ri(1024, 65536);
+            n = ri(4096, 65536);
             k = bitlaenge(n);
           }
         }
         const basis = `2^${k - 1} = ${2 ** (k - 1)}, 2^${k} = ${2 ** k} — ${n} liegt dazwischen.`;
-        const schritte = k >= 9
+        const schritte = k >= 13
           ? [
-              { text: `Anker: 2^10 = 1024 — größenordentlich einordnen.`, nr: 186 },
+              { text: `Anker: 2^10 = 1024, 2^12 = 4096 — größenordentlich einordnen.`, nr: 186 },
               { text: basis },
             ]
-          : [
-              { text: basis, nr: 186 },
-            ];
+          : k >= 11
+            ? [
+                { text: `Anker: 2^10 = 1024 — größenordentlich einordnen.`, nr: 186 },
+                { text: basis },
+              ]
+            : [
+                { text: basis, nr: 186 },
+              ];
         schritte.push(
           { text: `Die untere Potenz passt in ${n}, die obere nicht mehr — also ${k} Bits.` },
           { text: `Ergebnis: ${k}` },
