@@ -99,12 +99,13 @@
     "≡", "⇒", "⇔", "→", "∩", "∪", "⊕", "⊗", "¬", "∈", "∤", "±", "∓",
     "%", "…", "|"]);
 
-  /* Token, die innerhalb eines Bruch-Operanden weiterlaufen dürfen. */
+  /* Token, die innerhalb eines Bruch-Operanden weiterlaufen dürfen.
+     ⌊⌋/⌈⌉ (M1) nie: sie sind Klammerpaare, kein Operandenteil. */
   function operandToken(t) {
     if (t.typ === "zahl" || t.typ === "hochtief") return true;
     if (t.typ === "punkt") return t.text === "?";   /* 1/? — Unbekannter */
     if (t.typ === "wort") return t.text.length === 1 || MATH_WOERTER.has(t.text);
-    if (t.typ === "math") return !LEVEL1.has(t.text);
+    if (t.typ === "math") return !LEVEL1.has(t.text) && !"⌊⌋⌈⌉".includes(t.text);
     return false;
   }
 
@@ -242,6 +243,7 @@
   function laufMarker(t, erzwingen, hatSlash, alleBruch) {
     const s = t.trim();
     if (s === "") return false;
+    if (s === "|") return false;   /* M1: | zwischen Wörtern bleibt Text (P(krank | positiv)) */
     if (hatSlash) return alleBruch;   /* „/" nur als echter Bruch (R4) */
     if (erzwingen && /[\d\p{L}]/u.test(s)) return true;
     if (/[\^_]/.test(s)) return true;
@@ -251,7 +253,7 @@
     if (/\bmod\b/.test(s)) return true;
     if (/\d\s*%/.test(s)) return true;
     if (/\d,\d/.test(s)) return true;
-    if (/[A-Za-z]\(/.test(s)) return true;    /* φ(, ggT(, P( … */
+    if (/[A-Za-zφψ]\(/.test(s)) return true;    /* φ(, ggT(, P( … (M1: Funktionen immer Formel) */
     if (/[A-Za-z]\d/.test(s)) return true;    /* r1, m2 (R9) */
     return false;
   }
@@ -461,6 +463,31 @@
       if (c === " " || c === "\n" || c === "\t" || c === "\r") {
         out += " "; i++; continue;
       }
+      if (c === "⌊" || c === "⌈") {
+        /* M1: ⌊ ⌋ / ⌈ ⌉ sind Klammerpaare wie ( ) — der Inhalt kommt in
+           \left/\right, damit Brüche darin die Klammer strecken. Die
+           Operanden-Analyse lässt die Zeichen draußen (operandToken). */
+        const zu = c === "⌊" ? "⌋" : "⌉";
+        let tiefe = 0, j = -1;
+        for (let k = i; k < n; k++) {
+          if (st[k] === c) tiefe++;
+          else if (st[k] === zu) { tiefe--; if (tiefe === 0) { j = k; break; } }
+        }
+        if (j > i) {
+          const innen = conv(st.slice(i + 1, j), bruch, off + i + 1, plan, root, erzw);
+          if (innen === null) return null;
+          out += (c === "⌊" ? "\\left\\lfloor " : "\\left\\lceil ") + innen +
+            (c === "⌊" ? " \\right\\rfloor " : " \\right\\rceil ");
+          i = j + 1;
+          continue;
+        }
+      }
+      if ((c === "<" || c === ">") && st[i + 1] === c) {
+        /* M1: << und >> sind EIN Operator, nicht zwei Vergleiche. */
+        out += c === "<" ? "\\mathbin{<<} " : "\\mathbin{>>} ";
+        i += 2;
+        continue;
+      }
       if (bruch && fracAnfang.has(off + i)) {
         const pl = fracAnfang.get(off + i);
         const innen = planOhne(plan, pl);
@@ -617,10 +644,10 @@
         if (wort === "ord") { out += "\\operatorname{ord}"; i += 3; continue; }
         if (wort === "Grad") { out += "\\operatorname{Grad}"; i += 4; continue; }
         if (wort === "GF") { out += "\\mathrm{GF}"; i += 2; continue; }
-        if (wort === "AND") { out += "\\mathrm{AND}"; i += 3; continue; }
-        if (wort === "OR") { out += "\\mathrm{OR}"; i += 2; continue; }
-        if (wort === "NOT") { out += "\\mathrm{NOT}"; i += 3; continue; }
-        if (wort === "XOR") { out += "\\mathrm{XOR}"; i += 3; continue; }
+        if (wort === "AND") { out += "\\mathbin{\\mathrm{AND}}"; i += 3; continue; }
+        if (wort === "OR") { out += "\\mathbin{\\mathrm{OR}}"; i += 2; continue; }
+        if (wort === "NOT") { out += "\\mathbin{\\mathrm{NOT}}"; i += 3; continue; }
+        if (wort === "XOR") { out += "\\mathbin{\\mathrm{XOR}}"; i += 3; continue; }
         if (wort === "log") { out += "\\log "; i += 3; continue; }
         if (wort === "min" || wort === "max" || wort === "lim") {
           out += "\\" + wort + " "; i += wort.length; continue;

@@ -446,7 +446,7 @@ KRYPTO_KATS.push({
           antwort: gesetzt,
           format: "bool",
           weg: `Bit ${k} von ${inBin(n, bits)} ist ${gesetzt ? "1" : "0"} (Maske ${inBin(2 ** k, bits)})`,
-          html: `<p>Bit ${k} prüfen: n & 2^${k} — hier ${n} & ${2 ** k} = ${(n & 2 ** k) !== 0 ? "≠ 0" : "0"}.
+          html: `<p>Bit ${k} prüfen: n & 2^${k} — hier ${n} & ${2 ** k} = ${n & 2 ** k}${(n & 2 ** k) !== 0 ? " ≠ 0" : ""}.
             Bit ist ${gesetzt ? "gesetzt." : "nicht gesetzt."}</p>
             <p><b>Sonderfall:</b> Erst >> k, dann & 1 — der sichere Zweischritt zum Bit-Lesen.</p>`,
         };

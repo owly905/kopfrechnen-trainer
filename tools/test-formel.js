@@ -125,17 +125,54 @@ function verweisImText(text) {
   return /[A-Za-z][²³¹⁰⁴⁵⁶⁷⁸⁹⁻₀₁₂₃₄₅₆₇₈₉]*\//.test(String(text));
 }
 
-/* Prüfung 2: Klammern einer Formel balanciert und richtig geordnet. */
+/* Prüfung 2: Klammern einer Formel balanciert und richtig geordnet.
+   ⌊⌋ und ⌈⌉ zählen mit (M1: Klammerpaare wie ( )). */
 function klammerBilanz(s) {
-  const gegen = { ")": "(", "]": "[", "}": "{" };
+  const gegen = { ")": "(", "]": "[", "}": "{", "⌋": "⌊", "⌉": "⌈" };
   const stapel = [];
   for (const c of s) {
-    if (c === "(" || c === "[" || c === "{") stapel.push(c);
+    if (c === "(" || c === "[" || c === "{" || c === "⌊" || c === "⌈") stapel.push(c);
     else if (gegen[c]) {
       if (stapel.pop() !== gegen[c]) return `„${c}" ohne passende Gegenklammer`;
     }
   }
   if (stapel.length) return `offene Klammer „${stapel[stapel.length - 1]}"`;
+  return null;
+}
+
+/* M1: \lfloor/\rfloor und \lceil/\rceil paarweise, JE { }-Ebene — auch
+   innerhalb von Zähler und Nenner (\dfrac{...}{...}). */
+function stockwerkBilanz(tex) {
+  const t = String(tex);
+  const ebenen = [new Map()];
+  for (let i = 0; i < t.length; i++) {
+    if (t[i] === "{") { ebenen.push(new Map()); continue; }
+    if (t[i] === "}") {
+      const e = ebenen.pop();
+      const rest = e.keys().next();
+      if (!rest.done) return `offene ${rest.value} in { }-Gruppe`;
+      continue;
+    }
+    if (t[i] !== "\\") continue;
+    const m = /^\\(lfloor|rfloor|lceil|rceil)/.exec(t.slice(i));
+    if (m) {
+      const befehl = m[1];
+      const art = befehl.endsWith("floor") ? "\\lfloor" : "\\lceil";
+      const e = ebenen[ebenen.length - 1];
+      if (befehl[0] === "l") {
+        if (e.has(art)) return `offene ${art} ohne Abschluss`;
+        e.set(art, true);
+      } else {
+        if (!e.has(art)) return `${befehl} ohne ${art}`;
+        e.delete(art);
+      }
+      i += m[0].length - 1;
+      continue;
+    }
+  }
+  const rest = ebenen[0].keys().next();
+  if (!rest.done) return `offene ${rest.value} am Ende`;
+  if (ebenen.length > 1) return "unbalancierte { }-Gruppen im LaTeX";
   return null;
 }
 
@@ -328,7 +365,7 @@ const PAARE = [
   { kat: "k09", text: "Schreibe 1011₂ als Dezimalzahl.", latex: ["1011_2"] },
   { kat: "k09", text: "1011₂ + 0110₂ = 10001₂", latex: ["1011_2+0110_2=10001_2"] },
   { kat: "k09", text: "Berechne 0 ⊕ 1.", latex: ["0\\oplus 1"] },
-  { kat: "k09", text: "Verschiebe 1 << 4 = 16.", latex: ["1 \\lt \\lt 4 = 16"] },
+  { kat: "k09", text: "Verschiebe 1 << 4 = 16.", latex: ["1 \\mathbin{<<} 4 = 16"] },
   { kat: "k09", text: "13 = 1101₂", latex: ["13=1101_2"] },
   /* k10 Endliche Körper */
   { kat: "k10", text: "Berechne (x² + x)·(x² + 1) + x.", latex: ["(x^2+x)\\cdot(x^2+1)+x"] },
@@ -362,6 +399,17 @@ const PAARE = [
   { kat: "R2", text: "Richtig wäre: 51", erzwungen: true, latex: ["51"] },
   { kat: "R2", text: "Richtig wäre: 18 R 1", erzwungen: true, latex: ["18 \\text{R} 1"] },
   { kat: "R2", text: "Richtig wäre: Ja", erzwungen: true, ohneFormel: true },
+
+  /* M1: ⌊⌋/⌈⌉ als Klammerpaare (auch um Brüche), << >> ein Operator,
+     AND/OR/XOR/NOT mit Abstand, φ( immer Formel, | zwischen Wörtern Text. */
+  { kat: "M1", text: "⌊61/4⌋", latex: ["\\left\\lfloor \\dfrac{61}{4} \\right\\rfloor"] },
+  { kat: "M1", text: "⌈√10⌉", latex: ["\\left\\lceil \\sqrt{10} \\right\\rceil"] },
+  { kat: "M1", text: "1 << 4 = 16", latex: ["1 \\lt \\lt 4 = 16"] },
+  { kat: "M1", text: "x >> 2", latex: ["x \\mathbin{>>} 2"] },
+  { kat: "M1", text: "n AND (2^k − 1) = n mod 2^k",
+    latex: ["n \\mathbin{\\mathrm{AND}} (2^{k} - 1) = n \\bmod 2^{k}"] },
+  { kat: "M1", text: "φ(15)?", latex: ["\\varphi(15)"] },
+  { kat: "M1", text: "P(krank | positiv)", ohneFormel: true },
   /* R3 Brüche einheitlich stapeln */
   { kat: "R3", text: "1/5 und 3/8", latex: ["\\dfrac{1}{5}", "\\dfrac{3}{8}"] },
   { kat: "R3", text: "p/q", latex: ["\\dfrac{p}{q}"] },
@@ -631,6 +679,8 @@ function start(root) {
         if (ann < quellen.length) {
           const sv = slashVerstoss(quellen[ann]);
           if (sv) f(`[Schrägstrich] ${ctx} — ${sv} (Quelle "${quellen[ann].slice(0, 60)}")`);
+          const stock = stockwerkBilanz(quellen[ann]);
+          if (stock) f(`[Klammern] ${ctx} — ${stock} (LaTeX "${quellen[ann].slice(0, 60)}")`);
           ann++;
         }
       } else {
