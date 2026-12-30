@@ -256,8 +256,8 @@ function start() {
     STATS.aktualisieren(k9, false, 1);
     for (let i = 0; i < 4; i++) STATS.aktualisieren(k9, true, 1);
     gleich(LERNPFAD.istBeherrscht(9), false, "5 Aufgaben, aber EMA 0,68: nicht beherrscht");
-    /* unbekannte Nummern (künftige Etappen, 206+) sperren nichts */
-    gleich(LERNPFAD.istFrei(206), true, "unbekannte Technik sperrt nichts");
+    /* unbekannte Nummern (künftige Etappen, seit S2 also 221+) sperren nichts */
+    gleich(LERNPFAD.istFrei(221), true, "unbekannte Technik sperrt nichts");
   });
 
   /* ---------- 8) Einstufungstest ---------- */

@@ -60,12 +60,22 @@ function start() {
      Pfeile einer Station = Zahl der Voraussetzungen mit beiden Enden in
      derselben Station (AUFTRAG S0.8). Nicht hart kodiert: aus LERNPFAD
      gezählt, gegen die AUFTRAG-Werte geprüft — Abweichung = Meldung. */
-  const s0Soll = [9, 14, 13, 7, 19, 25, 25, 18, 7, 9, 24, 18];
+  const s0Soll = [9, 14, 13, 7, 19, 25, 25, 18, 7, 9, 24, 18]; /* AUFTRAG S0: Stationen 1-12 */
   const s0Pfeile = LERNPFAD_STATIONEN.map((st, i) =>
     st.tech.reduce((s, t) => s + (LERNPFAD_VORAUS[t] || []).filter((v) => stationVon(v) === i).length, 0));
   anzahl++;
-  if (s0Pfeile.join(",") !== s0Soll.join(",")) {
-    meld("S0 Daten", `Pfeile je Station aus Daten: ${s0Pfeile.join(", ")} — AUFTRAG sagt: ${s0Soll.join(", ")}`);
+  if (s0Pfeile.length !== s0Soll.length + 1 ||
+      s0Pfeile.slice(0, s0Soll.length).join(",") !== s0Soll.join(",")) {
+    meld("S0 Daten", `Pfeile je Station aus Daten: ${s0Pfeile.join(", ")} — AUFTRAG sagt (St. 1-12): ${s0Soll.join(", ")}`);
+  }
+  /* Station 13 (S2, kein AUFTRAG-Wert): zweite Zählung direkt über
+     VORAUS 206-220 — prüft, dass die Stationsliste die richtigen
+     Techniken enthält (stationVon-Konsistenz). */
+  anzahl++;
+  let s13Direkt = 0;
+  for (let n = 206; n <= 220; n++) for (const v of LERNPFAD_VORAUS[n] || []) if (stationVon(v) === 12) s13Direkt++;
+  if (s0Pfeile[12] !== s13Direkt) {
+    meld("S0 Daten", `Station 13: Pfeile ${s0Pfeile[12]} über Stationsliste, ${s13Direkt} direkt über VORAUS 206-220 — widersprüchlich`);
   }
 
   /* ---------- KARTE vorhanden ---------- */

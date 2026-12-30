@@ -202,11 +202,24 @@ const karteRep = require("./test-karte.js").start();
 karteRep.fehler.forEach((x) => console.log(`  [Karten] ${x.key}: ${x.detail}${x.mal > 1 ? ` (x${x.mal})` : ""}`));
 console.log(`Karten-Tests (karte.js): ${karteRep.anzahl} — FEHLER: ${karteRep.fehler.length}`);
 
+/* ---------- k11-Nachrechnung (Paket S2, siehe tools/test-k11.js) ----------
+   Läuft NUR, wenn KRYPTO_KATS schon eine Kategorie "k11" enthält
+   (k11_kurven.js also geladen — vorher: übersprungen, Integration bleibt
+   grün). Der Hook ruft nur Nachrechnung + schritte-Prüfung, nie die
+   Zahlenwahl-Regeln und nie den Stresstest (die laufen standalone). */
+let k11Rep = { anzahl: 0, fehler: [], meldung: "" };
+if (typeof KRYPTO_KATS !== "undefined" && KRYPTO_KATS.some((k) => k.id === "k11")) {
+  k11Rep = require("./test-k11.js").start();
+  k11Rep.fehler.slice(0, 10).forEach((x) => console.log("  [k11] " + x));
+}
+console.log(`k11-Nachrechnung: ${k11Rep.anzahl} Draws — FEHLER: ${k11Rep.fehler.length}${k11Rep.meldung ? ` (${k11Rep.meldung})` : ""}`);
+
 const bestanden =
   rep.fehler.length === 0 && rep.ladefehler.length === 0 &&
   lesRep.fehler.length === 0 &&
   statsRep.fehler.length === 0 && lpRep.fehler.length === 0 &&
   stationRep.fehler.length === 0 && formelRep.fehler.length === 0 &&
-  rundeRep.fehler.length === 0 && karteRep.fehler.length === 0;
-console.log(`GESAMT (Aufgaben + Statistik + Stationen + Formel + Runde + Karten): ${bestanden ? "BESTANDEN" : "FEHLGESCHLAGEN"}`);
+  rundeRep.fehler.length === 0 && karteRep.fehler.length === 0 &&
+  k11Rep.fehler.length === 0;
+console.log(`GESAMT (Aufgaben + Statistik + Stationen + Formel + Runde + Karten + k11): ${bestanden ? "BESTANDEN" : "FEHLGESCHLAGEN"}`);
 process.exit(bestanden ? 0 : 1);

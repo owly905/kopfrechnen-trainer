@@ -325,7 +325,7 @@ async function kartenPruefung(cdp, meld) {
   if (ansi < 0) { meld("Karten: Umschalter nicht gefunden (E-Vertrag geändert?)"); return; }
 
   let fehler = 0;
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 13; i++) { /* seit S2: 13 Stations-Karten */
     zeitUebrig(beginnGlobal);
     const r = (await cdp.send("Runtime.evaluate", {
       expression: `(() => {
@@ -421,7 +421,7 @@ async function kartenPruefung(cdp, meld) {
     meld("Antippen: kein Zurück-Button");
     fehler++;
   }
-  meld(fehler === 0 ? "Karten: alle 12 ok (S0: Pfeile = Kantenzahl, 0 Hinweise, kein Über-Rand, Antippen + Zurück)" : `Karten: ${fehler} Fehler`);
+  meld(fehler === 0 ? "Karten: alle 13 ok (S0: Pfeile = Kantenzahl, 0 Hinweise, kein Über-Rand, Antippen + Zurück)" : `Karten: ${fehler} Fehler`);
   return fehler;
 }
 
@@ -434,7 +434,7 @@ async function pfeilPruefung(cdp, meld) {
     await sleep(450);
     let kollisionen = 0;
     const beispiele = [];
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 13; i++) { /* seit S2: 13 Stations-Karten */
       zeitUebrig(beginnGlobal);
       await cdp.send("Runtime.evaluate", {
         expression: `(() => { const g = document.querySelector('#lexikonInhalt details.lex-gruppe[data-station="${i}"]');

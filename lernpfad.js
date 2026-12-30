@@ -1,6 +1,6 @@
 "use strict";
 
-/* Lernpfad für Modus 2 (Krypto): 12 Stationen, direkte Voraussetzungen,
+/* Lernpfad für Modus 2 (Krypto): 13 Stationen, direkte Voraussetzungen,
    Freischaltung, adaptive Stufen, Lernkarten, Einstufungstests.
 
    Regeln:
@@ -18,7 +18,7 @@
      gespeichert), auch wenn der Wert später sinkt. Schon geübte
      Techniken und im Einstufungstest erkannte bleiben frei. "Freies
      Üben" schaltet alles frei; unbekannte Nummern (spätere Etappen,
-     z. B. 206+) werden nie gesperrt.
+     z. B. 221+) werden nie gesperrt.
    - Runden: höchstens 2 neue Techniken, aber nur solange weniger als 6
      geübte Techniken noch nie geschafft sind (Ausnahme: die Runde wird
      sonst nicht voll, z. B. am Anfang). Reicht die Wiederholung nicht,
@@ -32,7 +32,7 @@
      bleiben gesperrt, bis die nötige Technik beherrscht ist.
    - Reine Theorie (158, 162, 200) sperrt nichts und steht in keiner Station;
      sie bleibt im Lexikon lesbar. Unbekannte Nummern (spätere Etappen,
-     z. B. 206+) sind nie gesperrt. */
+     z. B. 221+) sind nie gesperrt. */
 
 /* ---------- Stationen (Reihenfolge innerhalb: leicht nach schwer) ----------
    Abweichungen von der Nummern-Reihenfolge, jeweils damit Voraussetzungen
@@ -45,7 +45,12 @@
    - Station 11: Ordnungen (151–153) vor 145 (Exponent mod Ordnung);
      148 (phi(p)) vor 146 (Fermat); 147 (Euler) hinter 149/150.
    - Station 12: Bitstring-Übersetzung (194/195) vor 192/193 (F₂-Arithmetik);
-     187 (carryless) hinter 193; 190 (Division) hinter 187/192. */
+     187 (carryless) hinter 193; 190 (Division) hinter 187/192.
+   - Station 13: natürliche Reihenfolge 206–220 (Auswertung, Zugehörigkeit,
+     Diskriminante, Negation, Addition, Verdopplung, Steigung, P+(−P),
+     Vielfache, Zerlegung, Ordnung, Skalar, Punktzahl, Hasse, NAF);
+     Queraussetzer 98 (mod), 112 (modulares Inverses), 159 (quadratische
+     Reste), 164 (Binärzerlegung). */
 
 const LERNPFAD_STATIONEN = [
   { titel: "Plus und Minus", tech: [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14] },
@@ -60,6 +65,7 @@ const LERNPFAD_STATIONEN = [
   { titel: "Wahrscheinlichkeit", tech: [58, 59, 60, 61, 62, 64, 63, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74] },
   { titel: "Potenzen modulo, Gruppen", tech: [141, 142, 143, 144, 151, 152, 153, 145, 148, 146, 149, 150, 147, 154, 155, 156, 157, 159, 160, 161, 163] },
   { titel: "Polynome und Körper", tech: [188, 189, 194, 195, 192, 193, 187, 190, 196, 197, 198, 199, 201, 202, 203, 204, 205] },
+  { titel: "Elliptische Kurven", tech: [206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220] },
 ];
 
 /* Direkte Voraussetzungen pro Technik (meist 0–3), immer aus derselben
@@ -118,6 +124,11 @@ const LERNPFAD_VORAUS = {
   194: [164], 195: [194], 196: [190, 193], 197: [193], 198: [88, 196],
   199: [91, 190], 201: [102], 202: [193, 201], 203: [176, 196],
   204: [202, 128], 205: [146, 197, 202],
+  /* Station 13 */
+  206: [98], 207: [206], 208: [206], 209: [207],
+  210: [112, 209], 211: [210], 212: [210], 213: [209, 210],
+  214: [164, 210, 211], 215: [214], 216: [214], 217: [216],
+  218: [159, 206], 219: [218], 220: [215],
 };
 
 /* Stufen-Sperren: Technik -> Stufe -> nötige Techniken (beherrscht).
