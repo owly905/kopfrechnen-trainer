@@ -8,7 +8,7 @@
    krypto-Dateien vorab speichern (nur existierende Dateien — addAll
    scheitert sonst komplett). k11–k16 kommen später dazu.
    Lernpfad (V3): lernpfad.js dazugekommen, CACHE einmalig erhöht. */
-const CACHE = "kopfrechnen-v5";
+const CACHE = "kopfrechnen-v6";
 const DATEIEN = [
   "./",
   "index.html",
