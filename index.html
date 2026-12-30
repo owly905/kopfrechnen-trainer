@@ -21,6 +21,12 @@
     </nav>
   </header>
 
+  <!-- M3: Neue Version bereit — erscheint nur, wenn keine Runde läuft -->
+  <div id="updateHinweis" class="update-hinweis" hidden>
+    <span>Neue Version bereit.</span>
+    <button id="updateLaden" class="primary">Neu laden</button>
+  </div>
+
   <main>
     <!-- Startbildschirm: Modus-Auswahl -->
     <section id="home" class="screen active">
@@ -169,6 +175,8 @@
         <p class="hinweis">Meldungen liegen nur in diesem Browser und werden nicht übertragen.
           „Statistik zurücksetzen" löscht sie nicht.</p>
       </div>
+
+      <p class="hinweis" id="versionZeile"></p>
     </section>
   </main>
 

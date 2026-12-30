@@ -14,6 +14,7 @@
    - kaputter Speicher: meldeLaden ergibt immer ein brauchbares Array. */
 
 const path = require("path");
+const fs = require("fs");
 
 function start(ROOT) {
   const RUNDE = require(path.join(ROOT, "runde.js"));
@@ -114,6 +115,21 @@ function start(ROOT) {
     "datumKurz — Format TT.MM.JJJJ, hh:mm");
   gleich("kaputt", RUNDE.datumKurz("kaputt"), "datumKurz — unlesbar bleibt roh");
   gleich("?", RUNDE.datumKurz(null), "datumKurz(null) — ?");
+
+  /* M3: Version in app.js und CACHE in sw.js müssen dieselbe Nummer haben —
+     beide immer ZUSAMMEN erhöhen (siehe DOKU.md), sonst meldet die Anzeige
+     eine Version, die der Offline-Cache gar nicht hält. */
+  const appQuelle = fs.readFileSync(path.join(ROOT, "app.js"), "utf8");
+  const swQuelle = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
+  const verMatch = /const APP_VERSION = "(\d+)"/.exec(appQuelle);
+  const cacheMatch = /const CACHE = "kopfrechnen-v(\d+)"/.exec(swQuelle);
+  wahr(!!verMatch, "app.js — APP_VERSION vorhanden");
+  wahr(!!cacheMatch, "sw.js — CACHE vorhanden");
+  if (verMatch && cacheMatch) {
+    gleich(verMatch[1], cacheMatch[1], "APP_VERSION == CACHE-Version");
+  }
+  wahr(/version:\s*APP_VERSION/.test(appQuelle), "Meldungen tragen APP_VERSION");
+  wahr(/"Version " \+ APP_VERSION/.test(appQuelle), "Versionsanzeige nutzt APP_VERSION");
 
   return { fehler, anzahl };
 }

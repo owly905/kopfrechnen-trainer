@@ -58,10 +58,15 @@ const DATEIEN = [
   "vendor/katex/fonts/KaTeX_Typewriter-Regular.woff2",
 ];
 
-/* Installieren: alles vorab speichern */
+/* Installieren: alles vorab speichern. M3-Fix: jede Datei mit
+   cache: "reload" holen — sonst liefert der HTTP-Zwischenspeicher bei
+   einem Update die alte Kopie und der neue CACHE bleibt leer alt. */
 self.addEventListener("install", (e) => {
   e.waitUntil(
-    caches.open(CACHE).then((c) => c.addAll(DATEIEN)).then(() => self.skipWaiting())
+    caches.open(CACHE).then((c) =>
+      Promise.all(DATEIEN.map((datei) =>
+        c.add(new Request(datei, { cache: "reload" })))))
+      .then(() => self.skipWaiting())
   );
 });
 

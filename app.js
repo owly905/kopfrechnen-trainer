@@ -96,6 +96,8 @@ function zeige(name) {
     b.setAttribute("aria-current", b.dataset.nav === tab ? "true" : "false")
   );
   if (name === "progress") { renderFortschritt(); renderMeldungen(); }
+  /* M3: wartet eine neue Version, erscheint der Hinweis sobald die Runde aus ist */
+  neueVersionZeigen();
   if (name === "lexikon") renderLexikon();
 }
 
@@ -1211,10 +1213,45 @@ document.addEventListener("keydown", (e) => {
   else if (/^[a-fA-F]$/.test(e.key) && erlaubt.has(e.key.toUpperCase())) taste(e.key.toUpperCase());
 });
 
-/* ---------- Service Worker → Offline-Nutzung ---------- */
-if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  navigator.serviceWorker.register("sw.js");
+/* ---------- Service Worker → Offline-Nutzung + Versions-Hinweis (M3) ---------- */
+
+let letztesSWUpdate = 0;         /* Drossel: höchstens 1 Prüfung je 10 Minuten */
+let neueVersionBereit = false;   /* neuer Service Worker wartet */
+let ersterBesuch = "serviceWorker" in navigator && location.protocol.startsWith("http") &&
+  navigator.serviceWorker.controller == null;
+
+function neueVersionZeigen() {
+  if (!neueVersionBereit) return;
+  /* Nie während einer Runde — der Hinweis kommt beim nächsten Bildschirmwechsel */
+  if (screens.practice.classList.contains("active")) return;
+  byId("updateHinweis").hidden = false;
 }
+
+function swUpdatePruefen() {
+  const jetzt = Date.now();
+  if (jetzt - letztesSWUpdate < 10 * 60 * 1000) return;   /* ≤ 1 je 10 min */
+  letztesSWUpdate = jetzt;
+  if (!("serviceWorker" in navigator) || !location.protocol.startsWith("http")) return;
+  navigator.serviceWorker.getRegistration().then((reg) => {
+    if (reg) reg.update();
+  }).catch(() => { /* offline: nichts tun */ });
+}
+
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" });
+  swUpdatePruefen();   /* beim Start */
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (ersterBesuch) { ersterBesuch = false; return; }   /* kein Hinweis beim ersten Besuch */
+    neueVersionBereit = true;
+    neueVersionZeigen();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) swUpdatePruefen();   /* zurückgekehrt */
+  });
+}
+/* „Neu laden" lädt NUR der Knopf — nie von selbst. */
+byId("updateLaden").addEventListener("click", () => location.reload());
+byId("versionZeile").textContent = "Version " + APP_VERSION;
 
 /* ---------- Start ---------- */
 LERNPFAD.bereit();   /* alte Bestände ohne geschafft-Feld ableiten */

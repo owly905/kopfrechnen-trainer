@@ -330,6 +330,21 @@ details.trick[open] summary { margin-bottom: 8px; }
 }
 #meldungenListe p { margin: 2px 0; }
 
+/* M3: „Neue Version bereit" — dezenter Streifen unter der Kopfzeile */
+.update-hinweis {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 8px auto 0;
+  max-width: 720px;
+  padding: 8px 12px;
+  border: 1px solid var(--rand);
+  border-radius: 10px;
+  font-size: 0.9rem;
+}
+.update-hinweis button { flex: 0 0 auto; padding: 8px 14px; }
+
 /* ---- Paket L: Formeln (KaTeX über formel.js) ----
    Die Generatoren liefern normalen Text; erst die Anzeige macht LaTeX
    daraus. Ohne FORMEL/KaTeX gibt es im DOM keine .formel-/.hat-formeln-

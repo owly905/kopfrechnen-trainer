@@ -289,6 +289,30 @@ Kein Play Store, kein manuelles Update — die App holt sich Änderungen selbst:
 **Merke:** Ohne erhöhte `CACHE`-Version in `sw.js` glaubt das Handy, nichts habe
 sich geändert, und zeigt dauerhaft die alte Version.
 
+## Version und CACHE koppeln (Paket M3)
+
+Zwei Nummern gehören zusammen und werden **immer zusammen** erhöht:
+
+| Datei | Konstante | Stand |
+|---|---|---|
+| `app.js` | `APP_VERSION = "6"` | Anzeige in Optionen, Meldungen, Update-Hinweis |
+| `sw.js` | `CACHE = "kopfrechnen-v6"` | Offline-Zwischenspeicher (neue Dateien gelten) |
+
+Der automatisierte Test (`tools/test-runde.js`) prüft, dass beide dieselbe
+Nummer tragen. Ablauf bei jeder Veröffentlichung:
+
+1. Änderungen einbauen und testen.
+2. In `sw.js` `CACHE` auf die nächste Nummer erhöhen und in `app.js`
+   `APP_VERSION` dieselbe Nummer geben.
+3. Erst dann committen. Ein Commit, der nur eine der beiden Nummern ändert,
+   ist ein Fehler.
+
+Verhalten beim Nutzer: Beim Start und beim Zurückkehren zur App prüft die
+Seite höchstens einmal je 10 Minuten nach einer neuen Version. Steht eine
+bereit, erscheint **„Neue Version bereit"** mit **„Neu laden"** — erst nach
+dem Klick lädt die App neu (nie von selbst, nie während einer Runde, kein
+Hinweis beim allerersten Besuch).
+
 ## Stand von V2
 
 - Curriculum-Modus (Modus 1) mit Trick 1 aktiv; Tricks 2–6 folgen dem
