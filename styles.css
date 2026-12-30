@@ -458,22 +458,17 @@ details.lex-zeile summary {
 /* Keine Treffer bei Suche/Filter */
 .lex-leer { color: var(--gedimmt); font-size: 0.95rem; }
 
-/* Stations-Karte: Ebenen untereinander, Kästchen zentriert, max. 2
-   nebeneinander bei 360 px (max-width 46 %); der Abstand nach unten
-   für die Pfeile setzt karte.js selbst (margin-bottom 44 px). */
+/* Stations-Karte (S0): eine Spalte — jede Technik ein Kästchen über die
+   volle Breite, untereinander; links bleibt über padding-left (setzt
+   karte.js je nach Zahl der Pfeil-Spuren) der Streifen für die Spuren. */
 .k-ebenen-box { margin-top: 10px; }
-.k-ebene {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-}
+.station-karte { position: relative; }
 .k-kasten {
   display: block;
+  width: 100%;
   min-height: 44px;
-  min-width: 140px;
-  max-width: 46%;
-  padding: 6px 10px;
+  padding: 8px 12px;
+  margin: 0 0 12px;
   font-size: 14px;
   line-height: 1.35;
   text-align: left;
@@ -489,8 +484,8 @@ details.lex-zeile summary {
   overflow-wrap: break-word;
 }
 .k-nr { display: block; color: var(--gedimmt); }
-/* Q1: dynamischer Hinweis im Kästchen („braucht Nr. 119"): klein, unter
-   dem Titel, kein Overlay, ohne Pfeil auch im engen Kästchen (46 %) */
+/* Q1: Hinweis im Kästchen für Voraussetzungen aus anderen Stationen
+   („braucht Nr. 119 (Station 4)"): klein, unter dem Titel, kein Overlay */
 .k-braucht {
   display: block;
   color: var(--gedimmt);
@@ -510,13 +505,6 @@ details.lex-zeile summary {
   background: rgba(148, 163, 184, 0.08);
 }
 .k-kasten.theorie { border-style: dashed; color: var(--gedimmt); }
-
-/* Q1 (karte.js): freie Gasse für senkrechte Pfeile; einzelne Kästchen
-   einer Zeile stehen dann links/rechts neben der Mittelgasse */
-.k-gasse { flex: 0 0 auto; width: 36px; }
-@media (max-width: 360px) {
-  .k-gasse { width: 22px; }
-}
 
 /* Kette in der geöffneten Technik: Voraussetzungen → du bist hier →
    Nachfolger; alles zentriert, Pfeile mittig */

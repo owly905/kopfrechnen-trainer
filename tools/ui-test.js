@@ -207,9 +207,114 @@ const PFEIL_KOLLISION_AUSDRUCK = (i) => `(() => {
   return { treffer };
 })()`;
 
+/* S0: Geometrie je Karte — (b) keine zwei verschiedenen Pfeile liegen
+   aufeinander (übereinanderliegende parallele Strecken; Kreuzungen mit
+   Lücke sind erlaubt und Wunsch), (c) jede Pfeilspitze berührt ihr
+   Ziel-Kästchen, (d) nichts ragt seitlich über die Karte hinaus.
+   Läuft in der Seite. „Verschiedene Pfeile" = verschiedene Strecken:
+   Schatten-Zwillinge (dunkle Unterkante + farbige Linie, gleiches d,
+   wie im Muster) zählen als ein Pfeil; Pfeilspitzen liegen außerhalb
+   des Überlapp-Rasters. */
+const S0_GEOMETRIE_AUSDRUCK = (i) => `(() => {
+  const g = document.querySelector('#lexikonInhalt details.lex-gruppe[data-station="${i}"]');
+  if (!g) return { fehlt: 1 };
+  const karte = g.querySelector(".station-karte");
+  if (!karte) return { fehlt: "karte" };
+  const kr = karte.getBoundingClientRect();
+  const kaesten = [...karte.querySelectorAll(".k-kasten")].map((el) => el.getBoundingClientRect());
+  const wege = [];
+  for (const svg of karte.querySelectorAll(".k-pfeil-svg")) {
+    const rect = svg.getBoundingClientRect();
+    const vb = svg.viewBox.baseVal;
+    const hatVb = vb && vb.width > 0 && vb.height > 0;
+    const sx = hatVb ? rect.width / vb.width : 1, sy = hatVb ? rect.height / vb.height : 1;
+    const ox = rect.left - (hatVb ? vb.x : 0) * sx, oy = rect.top - (hatVb ? vb.y : 0) * sy;
+    const tp = (p) => ({ x: ox + p.x * sx, y: oy + p.y * sy });
+    for (const el of svg.querySelectorAll("path")) {
+      let len = 0; try { len = el.getTotalLength(); } catch (e) { continue; }
+      if (len < 8) continue;
+      const pts = [];
+      for (let d = 0; d <= len + 0.01; d += 3) {
+        try { pts.push(tp(el.getPointAtLength(Math.min(d, len)))); } catch (e) { break; }
+      }
+      if (pts.length) wege.push({ pts, poly: false, len, gefuellt: getComputedStyle(el).fill !== "none" });
+    }
+    for (const el of svg.querySelectorAll("polygon")) {
+      const q = (el.getAttribute("points") || "").trim().split(/\\s+/)
+        .map((s) => s.split(",").map(Number));
+      if (q.length) wege.push({ pts: q.map((z) => ({ x: ox + z[0] * sx, y: oy + z[1] * sy })), poly: true, len: 0, gefuellt: getComputedStyle(el).fill !== "none" });
+    }
+  }
+  /* Pfeilspitzen: Polygone und gefüllte kleine Pfade (Muster: Dreieck
+     als <path ... fill>); gefüllte lange Pfade sind keine Spitze. */
+  const istSpitze = (w) => w.gefuellt && (w.poly || w.len < 60);
+  /* Schatten-Zwillinge (Muster: dunkle Unterkante + farbige Linie mit
+     gleichem d) zählen als EIN Pfeil: gleicher Startpunkt + gleiche
+     Länge → nur das erste bleibt im Überlapp-Raster. */
+  const gesehen = new Set();
+  const strecken = [];
+  for (const w of wege) {
+    if (istSpitze(w)) continue;
+    const k = Math.round(w.pts[0].x * 2) + "_" + Math.round(w.pts[0].y * 2) + "_" + Math.round(w.len);
+    if (gesehen.has(k)) continue;
+    gesehen.add(k);
+    strecken.push(w);
+  }
+  const seitlich = [];
+  for (const w of wege) {
+    for (const pt of w.pts) {
+      if (pt.x < kr.left - 2 || pt.x > kr.right + 2) {
+        seitlich.push(Math.round(pt.x - kr.left) + "@" + Math.round(pt.y - kr.top));
+        if (seitlich.length > 3) break;
+      }
+    }
+    if (seitlich.length > 3) break;
+  }
+  const spitzen = [];
+  for (const w of wege) {
+    if (!istSpitze(w)) continue;
+    let best = Infinity;
+    for (const pt of w.pts) for (const k of kaesten) {
+      const dx = Math.max(k.left - pt.x, 0, pt.x - k.right);
+      const dy = Math.max(k.top - pt.y, 0, pt.y - k.bottom);
+      best = Math.min(best, Math.hypot(dx, dy));
+    }
+    if (best > 2.5) { spitzen.push(Math.round(best) + "px"); if (spitzen.length > 3) break; }
+  }
+  /* (b): Stichproben im 3-px-Raster; Paar zählt, wenn Punkte in derselben
+     Zelle (≈ ≤1,5 px Abstand) UND Richtungen parallel (|dot| > 0,995),
+     je Paar mindestens 3 solcher Zellen (≥ ~9 px übereinander) */
+  const raster = new Map();
+  strecken.forEach((w, wi) => {
+    w.pts.forEach((pt, pi) => {
+      const prev = w.pts[Math.max(0, pi - 1)], nx = w.pts[Math.min(w.pts.length - 1, pi + 1)];
+      const dx = nx.x - prev.x, dy = nx.y - prev.y, l = Math.hypot(dx, dy) || 1;
+      const key = Math.round(pt.x / 3) + ":" + Math.round(pt.y / 3);
+      if (!raster.has(key)) raster.set(key, []);
+      raster.get(key).push({ wi, ux: dx / l, uy: dy / l });
+    });
+  });
+  const paar = new Map();
+  for (const liste of raster.values()) {
+    for (let a = 0; a < liste.length; a++) for (let b = a + 1; b < liste.length; b++) {
+      const A = liste[a], B = liste[b];
+      if (A.wi === B.wi) continue;
+      if (Math.abs(A.ux * B.ux + A.uy * B.uy) < 0.995) continue;
+      const k = A.wi < B.wi ? A.wi + "-" + B.wi : B.wi + "-" + A.wi;
+      paar.set(k, (paar.get(k) || 0) + 1);
+    }
+  }
+  const aufeinander = [...paar.values()].filter((n) => n >= 3).length;
+  return { pfade: strecken.length, seitlich, spitzen, aufeinander };
+})()`;
+
 /* P3: alle 12 Stations-Karten öffnen, Pfeile gegen Soll zählen,
    nichts über den Rand, ein Kästchen antippen und zurück */
 async function kartenPruefung(cdp, meld) {
+  /* S0: Karten-Checks und Screenshots bei 360 px; am Ende zurück auf
+     768 px (der Stand, den diese Funktion vor S0 vom Breiten-Loop geerbt hat) */
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width: 360, height: 740, deviceScaleFactor: 1, mobile: true });
+  await sleep(350);
   await klick(cdp, '#lexikonUmschalter button[data-ansicht="station"]').catch(() => {});
   await sleep(400);
   const ansi = (await cdp.send("Runtime.evaluate", {
@@ -248,8 +353,15 @@ async function kartenPruefung(cdp, meld) {
       })()`,
       returnByValue: true,
     })).result.value;
-    if (p.svg + p.hinweise !== p.soll) {
-      meld(`Karte Station ${i + 1}: ${p.svg} Pfeile + ${p.hinweise} Hinweise, Kantensoll ${p.soll} (${p.kaesten} Kästchen)`);
+    /* S0: Pfeile = Zahl der Voraussetzungen in der Station (aus LERNPFAD
+       gezählt), 0 Ersatz-Hinweise — die alten „Pfeile + Hinweise = Kantenzahl"-
+       und 10/9-Verankerungen sind damit ersetzt. */
+    if (p.svg !== p.soll) {
+      meld(`S0 Station ${i + 1}: ${p.svg} Pfeile, Soll ${p.soll} (Voraussetzungen innerhalb der Station, aus LERNPFAD gezählt)`);
+      fehler++;
+    }
+    if (p.hinweise !== 0) {
+      meld(`S0 Station ${i + 1}: ${p.hinweise} Ersatz-Hinweise (.k-braucht-dyn mit Inhalt), Soll 0`);
       fehler++;
     }
     const rand = (await cdp.send("Runtime.evaluate", { expression: RAND_AUSDRUCK, returnByValue: true })).result.value;
@@ -258,6 +370,16 @@ async function kartenPruefung(cdp, meld) {
       fehler++;
     }
     if (i === 0) await foto(cdp, "ui-test-karte-1.png");
+    /* S0: Screenshots Station 1, 6, 8, 11 nach dem Zeichnen, 360 px */
+    if (i === 0 || i === 5 || i === 7 || i === 10) {
+      await cdp.send("Runtime.evaluate", {
+        expression: `(() => { const k = document.querySelector('#lexikonInhalt details.lex-gruppe[data-station="${i}"] .station-karte');
+          if (k) k.scrollIntoView({ block: "start" }); return "ok"; })()`,
+        returnByValue: true,
+      });
+      await sleep(250);
+      await foto(cdp, `s0-st${i + 1}-360.png`);
+    }
     await cdp.send("Runtime.evaluate", {
       expression: `(() => { const g = document.querySelector('#lexikonInhalt details.lex-gruppe[data-station="${i}"]');
         if (g) g.open = false; return "ok"; })()`,
@@ -265,6 +387,11 @@ async function kartenPruefung(cdp, meld) {
     });
     await sleep(80);
   }
+
+  /* zurück auf den Stand vor S0 (Breite 768), damit Antippen und die
+     nachfolgenden Checks unter denselben Bedingungen laufen wie bisher */
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width: 768, height: 1024, deviceScaleFactor: 1, mobile: false });
+  await sleep(250);
 
   /* Antippen: Kästchen öffnet die Technik im Lexikon, Zurück kehrt zurück */
   await cdp.send("Runtime.evaluate", {
@@ -294,7 +421,7 @@ async function kartenPruefung(cdp, meld) {
     meld("Antippen: kein Zurück-Button");
     fehler++;
   }
-  meld(fehler === 0 ? "Karten: alle 12 ok (Pfeile = Soll, kein Über-Rand, Antippen + Zurück)" : `Karten: ${fehler} Fehler`);
+  meld(fehler === 0 ? "Karten: alle 12 ok (S0: Pfeile = Kantenzahl, 0 Hinweise, kein Über-Rand, Antippen + Zurück)" : `Karten: ${fehler} Fehler`);
   return fehler;
 }
 
@@ -323,6 +450,24 @@ async function pfeilPruefung(cdp, meld) {
       if (n) {
         kollisionen += n;
         for (const t of r.treffer.slice(0, 2)) beispiele.push(`St ${i + 1}: ${t}`);
+      }
+      /* S0-Geometrie: übereinander, Spitzen, seitlich raus */
+      const s0 = (await cdp.send("Runtime.evaluate", {
+        expression: S0_GEOMETRIE_AUSDRUCK(i), returnByValue: true,
+      })).result.value;
+      if (s0 && !s0.fehlt) {
+        if (s0.aufeinander) {
+          kollisionen += s0.aufeinander;
+          beispiele.push(`St ${i + 1}: ${s0.aufeinander} Pfeil-Paare übereinander`);
+        }
+        if (s0.seitlich.length) {
+          kollisionen += s0.seitlich.length;
+          beispiele.push(`St ${i + 1}: seitlich über die Karte (${s0.seitlich.join(", ")})`);
+        }
+        if (s0.spitzen.length) {
+          kollisionen += s0.spitzen.length;
+          beispiele.push(`St ${i + 1}: Spitze löst vom Kästchen (${s0.spitzen.join(", ")})`);
+        }
       }
       await cdp.send("Runtime.evaluate", {
         expression: `(() => { const g = document.querySelector('#lexikonInhalt details.lex-gruppe[data-station="${i}"]'); if (g) g.open = false; return "ok"; })()`,
@@ -587,16 +732,13 @@ const SVG_TEXT_AUSDRUCK = (nr) => `(() => {
    wird vor dem Antippen, direkt nach dem Antippen und nach „Zurück" —
    je einmal vom Lexikon „Nach Station" und von „Fortschritt" aus
    (Q1.3-Weg); nach dem Antippen zählt die Karte, die gerade sichtbar
-   ist (aus Fortschritt landet man im Lexikon). Regeln: Kantensoll aus
-   LERNPFAD erreicht und mindestens 1 Pfeil in jedem Zustand; die Paare
-   nach Antippen/Zurück/zu-auf müssen wie vor dem Antippen aussehen
-   (Pfeile dürfen nicht verschwinden); die Fortschritt-Karte muss
-   10 Pfeile + 9 Hinweise zeigen (Soll laut AUFTRAG R1.2 — dort
-   deterministisch; die Lexikon-Baseline schwankt je Sitzung zwischen
-   10/9 und 2/17, ist aber vor/nach konsistent zu halten — die Schwankung
-   ist selbst ein Symptom des zu frühen Zeichnens). Plus der AUFTRAG-
-   Workaround zu-/aufklappen als Kontrolle. Beide Wege bei 360 px
-   (Probe: nur dort zeichnet das Lexikon überhaupt Pfeile). */
+   ist (aus Fortschritt landet man im Lexikon). Regeln (S0: alte
+   10/9-Verankerung ersetzt): striktes Soll = Kantenzahl aus LERNPFAD
+   und 0 Ersatz-Hinweise (Fortschritt-Karte und Wiederhol-Messungen
+   ohne Paar-Erfahrung); die Paare nach Antippen/Zurück/zu-auf müssen
+   wie vor dem Antippen aussehen (Pfeile dürfen nicht verschwinden).
+   Plus der AUFTRAG-Workaround zu-/aufklappen als Kontrolle. Beide
+   Wege bei 360 px. */
 async function r1Pruefungen(cdp, meld) {
   let fehler = 0;
   await cdp.send("Emulation.setDeviceMetricsOverride", { width: 360, height: 740, deviceScaleFactor: 1, mobile: true });
@@ -629,7 +771,8 @@ async function r1Pruefungen(cdp, meld) {
 
   /* R1.2 */
   const ST = 4;
-  const SOLL_PFEILE = 10, SOLL_HINWEISE = 9;
+  /* S0: die alte 10/9-Verankerung ist ersetzt — Soll jetzt: Pfeile =
+     Kantenzahl der Station (aus LERNPFAD gezählt), 0 Ersatz-Hinweise. */
   const messAusdruck = (wo) => `(() => {
     const g = document.querySelector('${wo} details.lex-gruppe[data-station="${ST}"]');
     if (!g) return { fehlt: 1 };
@@ -650,21 +793,21 @@ async function r1Pruefungen(cdp, meld) {
   const messen = async (label, wo, opt = {}) => {
     let r = await einmal(wo);
     if ((opt.paare || opt.strikt) &&
-        (r.fehlt || r.pfeile !== (opt.paare ? opt.paare.pfeile : SOLL_PFEILE) ||
-         r.hinweise !== (opt.paare ? opt.paare.hinweise : SOLL_HINWEISE))) {
+        (r.fehlt || r.pfeile !== (opt.paare ? opt.paare.pfeile : r.soll) ||
+         r.hinweise !== (opt.paare ? opt.paare.hinweise : 0))) {
       await sleep(400);
       r = await einmal(wo);
     }
     if (r.fehlt) { meld(`R1.2 ${label}: Karte Station 5 fehlt`); fehler++; return null; }
     const strukturOk = r.pfeile >= 1 && r.pfeile + r.hinweise === r.soll;
     const paarOk = !opt.paare || (r.pfeile === opt.paare.pfeile && r.hinweise === opt.paare.hinweise);
-    const striktOk = !opt.strikt || (r.pfeile === SOLL_PFEILE && r.hinweise === SOLL_HINWEISE && r.pfeile + r.hinweise === r.soll);
+    const striktOk = !opt.strikt || (r.pfeile === r.soll && r.hinweise === 0);
     if (strukturOk && paarOk && striktOk) {
       meld(`R1.2 ${label}: ${r.pfeile} Pfeile + ${r.hinweise} Hinweise ok`);
       return { pfeile: r.pfeile, hinweise: r.hinweise };
     }
     const sollText = opt.strikt
-      ? `Soll ${SOLL_PFEILE}/${SOLL_HINWEISE}`
+      ? `Soll ${r.soll} Pfeile / 0 Hinweise (S0)`
       : opt.paare ? `wie vor Antippen: ${opt.paare.pfeile}/${opt.paare.hinweise}`
       : `Kantensoll ${r.soll}, mindestens 1 Pfeil`;
     meld(`R1.2 ${label}: ${r.pfeile} Pfeile + ${r.hinweise} Hinweise (${sollText})`);

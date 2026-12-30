@@ -56,6 +56,18 @@ function start() {
     }
   }
 
+  /* ---------- S0: Pfeile je Station, aus den Daten gezählt ----------
+     Pfeile einer Station = Zahl der Voraussetzungen mit beiden Enden in
+     derselben Station (AUFTRAG S0.8). Nicht hart kodiert: aus LERNPFAD
+     gezählt, gegen die AUFTRAG-Werte geprüft — Abweichung = Meldung. */
+  const s0Soll = [9, 14, 13, 7, 19, 25, 25, 18, 7, 9, 24, 18];
+  const s0Pfeile = LERNPFAD_STATIONEN.map((st, i) =>
+    st.tech.reduce((s, t) => s + (LERNPFAD_VORAUS[t] || []).filter((v) => stationVon(v) === i).length, 0));
+  anzahl++;
+  if (s0Pfeile.join(",") !== s0Soll.join(",")) {
+    meld("S0 Daten", `Pfeile je Station aus Daten: ${s0Pfeile.join(", ")} — AUFTRAG sagt: ${s0Soll.join(", ")}`);
+  }
+
   /* ---------- KARTE vorhanden ---------- */
 
   anzahl++;
@@ -126,11 +138,41 @@ function start() {
           }
         } else {
           summeAussen++;
-          const nennung = `braucht Nr. ${v}`;
-          const wieOft = box.split(nennung).length - 1;
+          /* S0-Wortlaut (AUFTRAG S0.2): erste Zeile „braucht Nr. v
+             (Station s)", weitere „braucht auch Nr. v (Station s)" —
+             genau eine Zeile je Queraussetzer. (?!\d) verhindert
+             Doppelzählung bei Präfix-Nummern (8 in 86). */
+          const wieOft = (box.match(
+            new RegExp(`braucht (auch )?Nr\\. ${v}(?!\\d)`, "g")) || []).length;
           if (wieOft !== 1) {
-            meld(`Station ${idx + 1}`, `Hinweis „${nennung}" im Kästchen von Technik ${t}: ${wieOft}-fach statt genau 1`);
+            meld(`Station ${idx + 1}`, `Hinweis „braucht (auch) Nr. ${v}" im Kästchen von Technik ${t}: ${wieOft}-fach statt genau 1`);
           }
+        }
+      }
+    }
+    /* S0 (AUFTRAG S0.2/0.7, statisch): eine Spalte (keine Gassen), je
+       Voraussetzung in derselben Station ein Pfeil, „braucht Nr. …" nur
+       für Queraussetzer, mit Station in Klammern. */
+    if (html.includes("k-gasse")) {
+      meld(`Station ${idx + 1}`, "S0: Gassen-Code (k-gasse) noch da — eine Spalte mit Pfeil-Spuren links fehlt");
+    }
+    for (const t of soll) {
+      const box = boxVon(t);
+      const innen = (LERNPFAD_VORAUS[t] || []).filter((v) => stationVon(v) === idx);
+      const quer = (LERNPFAD_VORAUS[t] || []).filter((v) => stationVon(v) !== idx);
+      for (const v of innen) {
+        anzahl++;
+        if (box.includes(`braucht Nr. ${v}`)) {
+          meld(`Station ${idx + 1}`, `S0: Voraussetzung ${v} aus derselben Station steht als Text im Kästchen von ${t} — soll Pfeil sein`);
+        }
+      }
+      anzahl++;
+      for (const v of quer) {
+        anzahl++;
+        const stq = stationVon(v);
+        if (stq < 0) continue;
+        if (!box.includes(`Nr. ${v} (Station ${stq + 1})`)) {
+          meld(`Station ${idx + 1}`, `S0: Queraussetzer fehlt im Kästchen von ${t}: „Nr. ${v} (Station ${stq + 1})"`);
         }
       }
     }
@@ -196,7 +238,66 @@ function start() {
   }
   if (!ueb.includes("u-aktuell")) meld("Übersicht", `aktuelle Station (2) nicht markiert`);
 
-  return { anzahl, fehler };
+  return { anzahl, fehler, s0Pfeile };
+}
+
+/* ---------- Lauf-Modus (S0): node tools/test-karte.js ----------
+   Nur für den Tester-Teilauftrag: dieselben Shims wie tools/test.js,
+   dann start() im Hauptkontext. Ersetzt tools/test.js NICHT. */
+if (require.main === module) {
+  const fs = require("fs");
+  const path = require("path");
+  const vm = require("vm");
+  const ROOT = path.resolve(__dirname, "..");
+  const phantome = { insertBefore(c) { return c; }, appendChild(c) { return c; }, contains() { return false; } };
+  function elementStub() {
+    return {
+      hidden: false, textContent: "", innerHTML: "", value: "", className: "", dataset: {}, style: {},
+      classList: {
+        _s: new Set(),
+        add(...x) { x.forEach((c) => this._s.add(c)); },
+        remove(...x) { x.forEach((c) => this._s.delete(c)); },
+        toggle(c, f) { if (f === undefined ? this._s.has(c) : !f) this._s.delete(c); else this._s.add(c); },
+        contains(c) { return this._s.has(c); },
+      },
+      addEventListener() {}, removeEventListener() {}, appendChild(c) { return c; },
+      removeChild() {}, insertBefore(c) { return c; }, after() {}, before() {},
+      append() {}, prepend() {}, replaceWith() {}, insertAdjacentHTML() {},
+      insertAdjacentElement(p, el) { return el; }, closest() { return null; }, contains() { return false; },
+      get parentElement() { return phantome; }, children: [], setAttribute() {},
+      getAttribute() { return null; }, removeAttribute() {}, querySelectorAll() { return []; },
+      querySelector() { return null; }, focus() {}, click() {},
+    };
+  }
+  const elCache = new Map();
+  globalThis.document = {
+    documentElement: elementStub(), body: elementStub(), head: elementStub(),
+    getElementById(id) { if (!elCache.has(id)) elCache.set(id, elementStub()); return elCache.get(id); },
+    querySelector() { return null; }, querySelectorAll() { return []; },
+    createElement() { return elementStub(); }, createTextNode() { return { textContent: "" }; },
+    addEventListener() {}, removeEventListener() {},
+  };
+  globalThis.localStorage = {
+    _m: new Map(),
+    getItem(k) { return this._m.has(String(k)) ? this._m.get(String(k)) : null; },
+    setItem(k, v) { this._m.set(String(k), String(v)); },
+    removeItem(k) { this._m.delete(String(k)); },
+    clear() { this._m.clear(); },
+    key(i) { return [...this._m.keys()][i] ?? null; }, get length() { return this._m.size; },
+  };
+  globalThis.alert = () => {}; globalThis.confirm = () => true;
+  if (!globalThis.navigator) globalThis.navigator = { onLine: true, userAgent: "node-test", language: "de" };
+  if (!globalThis.location) globalThis.location = { protocol: "http:", host: "localhost", hostname: "localhost", origin: "http://localhost", href: "http://localhost/", search: "", hash: "" };
+  const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+  const srcs = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
+  for (const src of srcs) {
+    vm.runInThisContext(fs.readFileSync(path.join(ROOT, src), "utf8"), { filename: src });
+  }
+  const rep = start();
+  rep.fehler.forEach((x) => console.log(`  [Karten] ${x.key}: ${x.detail}`));
+  console.log(`Karten-Tests (karte.js): ${rep.anzahl} — FEHLER: ${rep.fehler.length}`);
+  console.log(`S0 Pfeile je Station (aus Daten gezählt): ${(rep.s0Pfeile || []).join(", ")}`);
+  process.exitCode = rep.fehler.length ? 1 : 0;
 }
 
 module.exports = { start };
