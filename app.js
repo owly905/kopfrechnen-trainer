@@ -68,9 +68,19 @@ const state = {
   richtig: 0,
   eingabe: "",
   zeitStart: 0,
-  protokoll: [],          /* {key, nr, titel, ok} je Aufgabe */
+  protokoll: [],          /* {key, nr, titel, ok} je Aufgabe (nur Hauptteil) */
   einstufung: null,       /* Station-Index, solange „Kann ich schon?" läuft */
+  letzteAntwort: "",      /* M2: angezeigte richtige Antwort der letzten Aufgabe */
+  /* M4: Wiederholungs-Teil — falsch gelöste Techniken mit neuen Zahlen */
+  wied: { aktiv: false, aufgaben: [], idx: 0, richtig: 0 },
 };
+
+/* M4: die Aufgabe, die gerade dran ist (Hauptteil oder Wiederholung) */
+function aktuelleAufgabe() {
+  return state.wied.aktiv
+    ? state.wied.aufgaben[state.wied.idx]
+    : state.aufgaben[state.idx];
+}
 
 /* ---------- Bildschirme ---------- */
 const screens = {
@@ -356,6 +366,8 @@ function startRunde(modus) {
   state.idx = 0;
   state.richtig = 0;
   state.protokoll = [];
+  /* M4: Wiederholungs-Teil der Vorrunde vergessen */
+  state.wied = { aktiv: false, aufgaben: [], idx: 0, richtig: 0 };
   zeige("practice");
   zeigeAufgabe();
 }
@@ -365,13 +377,13 @@ function startRunde(modus) {
 const STUFEN_NAME = ["", "leicht", "normal", "schwer"];
 
 function zeigeAufgabe() {
-  const a = state.aufgaben[state.idx];
+  const a = aktuelleAufgabe();
   state.eingabe = "";
   byId("lernkarte").hidden = true;
 
-  /* Lernkarte vor der ersten Aufgabe einer neuen Technik:
+  /* Lernkarte vor der ersten Aufgabe einer neuen Technik (nur Hauptteil):
      Idee + vorgerechnetes Beispiel, „Verstanden" startet die Aufgabe. */
-  if (a.lerneKarte && a.lernkarteHtml && !LERNPFAD.karteGesehen(a.nr)) {
+  if (!state.wied.aktiv && a.lerneKarte && a.lernkarteHtml && !LERNPFAD.karteGesehen(a.nr)) {
     const karte = byId("lernkarte");
     karte.innerHTML =
       `<h3>Neu: ${formelHtml(a.titel)}</h3>` +
@@ -391,9 +403,11 @@ function zeigeAufgabe() {
   state.zeitStart = Date.now();
 
   const techAmStart = state.modus === 1 ? ` · <span class="technik">${formelHtml(a.titel)}</span>` : "";
-  byId("fortschritt").innerHTML =
-    `Aufgabe ${state.idx + 1} von ${state.aufgaben.length} · ${a.katTitel}${techAmStart}` +
-    ` · Stufe ${STUFEN_NAME[a.stufe] || a.stufe}`;
+  byId("fortschritt").innerHTML = state.wied.aktiv
+    ? `Wiederholung ${state.wied.idx + 1} von ${state.wied.aufgaben.length} · ${a.katTitel}${techAmStart}` +
+      ` · Stufe ${STUFEN_NAME[a.stufe] || a.stufe}`
+    : `Aufgabe ${state.idx + 1} von ${state.aufgaben.length} · ${a.katTitel}${techAmStart}` +
+      ` · Stufe ${STUFEN_NAME[a.stufe] || a.stufe}`;
 
   const aufg = byId("aufgabe");
   /* Regel „lange Frage = kleinere Schrift" rechnet weiter mit dem
@@ -587,7 +601,7 @@ function pruefen() {
   /* Befund A.6: sofort abbrechen, wenn Feedback schon sichtbar (Doppelwertung) */
   if (!byId("feedback").hidden) return;
   if (!state.eingabe) return;
-  const a = state.aufgaben[state.idx];
+  const a = aktuelleAufgabe();
   const erg = bewerte(a);
   const dauerSek = (Date.now() - state.zeitStart) / 1000;
   /* Einstufungstest: Antworten zählen nicht für die normale Statistik */
@@ -595,8 +609,16 @@ function pruefen() {
     STATS.aktualisieren(a.key, erg.ok, dauerSek);
     LERNPFAD.nachAntwort(a.nr, a.key);   /* einmal beherrscht = dauerhaft geschafft */
   }
-  if (erg.ok) state.richtig++;
-  state.protokoll.push({ key: a.key, nr: a.nr, titel: a.titel, ok: erg.ok });
+  /* M4: Wiederholungen zählen normal in Statistik und Lernpfad, aber
+     getrennt in der Runden-Summe — das Protokoll bleibt der Hauptteil
+     (Wiederholungen lösen keine weiteren Wiederholungen aus). */
+  if (state.wied.aktiv) {
+    if (erg.ok) state.wied.richtig++;
+  } else {
+    if (erg.ok) state.richtig++;
+    state.protokoll.push({ key: a.key, nr: a.nr, titel: a.titel, ok: erg.ok,
+      stufe: a.stufe, prio: a.prio, katTitel: a.katTitel });
+  }
   /* M2: für die Meldung — die angezeigte richtige Antwort dieser Aufgabe */
   state.letzteAntwort = erg.erwartet;
 
@@ -685,9 +707,60 @@ function bildHtml(b) {
     `${"─".repeat(w)}\n${pad(b.erg)}</pre>`;
 }
 
+/* ---------- Wiederholungen (M4) ---------- */
+
+/* Neue Aufgaben für die gewählten Techniken: dieselbe Stufe wie die
+   falsch gelöste Aufgabe, andere Zahlen (RUNDE.wiedZahlen regelt die
+   Versuche). Bei Formaten mit wenigen Zahlen bleibt notfalls die
+   zuletzt erzeugte Aufgabe — die Runde läuft immer zu Ende. */
+function wiederholungsAufgaben(sel) {
+  const gebraucht = new Map();   /* nr → Fragen, die es in dieser Runde gab */
+  state.aufgaben.forEach((a) => {
+    if (!gebraucht.has(a.nr)) gebraucht.set(a.nr, []);
+    gebraucht.get(a.nr).push(String(a.frage));
+  });
+  const liste = [];
+  for (const w of sel) {
+    /* Curriculum-Tricks haben nr == null — der Muster-Generator hängt am
+       Key, die Pools liefern ihn zusammen mit der Stufe-Auswahl. */
+    const quelle = w.nr != null ? LP_TECHNIKEN[w.nr]
+      : curriculumPool().find((e) => e.key === w.key);
+    if (!quelle || typeof quelle.gen !== "function") continue;
+    const stufe = w.stufe != null ? w.stufe : stufeFuerEintrag(quelle);
+    const task = RUNDE.wiedZahlen(quelle.gen, stufe, gebraucht.get(w.nr) || []);
+    if (!task || !task.frage) continue;   /* Generator geht nicht — entfällt */
+    gebraucht.set(w.nr, [...(gebraucht.get(w.nr) || []), String(task.frage)]);
+    liste.push(Object.assign({}, task, {
+      key: w.key, nr: w.nr, titel: w.titel, prio: w.prio != null ? w.prio : quelle.prio,
+      katTitel: w.katTitel != null ? w.katTitel : quelle.katTitel, stufe,
+    }));
+  }
+  return liste;
+}
+
 function weiter() {
+  if (state.wied.aktiv) {
+    state.wied.idx++;
+    if (state.wied.idx < state.wied.aufgaben.length) { zeigeAufgabe(); return; }
+    renderSummary();
+    zeige("summary");
+    return;
+  }
   state.idx++;
   if (state.idx < state.aufgaben.length) { zeigeAufgabe(); return; }
+  /* Letzte Hauptaufgabe vorbei: Wiederholungen aufbauen (M4).
+     Einstufungstest: keine Wiederholungen, direkt das Ergebnis. */
+  if (state.einstufung == null) {
+    const sel = RUNDE.wiederholungWaehlen(state.protokoll);
+    state.wied.aufgaben = wiederholungsAufgaben(sel);
+    if (state.wied.aufgaben.length) {
+      state.wied.aktiv = true;
+      state.wied.idx = 0;
+      state.wied.richtig = 0;
+      zeigeAufgabe();
+      return;
+    }
+  }
   renderSummary();
   zeige("summary");
 }
@@ -713,7 +786,7 @@ function meldungenSpeichern(liste) {
 }
 
 function meldenOeffnen() {
-  const a = state.aufgaben[state.idx];
+  const a = aktuelleAufgabe();
   if (!a) return;
   byId("meldenBox").hidden = false;
   byId("meldenFehler").hidden = true;
@@ -743,7 +816,7 @@ function meldenSpeichernAktion() {
     byId("meldenFehler").hidden = false;   /* ohne Inhalt ist die Meldung wertlos */
     return;
   }
-  const a = state.aufgaben[state.idx];
+  const a = aktuelleAufgabe();
   const m = {
     datum: new Date().toISOString(),
     version: APP_VERSION,
@@ -869,7 +942,10 @@ function renderSummary() {
     return acc;
   }, []);
 
-  let html = `<p class="ergebnis"><b>${state.richtig} von ${n} richtig.</b></p>`;
+  let html = `<p class="ergebnis"><b>${state.richtig} von ${n} richtig.</b>` +
+    (state.wied.aufgaben.length
+      ? ` Wiederholt: ${state.wied.richtig} von ${state.wied.aufgaben.length} richtig.`
+      : "") + `</p>`;
 
   if (state.modus === 1) {
     html += state.richtig === n
@@ -1199,7 +1275,7 @@ document.addEventListener("keydown", (e) => {
     if (e.key === "Enter") { e.preventDefault(); weiter(); }
     return;
   }
-  const a = state.aufgaben[state.idx];
+  const a = aktuelleAufgabe();
   if (!a) return;
   const erlaubt = new Set(LAYOUTS[a.format] || LAYOUTS.int);
   if (/^[0-9]$/.test(e.key)) taste(e.key);

@@ -73,9 +73,56 @@
       .join("\n\n");
   }
 
+  /* ---------- Fehler wiederholen (M4) ---------- */
+
+  /* Höchstens so viele Wiederholungen je Runde */
+  const WIED_MAX = 3;
+  /* So viele Generator-Versuche für „andere Zahlen", dann die zuletzt
+     erzeugte Aufgabe nehmen (nie hängen, auch bei Techniken mit
+     wenigen möglichen Aufgaben). */
+  const WIED_VERSUCHE = 50;
+
+  /* Aus dem Protokoll der HAUPTaufgaben die Techniken, die noch einmal
+     kommen: Ihre letzte Begegnung in der Runde war falsch („erst falsch
+     dann richtig" entfällt), jede Technik nur einmal, höchstens
+     WIED_MAX Stück, Reihenfolge nach erster Begegnung. Rein — app.js
+     erzeugt aus der Rückgabe die neuen Aufgaben. */
+  function wiederholungWaehlen(protokoll) {
+    const list = Array.isArray(protokoll) ? protokoll : [];
+    const letzte = new Map();
+    const erst = new Map();
+    list.forEach((p, i) => {
+      if (!p || typeof p !== "object" || p.key == null) return;
+      letzte.set(p.key, p);
+      if (!erst.has(p.key)) erst.set(p.key, i);
+    });
+    return [...letzte.values()]
+      .filter((p) => !p.ok)
+      .sort((a, b) => erst.get(a.key) - erst.get(b.key))
+      .slice(0, WIED_MAX);
+  }
+
+  /* Eine neue Aufgabe für eine Technik: so oft neu generieren, bis die
+     Frage nicht mit einer der alten übereinstimmt (andere Zahlen) — aber
+     höchstens WIED_VERSUCHE, danach die zuletzt erzeugte Aufgabe. Rein:
+     gen und alte Fragen kommen von außen. */
+  function wiedZahlen(gen, stufe, alteFragen) {
+    const alt = Array.isArray(alteFragen) ? alteFragen : [];
+    let letzte = null;
+    for (let i = 0; i < WIED_VERSUCHE; i++) {
+      let task = null;
+      try { task = gen(stufe); } catch (e) { continue; }
+      if (!task || task.frage == null) continue;
+      letzte = task;
+      if (!alt.includes(String(task.frage))) return task;
+    }
+    return letzte;
+  }
+
   const RUNDE = {
     MELDE_GRUENDE, MELDE_MAX,
     meldeLaden, meldeSpeichern, meldeAbsatz, meldeGesamtText, datumKurz,
+    WIED_MAX, WIED_VERSUCHE, wiederholungWaehlen, wiedZahlen,
   };
 
   globalThis.RUNDE = RUNDE;

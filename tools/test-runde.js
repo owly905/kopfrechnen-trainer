@@ -131,6 +131,79 @@ function start(ROOT) {
   wahr(/version:\s*APP_VERSION/.test(appQuelle), "Meldungen tragen APP_VERSION");
   wahr(/"Version " \+ APP_VERSION/.test(appQuelle), "Versionsanzeige nutzt APP_VERSION");
 
+  /* ---------- M4: Fehler wiederholen ---------- */
+
+  /* 0 falsche → keine Wiederholung */
+  gleich(0, RUNDE.wiederholungWaehlen([
+    { key: "k01:1", nr: 1, titel: "A", ok: true },
+    { key: "k01:2", nr: 2, titel: "B", ok: true },
+  ]).length, "wiederholungWaehlen — nichts falsch");
+
+  /* 1 falsche → genau die */
+  const sel1 = RUNDE.wiederholungWaehlen([
+    { key: "k01:1", nr: 1, titel: "A", ok: true },
+    { key: "k01:2", nr: 2, titel: "B", ok: false, stufe: 2, prio: 3, katTitel: "T" },
+  ]);
+  gleich(1, sel1.length, "wiederholungWaehlen — eine falsche");
+  gleich("k01:2", sel1[0] && sel1[0].key, "wiederholungWaehlen — die falsche Technik");
+  gleich(2, sel1[0] && sel1[0].stufe, "wiederholungWaehlen — Stufe mit dabei (dieselbe Stufe)");
+
+  /* mehr als 3 falsche → höchstens 3, Reihenfolge nach erster Begegnung */
+  const p5 = [
+    { key: "k1:1", nr: 1, titel: "A", ok: false, stufe: 1 },
+    { key: "k1:2", nr: 2, titel: "B", ok: true },
+    { key: "k1:3", nr: 3, titel: "C", ok: false, stufe: 2 },
+    { key: "k1:4", nr: 4, titel: "D", ok: false, stufe: 3 },
+    { key: "k1:5", nr: 5, titel: "E", ok: false, stufe: 1 },
+    { key: "k1:6", nr: 6, titel: "F", ok: false, stufe: 2 },
+  ];
+  const sel4 = RUNDE.wiederholungWaehlen(p5);
+  gleich(3, sel4.length, "wiederholungWaehlen — höchstens 3");
+  gleich("k1:1", sel4[0] && sel4[0].key, "wiederholungWaehlen — Reihenfolge erste Begegnung (1)");
+  gleich("k1:3", sel4[1] && sel4[1].key, "wiederholungWaehlen — Reihenfolge erste Begegnung (3)");
+  gleich("k1:4", sel4[2] && sel4[2].key, "wiederholungWaehlen — Reihenfolge erste Begegnung (4)");
+
+  /* dieselbe Technik zweimal falsch → EINE Wiederholung, die spätere Felder */
+  const sel2x = RUNDE.wiederholungWaehlen([
+    { key: "k1:1", nr: 1, titel: "A", ok: false, stufe: 1 },
+    { key: "k1:1", nr: 1, titel: "A", ok: false, stufe: 2 },
+  ]);
+  gleich(1, sel2x.length, "wiederholungWaehlen — dieselbe Technik nur einmal");
+  gleich(2, sel2x[0] && sel2x[0].stufe, "wiederholungWaehlen — Felder der LETZTEN Begegnung");
+
+  /* erst falsch dann richtig → entfällt */
+  gleich(0, RUNDE.wiederholungWaehlen([
+    { key: "k1:1", nr: 1, titel: "A", ok: false, stufe: 1 },
+    { key: "k1:1", nr: 1, titel: "A", ok: true, stufe: 2 },
+    { key: "k1:2", nr: 2, titel: "B", ok: false, stufe: 1 },
+    { key: "k1:2", nr: 2, titel: "B", ok: true, stufe: 1 },
+  ]).length, "wiederholungWaehlen — später richtig gelöst entfällt");
+
+  /* Einstufungstest: bleibt app.js-Sache (Guard state.einstufung != null) —
+     hier nur: kaputte Protokolle brechen nichts */
+  gleich(0, RUNDE.wiederholungWaehlen(null).length, "wiederholungWaehlen(null) — leer");
+  gleich(0, RUNDE.wiederholungWaehlen([null, 42, { ok: false }]).length, "wiederholungWaehlen — unbrauchbare Einträge");
+  gleich(1, RUNDE.wiederholungWaehlen([{ key: "k1:1", nr: 1, ok: false, titel: "A", stufe: 1 }]).length,
+    "wiederholungWaehlen — minimaler Eintrag reicht");
+
+  /* andere Zahlen: zweiter Generator-Versuch liefert eine neue Frage */
+  let aufgerufen = 0;
+  const wechsel = () => { aufgerufen++; return { frage: aufgerufen % 2 ? "gleich" : "anders", antwort: 1 }; };
+  const andere = RUNDE.wiedZahlen(wechsel, 2, ["gleich"]);
+  gleich("anders", andere && andere.frage, "wiedZahlen — andere Zahl im zweiten Versuch");
+  gleich(2, aufgerufen, "wiedZahlen — nur so viele Versuche wie nötig");
+
+  /* wenige mögliche Aufgaben: nach 50 Versuchen aufhören statt hängen */
+  aufgerufen = 0;
+  const gleichImmer = () => { aufgerufen++; return { frage: "immer gleich", antwort: 1 }; };
+  const fest = RUNDE.wiedZahlen(gleichImmer, 1, ["immer gleich"]);
+  gleich(50, aufgerufen, "wiedZahlen — Versuche begrenzt (50)");
+  gleich("immer gleich", fest && fest.frage, "wiedZahlen — zuletzt erzeugte Aufgabe statt Abbruch");
+  gleich(null, RUNDE.wiedZahlen(() => null, 1, []), "wiedZahlen — Generator ohne Aufgabe → null statt hängen");
+  aufgerufen = 0;
+  const wirft = () => { aufgerufen++; if (aufgerufen < 3) throw new Error("kaputt"); return { frage: "x", antwort: 2 }; };
+  gleich("x", RUNDE.wiedZahlen(wirft, 1, []).frage, "wiedZahlen — Ausnahmen werden weitergeworfen-frei");
+
   return { fehler, anzahl };
 }
 
