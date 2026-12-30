@@ -540,6 +540,203 @@ async function q2Pruefungen(cdp, meld) {
   return fehler;
 }
 
+/* R1.1: jeder <text> in jedem .bild svg der Techniken 1, 4, 134 braucht
+   Breite über 0 (getBoundingClientRect, Rückfall getBBox), sein Box
+   liegt im SVG-Box, keine zwei <text> desselben SVG überlappen sich.
+   Rot, solange der Formel-Umwandler HTML in <text> setzt (Breite 0). */
+const SVG_TEXT_AUSDRUCK = (nr) => `(() => {
+  const tr = document.querySelector('#lexikonInhalt details.lex-zeile[data-tech="${nr}"]');
+  if (!tr) return { fehlt: "Zeile ${nr}" };
+  const svgs = [...tr.querySelectorAll(".bild svg")];
+  if (!svgs.length) return { fehlt: ".bild svg" };
+  let texte = 0, breite0 = 0, draussen = 0, ueberlapp = 0;
+  const beispiele = [];
+  for (const svg of svgs) {
+    const sRect = svg.getBoundingClientRect();
+    const mess = [...svg.querySelectorAll("text")].map((t) => {
+      const r = t.getBoundingClientRect();
+      let w = r.width;
+      if (!w && t.getBBox) { try { w = t.getBBox().width; } catch (e) { /* nicht gerendert */ } }
+      return { r, w, txt: (t.textContent || "").trim().slice(0, 12) };
+    });
+    texte += mess.length;
+    for (const m of mess) {
+      if (m.w <= 0.5) {
+        breite0++;
+        if (beispiele.length < 4) beispiele.push("0px:«" + (m.txt || "leer") + "»");
+      } else if (sRect.width > 0 && sRect.height > 0 &&
+          (m.r.left < sRect.left - 2 || m.r.right > sRect.right + 2 ||
+           m.r.top < sRect.top - 2 || m.r.bottom > sRect.bottom + 2)) {
+        draussen++;
+        if (beispiele.length < 4) beispiele.push("draussen:«" + m.txt + "»");
+      }
+    }
+    for (let i = 0; i < mess.length; i++) for (let j = i + 1; j < mess.length; j++) {
+      const a = mess[i].r, b = mess[j].r;
+      if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+          Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) {
+        ueberlapp++;
+        if (beispiele.length < 4) beispiele.push("ueberlapp:«" + mess[i].txt + "»/«" + mess[j].txt + "»");
+      }
+    }
+  }
+  return { texte, breite0, draussen, ueberlapp, beispiele };
+})()`;
+
+/* R1.2: Pfeile + Hinweise der Station-5-Karte (data-station 4). Gemessen
+   wird vor dem Antippen, direkt nach dem Antippen und nach „Zurück" —
+   je einmal vom Lexikon „Nach Station" und von „Fortschritt" aus
+   (Q1.3-Weg); nach dem Antippen zählt die Karte, die gerade sichtbar
+   ist (aus Fortschritt landet man im Lexikon). Regeln: Kantensoll aus
+   LERNPFAD erreicht und mindestens 1 Pfeil in jedem Zustand; die Paare
+   nach Antippen/Zurück/zu-auf müssen wie vor dem Antippen aussehen
+   (Pfeile dürfen nicht verschwinden); die Fortschritt-Karte muss
+   10 Pfeile + 9 Hinweise zeigen (Soll laut AUFTRAG R1.2 — dort
+   deterministisch; die Lexikon-Baseline schwankt je Sitzung zwischen
+   10/9 und 2/17, ist aber vor/nach konsistent zu halten — die Schwankung
+   ist selbst ein Symptom des zu frühen Zeichnens). Plus der AUFTRAG-
+   Workaround zu-/aufklappen als Kontrolle. Beide Wege bei 360 px
+   (Probe: nur dort zeichnet das Lexikon überhaupt Pfeile). */
+async function r1Pruefungen(cdp, meld) {
+  let fehler = 0;
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width: 360, height: 740, deviceScaleFactor: 1, mobile: true });
+  await sleep(350);
+
+  /* R1.1 */
+  for (const nr of [1, 4, 134]) {
+    zeitUebrig(beginnGlobal);
+    const offnen = (await cdp.send("Runtime.evaluate", {
+      expression: `(() => { const d = document.querySelector('#lexikonInhalt details.lex-zeile[data-tech="${nr}"]');
+        if (!d) return "fehlt"; const g = d.closest("details.lex-gruppe");
+        if (g && !g.open) { g.open = true; g.dispatchEvent(new Event("toggle")); }
+        d.open = true; return "ok"; })()`,
+      returnByValue: true,
+    })).result.value;
+    if (offnen !== "ok") { meld(`R1.1 SVG-Texte Technik ${nr}: Zeile fehlt`); fehler++; continue; }
+    await sleep(350);
+    const m = (await cdp.send("Runtime.evaluate", { expression: SVG_TEXT_AUSDRUCK(nr), returnByValue: true })).result.value;
+    if (m.fehlt) { meld(`R1.1 SVG-Texte Technik ${nr}: ${m.fehlt} fehlt`); fehler++; continue; }
+    if (m.texte === 0) { meld(`R1.1 SVG-Texte Technik ${nr}: kein <text> im SVG`); fehler++; continue; }
+    const betroffen = m.breite0 + m.draussen + m.ueberlapp;
+    if (betroffen) {
+      meld(`R1.1 SVG-Texte Technik ${nr}: ${betroffen} von ${m.texte} Texten betroffen ` +
+        `(${m.breite0} ohne Breite, ${m.draussen} außerhalb, ${m.ueberlapp} Überlappungen${m.beispiele.length ? " — " + m.beispiele.join(", ") : ""})`);
+      fehler++;
+    } else {
+      meld(`R1.1 SVG-Texte Technik ${nr}: ${m.texte} Texte ok`);
+    }
+  }
+
+  /* R1.2 */
+  const ST = 4;
+  const SOLL_PFEILE = 10, SOLL_HINWEISE = 9;
+  const messAusdruck = (wo) => `(() => {
+    const g = document.querySelector('${wo} details.lex-gruppe[data-station="${ST}"]');
+    if (!g) return { fehlt: 1 };
+    const karte = g.querySelector(".station-karte");
+    let soll = 0;
+    for (const t of (LERNPFAD_STATIONEN[${ST}] || { tech: [] }).tech)
+      for (const v of (LERNPFAD_VORAUS[t] || [])) if (LERNPFAD.stationVonNr(v) === ${ST}) soll++;
+    return { pfeile: karte ? karte.querySelectorAll(".k-pfeil-svg").length : -1,
+      hinweise: karte ? karte.querySelectorAll(".k-braucht[data-braucht]").length : -1, soll };
+  })()`;
+  /* je Zustand: 1 Messung; weicht sie vom erwarteten Paar ab, darf das
+     Layout sich setzen (1 Wiederholung nach 400 ms) — der bleibende
+     Zustand zählt. Ohne Erwartung gilt nur die Strukturregel
+     (mindestens 1 Pfeil, Kantensoll aus LERNPFAD erreicht). */
+  const einmal = async (wo) => (await cdp.send("Runtime.evaluate", {
+    expression: messAusdruck(wo), returnByValue: true,
+  })).result.value;
+  const messen = async (label, wo, opt = {}) => {
+    let r = await einmal(wo);
+    if ((opt.paare || opt.strikt) &&
+        (r.fehlt || r.pfeile !== (opt.paare ? opt.paare.pfeile : SOLL_PFEILE) ||
+         r.hinweise !== (opt.paare ? opt.paare.hinweise : SOLL_HINWEISE))) {
+      await sleep(400);
+      r = await einmal(wo);
+    }
+    if (r.fehlt) { meld(`R1.2 ${label}: Karte Station 5 fehlt`); fehler++; return null; }
+    const strukturOk = r.pfeile >= 1 && r.pfeile + r.hinweise === r.soll;
+    const paarOk = !opt.paare || (r.pfeile === opt.paare.pfeile && r.hinweise === opt.paare.hinweise);
+    const striktOk = !opt.strikt || (r.pfeile === SOLL_PFEILE && r.hinweise === SOLL_HINWEISE && r.pfeile + r.hinweise === r.soll);
+    if (strukturOk && paarOk && striktOk) {
+      meld(`R1.2 ${label}: ${r.pfeile} Pfeile + ${r.hinweise} Hinweise ok`);
+      return { pfeile: r.pfeile, hinweise: r.hinweise };
+    }
+    const sollText = opt.strikt
+      ? `Soll ${SOLL_PFEILE}/${SOLL_HINWEISE}`
+      : opt.paare ? `wie vor Antippen: ${opt.paare.pfeile}/${opt.paare.hinweise}`
+      : `Kantensoll ${r.soll}, mindestens 1 Pfeil`;
+    meld(`R1.2 ${label}: ${r.pfeile} Pfeile + ${r.hinweise} Hinweise (${sollText})`);
+    fehler++;
+    return strukturOk ? { pfeile: r.pfeile, hinweise: r.hinweise } : null;
+  };
+  const kastenAntippen = async (selector, label) => {
+    const tech = (await cdp.send("Runtime.evaluate", {
+      expression: `(() => { const k = document.querySelector(${JSON.stringify(selector)});
+        if (!k) return null; k.click(); return k.dataset.tech || "?"; })()`,
+      returnByValue: true,
+    })).result.value;
+    await sleep(450);
+    const offen = (await cdp.send("Runtime.evaluate", {
+      expression: `(() => ({ tech: (document.querySelector("#lexikon details.trick[open]") || {}).dataset?.tech || null,
+        zurueck: !!document.querySelector(".lex-zurueck") && !document.querySelector(".lex-zurueck").hidden }))()`,
+      returnByValue: true,
+    })).result.value;
+    if (!offen.tech || !offen.zurueck) {
+      meld(`R1.2 ${label}: Kästchen ${tech} öffnet die Technik nicht (${offen.tech}, Zurück ${offen.zurueck})`);
+      fehler++;
+    }
+  };
+
+  /* Weg A: Lexikon „Nach Station" (frisch gerendert: thema → station) */
+  await klick(cdp, '#lexikonUmschalter button[data-ansicht="thema"]').catch(() => {});
+  await sleep(350);
+  await klick(cdp, '#lexikonUmschalter button[data-ansicht="station"]').catch(() => {});
+  await sleep(400);
+  await cdp.send("Runtime.evaluate", {
+    expression: `(() => { const g = document.querySelector('#lexikonInhalt details.lex-gruppe[data-station="${ST}"]');
+      if (!g) return "fehlt"; g.open = true; g.dispatchEvent(new Event("toggle")); return "ok"; })()`,
+    returnByValue: true,
+  });
+  await sleep(400);
+  const lexVor = await messen("Lexikon vor Antippen", "#lexikonInhalt");
+  if (lexVor) {
+    await kastenAntippen(`#lexikonInhalt details.lex-gruppe[data-station="${ST}"] .k-kasten`, "Lexikon nach Antippen");
+    await messen("Lexikon nach Antippen", "#lexikonInhalt", { paare: lexVor });
+    await klick(cdp, ".lex-zurueck");
+    await sleep(450);
+    await messen("Lexikon nach Zurück", "#lexikonInhalt", { paare: lexVor });
+    /* Workaround aus AUFTRAG R1.2: Station zu- und aufklappen heilt heute */
+    await cdp.send("Runtime.evaluate", {
+      expression: `(() => { const g = document.querySelector('#lexikonInhalt details.lex-gruppe[data-station="${ST}"]');
+        g.open = false; g.dispatchEvent(new Event("toggle")); g.open = true; g.dispatchEvent(new Event("toggle")); return "ok"; })()`,
+      returnByValue: true,
+    });
+    await sleep(450);
+    await messen("Lexikon nach zu/auf", "#lexikonInhalt", { paare: lexVor });
+  } else {
+    meld("R1.2 Lexikon: Baseline der Station-5-Karte unbrauchbar — weitere Lexikon-Messungen übersprungen");
+  }
+
+  /* Weg B: Fortschritt (wie Q1.3: Übersicht → Stations-Kasten) */
+  await klick(cdp, 'header button[data-nav="progress"]').catch(() => {});
+  await sleep(400);
+  await klick(cdp, `#stationUebersicht .u-kasten[data-station="${ST}"]`).catch(() => {});
+  await sleep(500);
+  const fortVor = await messen("Fortschritt vor Antippen", "#stationDetail", { strikt: true });
+  const anker = lexVor || fortVor;
+  if (fortVor) {
+    await kastenAntippen("#stationDetail .k-kasten", "Fortschritt nach Antippen");
+    await messen("Fortschritt nach Antippen (Lexikon-Karte)", "#lexikonInhalt", anker ? { paare: anker } : {});
+    await klick(cdp, ".lex-zurueck");
+    await sleep(500);
+    await messen("Fortschritt nach Zurück", "#stationDetail", { strikt: true });
+  }
+
+  return fehler;
+}
+
 /* ---------- Ablauf ---------- */
 async function main() {
   const beginn = Date.now();
@@ -662,6 +859,10 @@ async function main() {
   /* Q2: Kette kumulativ + Zahlenstrahl-Foto */
   const q2Fehler = await q2Pruefungen(cdp, meld);
 
+  /* R1: SVG-Texte (Techniken 1/4/134) + Pfeile nach Antippen —
+     beide Checks müssen am heutigen Stand rot sein */
+  const r1Fehler = await r1Pruefungen(cdp, meld);
+
   edgeBeenden();
   srv.close();
 
@@ -669,6 +870,7 @@ async function main() {
   console.log(`Konsole: ${konsoleFehler.length} Fehler${duplikate.length ? " — " + duplikate.join(" | ") : ""}`);
   const okRand = befunde.filter((b) => b.includes("ÜBER-RAND")).length === 0 && kartenFehler === 0;
   const gesamt = konsoleFehler.length === 0 && okRand && pfeilGesamt === 0 && verhaltenFehler === 0 && q2Fehler === 0
+    && r1Fehler === 0
     && befunde.some((b) => b.startsWith("Runde: läuft durch"))
     && befunde.some((b) => b.startsWith("Lexikon: geht auf"));
   console.log(gesamt ? "UI-TEST: BESTANDEN" : "UI-TEST: FEHLER");

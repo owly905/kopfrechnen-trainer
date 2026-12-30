@@ -805,7 +805,7 @@ byId("weiterBtn").addEventListener("click", weiter);
 
 /* M3: Version der Anzeige — immer zusammen mit CACHE in sw.js erhöhen
    (siehe DOKU.md). Der Test prüft, dass beide dasselbe sagen. */
-const APP_VERSION = "8";
+const APP_VERSION = "9";
 
 function meldungenLaden() {
   try {
@@ -1509,6 +1509,19 @@ function technikOeffnen(nr) {
     d.open = true;
     requestAnimationFrame(() => d.scrollIntoView({ block: "start" }));
   }
+  /* R1.2: sichtbare Karte sicherheitshalber neu anstoßen — der
+     verzoegerte Anlauf in karte.js übernimmt das Timing. */
+  sichtbareKarteAnstossen();
+}
+
+/* R1.2: die sichtbare Stations-Karte neu anstoßen, ohne synchron ins
+   Layout hineinzumessen — zeichnen() wartet selbst (verzoegerter
+   Anlauf), bis die Karte sichtbar ist und ihre Größe feststeht. */
+function sichtbareKarteAnstossen() {
+  const box = screens.lexikon.classList.contains("active")
+    ? document.querySelector("#lexikonInhalt details.lex-gruppe[open] .k-ebenen-box")
+    : document.querySelector("#stationDetail .k-ebenen-box");
+  if (box) KARTE.zeichnen(box);
 }
 
 byId("lexikonZurueck").addEventListener("click", () => {
@@ -1550,9 +1563,16 @@ byId("lexikonZurueck").addEventListener("click", () => {
       }
     }
     window.scrollTo(0, Number(s.scrollY) || 0);
+    /* R1.2: Karte im Fortschritt-Screen neu anstoßen (verzoegerter
+       Anlauf übernimmt das Timing, falls die Größe noch nicht feststeht) */
+    sichtbareKarteAnstossen();
     return;
   }
   window.scrollTo(0, Number(s.scrollY) || 0);
+  /* R1.2: Karte der offenen Lexikon-Gruppe neu anstoßen — „Zurück" darf
+     die Pfeile nicht verschwinden lassen (verzoegerter Anlauf übernimmt
+     das Timing, falls die Karte gerade erst sichtbar wird). */
+  sichtbareKarteAnstossen();
 });
 
 /* P3 Punkt 6: Klicks auf Kästchen der Stations-Karte und Kasten in

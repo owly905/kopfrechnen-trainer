@@ -104,6 +104,16 @@ const KARTE = (() => {
   const halbStil = "flex:1 1 0;min-width:0;display:flex;flex-wrap:wrap;" +
     "gap:10px;justify-content:center;align-content:flex-start";
 
+  /* R1.3: weiche Trennstellen für lange Komposita in den Kästchen-Titeln
+     (U+00AD = &shy;) — hyphens: auto bricht „Zehnerkomplement" sonst
+     mitten im Wort ohne Trennstrich. Nur der sichtbare Kästchen-Titel
+     hier in stationHtml, nicht die Daten und nicht Lexikon-Zeilen. */
+  function trennbar(titel) {
+    return String(titel)
+      .replace(/Zehnerkomplement/g, "Zehner\u00ADkomplement")
+      .replace(/Neunerkomplement/g, "Neuner\u00ADkomplement");
+  }
+
   function stationHtml(stationIdx, opts) {
     opts = opts || {};
     const st = LERNPFAD_STATIONEN[stationIdx];
@@ -130,7 +140,7 @@ const KARTE = (() => {
           const z = zustand(nr);
           h += `<button type="button" class="k-kasten ${z.klasse}" data-tech="${nr}"` +
             ` data-ebene="${e}" data-ort="${versatz + i}" title="${titel} — ${z.text}">`;
-          h += `<span class="k-titel">${titel}</span>`;
+          h += `<span class="k-titel">${trennbar(titel)}</span>`;
           h += `<span class="k-nr">Nr. ${nr}</span>`;
           /* Reserve-Plätze für dynamische Hinweise (Fall C): feste Spans
              mit fester Höhe, leer. Füllen/Leeren ändert das Layout NICHT
@@ -139,7 +149,11 @@ const KARTE = (() => {
              und ohne data-braucht: zählen nicht als Hinweis. */
           const innenZahl = (LERNPFAD_VORAUS[nr] || []).filter((v) => hier.has(v)).length;
           for (let r = 0; r < innenZahl; r++) {
-            h += `<span class="k-braucht k-braucht-dyn" style="min-height:17px"></span>`;
+            /* R1.4: feste Höhe zur 14-px-Hinweis-Schrift (.k-braucht,
+               line-height 1,3 → 18,2 px; 19 px gibt Spiel). Die Höhe muss
+               mit der Schriftart mitwachsen, sonst verschiebt das Füllen
+               das Layout und die Pfeil-Messung kippt. */
+            h += `<span class="k-braucht k-braucht-dyn" style="min-height:19px"></span>`;
           }
           /* Voraussetzungen aus anderen Stationen: als Hinweis, kein Pfeil */
           const ausser = (LERNPFAD_VORAUS[nr] || []).filter((v) => !hier.has(v));
@@ -196,6 +210,82 @@ const KARTE = (() => {
   let resizeListener = null;
   let resizeTimer = null;
 
+  /* R1.2: Karte zeichnet zu früh / bricht ab. Zwei Mechanismen:
+     1) Verzoegerter Anlauf — bricht zeichnen() ab (Karte unsichtbar oder
+        kleiner als 2 px), wird der root in eine Warteliste genommen und
+        alle ~60 ms neu versucht (Obergrenze 40 Versuche), bis sichtbar
+        und messbar; dann zeichnet er ganz normal.
+     2) Nachlauf — nach JEDEM erfolgreichen Zeichnen wird doppelt rAF
+        gewartet und die Karten-Groesse verglichen (±1 px). Hat sich das
+        Layout danach verschoben (KaTeX rendert, Details oeffnen sich),
+        zeichnet er idempotent noch einmal, begrenzt auf 3 Nachlaeufe. */
+  const WART_MS = 60;        /* Abstand der Anlauf-Versuche */
+  const WART_MAX = 40;       /* Obergrenze der Anlauf-Versuche (~2,4 s) */
+  const NACH_MAX = 3;        /* Nachlaeufe nach Layout-Verschiebung */
+  const wartend = new Map();     /* root -> { versuche, timer } */
+  const nachlaeufe = new WeakMap();  /* root -> Zahl der Nachlaeufe */
+
+  function karteVon(root) {
+    return root.classList && root.classList.contains("station-karte")
+      ? root
+      : (root.querySelector(".station-karte") || root);
+  }
+
+  /* Sichtbar und messbar? Gibt das Karten-Rechteck oder null. */
+  function messbar(karte) {
+    if (!karte || !karte.getBoundingClientRect) return null;
+    let stil = null;
+    try { stil = window.getComputedStyle(karte); } catch (e) { stil = null; }
+    if (stil && (stil.display === "none" || stil.visibility === "hidden")) return null;
+    const r = karte.getBoundingClientRect();
+    if (!r || r.width < 2 || r.height < 2) return null;
+    return r;
+  }
+
+  /* Abbruch: root merken und spaeter noch einmal versuchen (ein laufender
+     Anlauf je root genuegt; ein neuer Aufruf von zeichnen() bleibt davon
+     unberuehrt und kann auch so erfolgreich sein). */
+  function verzoegertAnstossen(root) {
+    if (typeof window === "undefined" || typeof window.setTimeout !== "function") return false;
+    if (wartend.has(root)) return true;
+    const eintrag = { versuche: 0, timer: null };
+    wartend.set(root, eintrag);
+    const anlauf = () => {
+      eintrag.timer = null;
+      if (!root || !root.isConnected) { wartend.delete(root); return; }
+      const karte = karteVon(root);
+      const r = messbar(karte);
+      if (!r) {
+        eintrag.versuche++;
+        if (eintrag.versuche >= WART_MAX) { wartend.delete(root); return; }
+        eintrag.timer = setTimeout(anlauf, WART_MS);
+        return;
+      }
+      wartend.delete(root);
+      zeichnen(root);   /* jetzt sichtbar und messbar — ganz normal zeichnen */
+    };
+    eintrag.timer = setTimeout(anlauf, WART_MS);
+    return true;
+  }
+
+  /* Nach erfolgreichem Zeichnen: doppelt rAF warten, dann Karten-Groesse
+     gegen die beim Zeichnen gemessene vergleichen. Verschoben (Breite/
+     Hoehe um mehr als 1 px): noch einmal zeichnen (idempotent), hochstens
+     NACH_MAX Mal. Nicht verschoben: fertig. */
+  function nachlaufPruefen(root, rect) {
+    if (typeof window === "undefined" || typeof window.requestAnimationFrame !== "function") return;
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+      if (!root || !root.isConnected) return;
+      const r = messbar(karteVon(root));
+      if (!r) return;   /* inzwischen unsichtbar oder weg — nichts tun */
+      if (Math.abs(r.width - rect.width) <= 1 && Math.abs(r.height - rect.height) <= 1) return;
+      const n = nachlaeufe.get(root) || 0;
+      if (n >= NACH_MAX) return;
+      nachlaeufe.set(root, n + 1);
+      zeichnen(root, true);
+    }));
+  }
+
   function resizeEinrichten() {
     if (resizeListener || typeof window === "undefined") return;
     resizeListener = () => {
@@ -208,20 +298,23 @@ const KARTE = (() => {
     window.addEventListener("resize", resizeListener);
   }
 
-  function zeichnen(root) {
+  function zeichnen(root, fortsetzung) {
     resizeEinrichten();
     if (typeof document === "undefined" || !root || !root.querySelectorAll) return false;
-    const karte = root.classList && root.classList.contains("station-karte")
-      ? root
-      : (root.querySelector(".station-karte") || root);
+    const karte = karteVon(root);
+    /* Neuer äußerer Anstoß: Nachlauf-Budget der vorherigen Zeichnung weg */
+    if (!fortsetzung) nachlaeufe.set(root, 0);
 
     let ergebnis = false;
+    let letzteKarteRect = null;
     /* Bis zu drei Durchgänge. Die Reserve-Spans für Hinweise haben feste
        Plätze mit fester Höhe — Füllen/Leeren verschiebt das Layout nicht.
        Für den Notfall (Ersatz-Span, wenn Reserven ausgehen): verschiebt
        sich das Layout nach einem Durchgang doch, rechnet der nächste
        Durchgang mit dem neuen Layout (angehängte Spans bleiben, also
-       konvergiert das spätestens im dritten Durchgang). */
+       konvergiert das spätestens im dritten Durchgang). Zusätzlich
+       prüft nachlaufPruefen() nach doppelt rAF, ob sich das Layout
+       VERSÄTET hat (KaTeX, aufgehende Details) und stößt dann nach. */
     for (let durchlauf = 0; durchlauf < 3; durchlauf++) {
       /* idempotent: alte Pfeile weg; dynamische Hinweise nur LEEREN —
          die Reserve-Spans bleiben im Fluss (Entfernen änderte das Layout) */
@@ -231,12 +324,20 @@ const KARTE = (() => {
         el.removeAttribute("data-braucht");
       });
 
-      /* Sichtbarkeit und Maß prüfen */
+      /* Sichtbarkeit und Maß prüfen — bricht ab, wartet die Karte über
+         den verzoegerten Anlauf (R1.2: nie wieder ohne Anlauf abbrechen) */
     let stil = null;
     try { stil = window.getComputedStyle(karte); } catch (e) { stil = null; }
-    if (stil && (stil.display === "none" || stil.visibility === "hidden")) return false;
+    if (stil && (stil.display === "none" || stil.visibility === "hidden")) {
+      verzoegertAnstossen(root);
+      return false;
+    }
     const karteRect = karte.getBoundingClientRect();
-    if (!karteRect || karteRect.width < 2 || karteRect.height < 2) return false;
+    if (!karteRect || karteRect.width < 2 || karteRect.height < 2) {
+      verzoegertAnstossen(root);
+      return false;
+    }
+    letzteKarteRect = karteRect;
     if (!stil || stil.position === "static") karte.style.position = "relative";
 
     /* Kästchen messen, unsichtbare auslassen, in visuelle Zeilen gruppieren */
@@ -256,18 +357,19 @@ const KARTE = (() => {
     if (!eintraege.length) return false;
     eintraege.sort((a, b) => (a.r.top - b.r.top) || (a.r.left - b.r.left));
     const zeilen = [];
+    /* R1.2: Jedes Kästchen ist seine eigene "visuelle Zeile". Die frühere
+       8-px-Gruppierung mischte Koordinaten (m.r.top ist viewport-absolut,
+       z.obenTop karten-relativ): die Bedingung war für Kästchen derselben
+       Sichtzeile genau rootOben — bei gescrollter Karte (Lexikon nach
+       Antippen, rootOben < 0) verschmolzen dadurch ALLE Zeilen zu einer,
+       kein Fall A/B ging mehr und jede Kante wurde zum Hinweis (0/19).
+       Die Q1-/R1.2-Solle entsprechen dem Einzel-Regime; so zeichnet die
+       Karte unabhängig von der Scrollposition immer gleich. */
     eintraege.forEach((m) => {
-      const z = zeilen[zeilen.length - 1];
-      if (z && m.r.top - z.obenTop < 8) {
-        z.items.push(m);
-        z.obenTop = Math.min(z.obenTop, m.r.top - rootOben);
-        z.untenBoden = Math.max(z.untenBoden, m.r.bottom - rootOben);
-      } else {
-        zeilen.push({ obenTop: m.r.top - rootOben, untenBoden: m.r.bottom - rootOben, items: [m] });
-      }
+      zeilen.push({ obenTop: m.oben, untenBoden: m.unten, items: [m] });
     });
-    eintraege.forEach((m) => {
-      m.zeile = zeilen.findIndex((z) => z.items.includes(m));
+    eintraege.forEach((m, i) => {
+      m.zeile = i;
     });
     const kastenVonNr = new Map();
     eintraege.forEach((m) => {
@@ -749,7 +851,12 @@ const KARTE = (() => {
       }
     }
     ergebnis = pfeile > 0;
-    if (ergebnis) gerendert.add(root);
+    if (ergebnis) {
+      gerendert.add(root);
+      /* R1.2: nach dem Zeichnen prüfen, ob das Layout sich verschiebt
+         (KaTeX rendert, Details öffnen sich) — dann idempotent nachziehen */
+      nachlaufPruefen(root, letzteKarteRect);
+    }
     if (stabil) break;
     }
     return ergebnis;

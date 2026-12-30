@@ -728,7 +728,17 @@
     const w = document.createTreeWalker(el, 4 /* SHOW_TEXT */);
     const knoten = [];
     let k = w.nextNode();
-    while (k) { knoten.push(k); k = w.nextNode(); }
+    while (k) {
+      /* R1.1: Text in SVG (<text> eines Zahlenstrahls) ausnehmen — der
+         Umwandler setzt HTML-Spans hinein, die SVG nicht zeichnen kann
+         (Breite danach 0). SVG-Text bleibt ganz normaler SVG-Text. */
+      if (k.parentElement && k.parentElement.closest("svg")) {
+        k = w.nextNode();
+        continue;
+      }
+      knoten.push(k);
+      k = w.nextNode();
+    }
     for (const k2 of knoten) ersetzeTextknoten(k2);
   }
 
