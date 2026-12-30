@@ -127,7 +127,14 @@ const PRUEF = (() => {
       if ("+×·*/÷:^%()=≈≡⊕-".includes(z)) {
         if (z === ":") {
           const vor = s.slice(0, i).replace(/\s+$/, "");
-          if (!/\d$/.test(vor)) { tokens.push({ t: "x", roh: ":", a: a0, b: a0 + 1 }); i++; continue; }
+          /* „:" ist Division, wenn eine Ziffer davor steht — ABER nicht,
+             wenn diese Ziffer selbst das Ende von „= Zahl" ist: dann ist
+             das „:" ein Satzzeichen („Für x = 4: x³ = 64 …", Tester-Fund). */
+          if (!/\d$/.test(vor) || /=\s*\d+$/.test(vor)) {
+            tokens.push({ t: "x", roh: ":", a: a0, b: a0 + 1 });
+            i++;
+            continue;
+          }
         }
         tokens.push({ t: z, a: a0, b: a0 + 1 });
         i++;

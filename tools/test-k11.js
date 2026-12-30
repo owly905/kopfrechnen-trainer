@@ -247,7 +247,7 @@ const CHECKS = {
     const k = kurveAus(fr);
     if (!k) return "Frage unlesbar";
     const [A, B] = kQuadAnzNull(k.a, k.b, k.p);
-    const hint = fr.match(/Quadrate: (\d+) x-Werte, Null: (\d+)/);
+    const hint = fr.match(/Quadrate: (\d+) x-Wert(?:e)?, Null: (\d+) x-Wert(?:e)?/);
     if (hint && (+hint[1] !== A || +hint[2] !== B)) return `Hinweis falsch: Quadrate ${hint[1]}, Null ${hint[2]} statt ${A}/${B}`;
     return gleich(t, kAnzahl(k.a, k.b, k.p), "#E");
   },
@@ -310,6 +310,11 @@ function schrittePruefen(auf) {
       }
     }
     erlaubt.add(4 * k.a ** 3); erlaubt.add(27 * k.b * k.b); erlaubt.add(4 * k.a ** 3 + 27 * k.b * k.b);
+    /* 218 (Aufzählung über quadratische Reste): die x-Werte laufen
+       vollständig von 0 bis p − 1 — sie sind Aufzählungsindex, kein Ergebnis. */
+    if (p > 0 && /Quadrate: \d+/.test(auf.frage)) {
+      for (let x = 0; x < p; x++) erlaubt.add(x);
+    }
   }
   const kk = (auf.frage.match(/(?:Was ist |für |Form von |Gib )(\d+)P/) || [])[1];
   if (kk) erlaubt.add(+kk);
@@ -451,6 +456,8 @@ function regelnPruefen(regel) {
   if (!regel.k216.length) roh.push("216: keine Ordnungs-Aufgabe gefallen");
   for (const { stufe, ord } of regel.k216) {
     if (ord > 7) roh.push(`216 Stufe ${stufe}: Ordnung ${ord} — höchstens 7`);
+    const ok = stufe === 1 ? ord === 2 || ord === 5 : ord === 5 || ord === 7;
+    if (!ok) roh.push(`216 Stufe ${stufe}: Ordnung ${ord} — Stufe ${stufe} erwartet ${stufe === 1 ? "2 oder 5" : "5 oder 7"}`);
   }
   for (const { k } of regel.k217) {
     if (k >= 1000) roh.push(`217: Skalar ${k} — höchstens dreistellig`);

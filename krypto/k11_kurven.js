@@ -56,17 +56,41 @@ function punktStr(P) { return `(${P[0]}, ${P[1]})`; }
 /* Negative Zwischenergebnisse mit dem echten Minuszeichen zeigen */
 function negStr(v) { return v < 0 ? `−${-v}` : String(v); }
 
+/* SN2: Zwischenwerte zuerst mod p verkleinern („36 ≡ 2 (mod 17) → 2 × 6 = 12"
+   statt „36 × 6 = 216"), Faktoren über p/2 als negative Reste (Nr. 98),
+   Rest 0 heißt „Rest 0". */
 function mulSchritt(prefix, a, b, p, nr) {
-  const e = a * b;
-  let t = `${prefix}${a} × ${b} = ${e}`;
-  if (e >= p) t += ` = ${Math.floor(e / p)} × ${p} + ${e % p}`;
+  const am = mod(a, p), bm = mod(b, p);
+  const negA = 2 * am > p, negB = 2 * bm > p;
+  const va = negA ? am - p : am, vb = negB ? bm - p : bm;
+  const e = va * vb, m = mod(e, p);
+  /* Herkunft nur zeigen, wenn a nicht schon sein Rest ist (36 → 2) und
+     nicht schon als negativer Rest da stand („−3" bleibt „−3"). */
+  const stA = negA ? (a !== am - p ? `${a} ≡ −${p - am} (mod ${p})` : "")
+    : a !== am && a !== am - p ? `${a} ≡ ${am} (mod ${p})` : "";
+  const stB = negB ? (b !== bm - p ? `${b} ≡ −${p - bm} (mod ${p})` : "")
+    : b !== bm && b !== bm - p ? `${b} ≡ ${bm} (mod ${p})` : "";
+  const kopf = stA === stB && stA ? stA : [stA, stB].filter(Boolean).join(", ");
+  let t;
+  if (negA || negB) {
+    const fakt = `${negA ? `(−${p - am})` : am} × ${negB ? `(−${p - bm})` : bm}`;
+    t = `${prefix}${kopf ? kopf + " → " : ""}${fakt} = ${negStr(e)}` +
+      (mod(e, p) === 0 ? " ≡ 0 (mod " + p + ")" : e === m ? "" : ` ≡ ${m} (mod ${p})`);
+  } else {
+    t = `${prefix}${kopf ? kopf + " → " : ""}${am} × ${bm} = ${e}`;
+    if (e >= p) t += e % p === 0
+      ? ` = ${Math.floor(e / p)} × ${p}, Rest 0`
+      : ` = ${Math.floor(e / p)} × ${p} + ${e % p}`;
+  }
   return { text: t + ".", nr };
 }
 
 function addSchritt(prefix, a, b, p, nr) {
   const e = a + b;
   let t = `${prefix}${a} + ${b} = ${e}`;
-  if (e >= p) t += ` = ${Math.floor(e / p)} × ${p} + ${e % p}`;
+  if (e >= p) t += e % p === 0
+    ? ` = ${Math.floor(e / p)} × ${p}, Rest 0`
+    : ` = ${Math.floor(e / p)} × ${p} + ${e % p}`;
   return { text: t + ".", nr };
 }
 
@@ -102,7 +126,7 @@ function rechtsSeite(a, b, p, x) {
   if (2 * x < p) {
     const xx = x * x;
     s.push(mulSchritt("x³ = ", x, x, p));
-    s.push(mulSchritt("", xx, x, p));
+    if (xx !== x) s.push(mulSchritt("", xx, x, p));   /* bei x = 1 wäre die Zeile doppelt */
     x3m = (x * x * x) % p;
   } else {
     const k = p - x;
@@ -205,7 +229,6 @@ KRYPTO_KATS.push({
           ...rs.schritte,
         ];
         if (y > 0) schritte.push(mulSchritt("y² = ", y, y, k.p));
-        schritte.push({ text: `${y}² ≡ ${y * y % k.p} und die rechte Seite ≡ ${r} (mod ${k.p}).` });
         schritte.push(ja
           ? { text: `Antwort: Ja — beide Seiten sind ${r}.` }
           : { text: `Antwort: Nein — ${y * y % k.p} ist nicht ${r}.` });
@@ -468,37 +491,41 @@ KRYPTO_KATS.push({
       nr: 214, titel: "Double-and-Add", prio: 3,
       gen(stufe) {
         const pListe = stufe <= 1 ? P_LEICHT : stufe === 2 ? P_MITTEL : P_SCHWER;
-        /* Zahlenwahl (Tester-Fund): leicht k ≤ 4, mittel 5/6, schwer 8 —
-           12P waren zu viele Rechnungen für die Schritte. */
-        const kListe = stufe <= 1 ? [2, 3, 4] : stufe === 2 ? [5, 6] : [8];
-        /* Befund: auf manchen Kurven ist kP für jeden Punkt O — dann bleibt
-           S null und der Rückgabe-Text stürzt ab. Deshalb im Durchlauf
-           Kurve UND Skalar neu ziehen, bis ein echtes Ergebnis fällt. */
-        let k = null, P = null, S = null, kk = 0;
-        for (let i = 0; i < 200 && !S; i++) {
+        /* Zahlenwahl (SN2): die Aufgabe stellt die Verdopplungen bereit
+           (P, 2P, 4P …), gerechnet wird nur der letzte Schritt — leicht
+           2P/3P, mittel 5P/6P mit P, 2P, 4P, schwer 7P als 4P + 3P oder
+           8P als 2 × 4P (manchmal ein überflüssiger Punkt in der Aufgabe).
+           Kein Ergebnis darf auf O fallen. */
+        const kListe = stufe <= 1 ? [2, 3] : stufe === 2 ? [5, 6] : [7, 8];
+        let k = null, P = null, P2 = null, P3 = null, P4 = null, S = null, kk = 0;
+        for (let i = 0; i < 300 && !S; i++) {
           k = kurveMitPunkten(pListe);
+          if (!k) continue;
           kk = wahle(kListe);
-          /* P mit y = 0 fällt in der Kette auf O — die Schritte bräuchten
-             das Inverse von 0; deshalb nur Punkte mit y ≠ 0. */
+          /* P mit y = 0 fällt in der Kette auf O — deshalb nur y ≠ 0 */
           const mitY = k.punkte.filter((q) => q[1] !== 0);
           if (!mitY.length) continue;
-          P = wahle(mitY);
-          S = punktMal(kk, P, k.p, k.a);
-          /* Bei 5P/6P darf weder 4P = O noch x(4P) = x(Additionspartner) sein */
-          if (S && (kk === 5 || kk === 6)) {
-            const P2v = punktDopp(P, k.p, k.a);
-            const P4v = P2v && punktDopp(P2v, k.p, k.a);
-            if (!P4v) S = null;
-            else if (kk === 5 && P4v[0] === P[0]) S = null;
-            else if (kk === 6 && P4v[0] === P2v[0]) S = null;
-          }
+          const Q = wahle(mitY);
+          const Q2 = punktDopp(Q, k.p, k.a);
+          const Q3 = Q2 ? punktAdd(Q2, Q, k.p, k.a) : null;
+          const Q4 = Q2 ? punktDopp(Q2, k.p, k.a) : null;
+          let s = null;
+          if (kk === 2) s = Q2;
+          else if (kk === 3) s = Q2 ? punktAdd(Q2, Q, k.p, k.a) : null;
+          else if (kk === 5) s = Q4 && Q4[0] !== Q[0] ? punktAdd(Q4, Q, k.p, k.a) : null;
+          else if (kk === 6) s = Q4 && Q4[0] !== Q2[0] ? punktAdd(Q4, Q2, k.p, k.a) : null;
+          else if (kk === 7) s = Q3 && Q4 && Q4[0] !== Q3[0] ? punktAdd(Q4, Q3, k.p, k.a) : null;
+          else if (kk === 8) s = Q4 && Q4[1] !== 0 ? punktDopp(Q4, k.p, k.a) : null;
+          if (s) { P = Q; P2 = Q2; P3 = Q3; P4 = Q4; S = s; }
         }
         if (!S) return null;
         /* --- Schritte: die Double-and-Add-Kette, eine Zeile je Wert in der
            Reihenfolge Zähler, Nenner, Inverses, λ, x, y; jede Multiplikation
            steht mit Zwischenwert in der Zeile. 16 Zeilen reichen für 8P. --- */
         const p = k.p, a = k.a;
-        const abzug = (e) => e >= p ? ` = ${Math.floor(e / p)} × ${p} + ${e % p}` : "";
+        const abzug = (e) => e >= p ? (e % p === 0
+          ? ` = ${Math.floor(e / p)} × ${p}, Rest 0`
+          : ` = ${Math.floor(e / p)} × ${p} + ${e % p}`) : "";
         const vz = (v) => v < 0 ? `−${-v}` : `${v}`;
         const invZu = (d) => { if (!d) return 0; let m = 1; while (d * m % p !== 1) m++; return m; };
         /* Zähler 3x² + a (große x zuerst über den negativen Rest verkleinern) */
@@ -523,7 +550,9 @@ KRYPTO_KATS.push({
         const lamZeile = (z, m) => `λ = ${z} × ${m} = ${z * m}${abzug(z * m)} → ${mod(z * m, p)}.`;
         const xZeile = (l, x1, x2, x3) => {
           const lSq = 2 * l > p
-            ? `${l} ≡ −${p - l} (mod ${p}), ${(p - l) * (p - l)}${abzug((p - l) * (p - l))} → ${l * l % p}`
+            ? (p - l === 1
+              ? `${l} ≡ −1 (mod ${p}), 1 × 1 = 1 → 1`
+              : `${l} ≡ −${p - l} (mod ${p}), ${(p - l) * (p - l)}${abzug((p - l) * (p - l))} → ${l * l % p}`)
             : `${l} × ${l} = ${l * l}${abzug(l * l)} → ${l * l % p}`;
           const tx = l * l % p - x1 - x2;
           return `x₃: ${lSq}; ${l * l % p} − ${x1} − ${x2} = ${vz(tx)}${tx < 0 ? ` ≡ ${x3} (mod ${p})` : ""} → x₃ = ${x3}.`;
@@ -560,26 +589,45 @@ KRYPTO_KATS.push({
           ];
         };
         const zerl = {
-          2: "2 = 10₂ → 2P: einmal verdoppeln.",
-          3: "3 = 11₂ = 2 + 1 → 3P = 2P + P: erst verdoppeln, dann P addieren.",
-          4: "4 = 100₂ → 4P = 2(2P): zweimal verdoppeln.",
-          5: "5 = 101₂ = 4 + 1 → 5P = 4P + P: zweimal verdoppeln, dann P addieren.",
-          6: "6 = 110₂ = 4 + 2 → 6P = 4P + 2P: zweimal verdoppeln, dann 2P addieren.",
-          8: "8 = 1000₂ → 8P = 2(2(2P)): dreimal verdoppeln.",
+          2: "2P = P + P: einmal verdoppeln (Nr. 211).",
+          3: "3P = 2P + P: 2P steht, P addieren (Nr. 210).",
+          5: "5P = 4P + P: 4P steht, P addieren (Nr. 210).",
+          6: "6P = 4P + 2P: 4P steht, 2P addieren (Nr. 210).",
+          7: "7P = 4P + 3P: 4P steht, 3P addieren (Nr. 210).",
+          8: "8P = 2 × 4P: 4P steht, einmal verdoppeln (Nr. 211).",
         }[kk];
-        const P2 = punktDopp(P, p, a), P4 = kk >= 4 ? punktDopp(P2, p, a) : null;
+        const wegZerl = {
+          2: "P + P", 3: "2P + P", 5: "4P + P",
+          6: "4P + 2P", 7: "4P + 3P", 8: "2 × 4P",
+        }[kk];
         let schritte = [{ text: zerl }];
         if (kk === 2) schritte = schritte.concat(verdBlock(P, "2P", true));
-        if (kk === 3) schritte = schritte.concat(verdBlock(P, "2P", false), addBlock(P2, P, "3P", true));
-        if (kk === 4) schritte = schritte.concat(verdBlock(P, "2P", false), verdBlock(P2, "4P", true));
-        if (kk === 5) schritte = schritte.concat(verdBlock(P, "2P", false), verdBlock(P2, "4P", false), addBlock(P4, P, "5P", true));
-        if (kk === 6) schritte = schritte.concat(verdBlock(P, "2P", false), verdBlock(P2, "4P", false), addBlock(P4, P2, "6P", true));
-        if (kk === 8) schritte = schritte.concat(verdBlock(P, "2P", false), verdBlock(P2, "4P", false), verdBlock(P4, "8P", true));
+        if (kk === 3) schritte = schritte.concat(addBlock(P2, P, "3P", true));
+        if (kk === 5) schritte = schritte.concat(addBlock(P4, P, "5P", true));
+        if (kk === 6) schritte = schritte.concat(addBlock(P4, P2, "6P", true));
+        if (kk === 7) schritte = schritte.concat(addBlock(P4, P3, "7P", true));
+        if (kk === 8) schritte = schritte.concat(verdBlock(P4, "8P", true));
+        /* Die Aufgabe nennt die bereitgestellten Vielfachen (SN2): die
+           Verdopplungskette steht, gefragt ist nur der letzte Schritt. */
+        let teile;
+        if (kk === 2) teile = [`P = ${punktStr(P)}`];
+        else if (kk === 3) teile = [`P = ${punktStr(P)}`, `2P = ${punktStr(P2)}`];
+        else if (kk === 5 || kk === 6) teile = [`P = ${punktStr(P)}`, `2P = ${punktStr(P2)}`, `4P = ${punktStr(P4)}`];
+        else if (kk === 7) teile = [`P = ${punktStr(P)}`, `2P = ${punktStr(P2)}`, `3P = ${punktStr(P3)}`, `4P = ${punktStr(P4)}`];
+        else {
+          /* 8P: P und 4P stehen da; manchmal zusätzlich 2P (überflüssig) */
+          const extra = wahle(["", "", "", "2P"]);
+          teile = [`P = ${punktStr(P)}`];
+          if (extra === "2P") teile.push(`2P = ${punktStr(P2)}`);
+          teile.push(`4P = ${punktStr(P4)}`);
+        }
+        const frageKern = kk === 2 ? "Was ist 2P (Double-and-Add)?"
+          : `Was ist ${kk}P = ${wegZerl} (Double-and-Add)?`;
         return {
-          frage: `P = ${punktStr(P)} auf ${kurvenText(k)}. Was ist ${kk}P (Double-and-Add)?`,
+          frage: `${teile.join(", ")} auf ${kurvenText(k)}. ${frageKern}`,
           antwort: S,
           format: "paar",
-          weg: `${kk} = ${kk.toString(2)}₂ → Kette der Verdopplungen, Einsen addieren → ${punktStr(S)}`,
+          weg: `${kk}P = ${wegZerl} → ${punktStr(S)}`,
           schritte,
           html: `<p>kP wie modulare Exponentiation: P, 2P, 4P, 8P … bereitstellen (Verdopplungen) und die Einsen der Binärform von k addieren.</p>
             <p><b>Beispiel:</b> 13P = 8P + 4P + P: auf der Referenzkurve ist 13·(5, 1) = (16, 4) — 3 Verdopplungen, 2 Additionen.</p>
@@ -630,58 +678,74 @@ KRYPTO_KATS.push({
     {
       nr: 216, titel: "Punktordnung bestimmen", prio: 3,
       gen(stufe) {
-        /* Zahlenwahl (Tester-Fund): Ordnung höchstens 7, Moduln nur aus
-           5/7/11/13/17 — die alte Liste mit 19 ist gestrichen. */
-        const maxOrd = stufe <= 1 ? 5 : stufe === 2 ? 6 : 7;
+        /* Zahlenwahl (SN2): die Aufgabe listet die ersten Vielfachen bis zur
+           x-Kollision — Ordnung 5 (Kollision 2P/3P), 7 (3P/4P) oder 2
+           (P mit y = 0). Kein langes Rechnen, nur die Kollision lesen. */
         const pListe = stufe <= 1 ? [5, 7] : stufe === 2 ? [11, 13] : [17];
+        const ordWunsch = stufe <= 1 ? [2, 5] : stufe === 2 ? [5, 7] : [7, 5];
         for (let versuch = 0; versuch < 300; versuch++) {
           const k = kurveMitPunkten(pListe, 4);
           if (!k) continue;
-          const klein = [];
+          const ord = wahle(ordWunsch);
+          if (ord === 2) {
+            const yNull = k.punkte.find((q) => q[1] === 0);
+            if (!yNull) continue;
+            return {
+              frage: `P = ${punktStr(yNull)} auf ${kurvenText(k)}. Kleinstes k > 0 mit kP = O?`,
+              antwort: 2,
+              format: "int",
+              weg: `P hat y = 0 → 2P = O → Ordnung 2`,
+              schritte: [
+                { text: `P hat y = 0 — die Gerade von P + P ist senkrecht → O (Nr. 213).` },
+                { text: `P + P = O → kleinstes k > 0 ist 2; Ergebnis: 2` },
+              ],
+              html: `<p>Die ersten Vielfachen zeigen die x-Kollision: gleicher x-Wert, gespiegeltes y heißt negatives Vielfaches (Nr. 209).</p>
+                <p><b>Beispiel:</b> 3P = −2P → 3P + 2P = 5P = O → Ordnung 5.</p>
+                <p><b>Sonderfall:</b> Punkte mit y = 0 haben Ordnung 2; die Ordnung teilt die Gruppenordnung (Satz von Lagrange).</p>`,
+            };
+          }
+          const qualifiziert = [];
           for (const P of k.punkte) {
-            const o = punktOrdnung(P, k.p, k.a);
-            if (o >= 2 && o <= maxOrd) klein.push([P, o]);
+            if (P[1] === 0) continue;
+            if (punktOrdnung(P, k.p, k.a) === ord) qualifiziert.push(P);
           }
-          if (!klein.length) continue;
-          const [P, ord] = wahle(klein);
-          /* Schritte: die Kette der Vielfachen bis O, eine Zeile je
-             Vielfaches mit λ. Der Weg bleibt kurz, weil die Ordnung klein
-             ist und die Punktzahl der Kurve teilt (Lagrange). */
-          const p = k.p, a = k.a;
-          const kette = [];
-          const schritte = [
-            { text: `Warum der Weg kurz ist: die Ordnung teilt die Punktzahl der Kurve — ich hänge P immer wieder an, bis O fällt.` },
-          ];
-          let R = P;
-          for (let i = 2; i <= ord; i++) {
-            const V = punktAdd(R, P, p, a);
-            if (i === 2) {
-              const lam = mod((3 * P[0] * P[0] + a) * inversMod(2 * P[1], p), p);
-              schritte.push({ text: ord === 2
-                ? `2P: P + P — P hat y = 0, die Gerade ist senkrecht → O (Nr. 213).`
-                : `2P (Nr. 211, Verdopplung): λ = ${lam} → (${V[0]}, ${V[1]}).` });
-              kette.push(`2P = ${V ? punktStr(V) : "O"}`);
-            } else if (i === ord) {
-              schritte.push({ text: `${ord}P: ${ord - 1}P + P — ${ord - 1}P = (${R[0]}, ${mod(-P[1], p)}) ist −P (Nr. 209), die Gerade ist senkrecht → O (Nr. 213).` });
-              kette.push(`${ord}P = O`);
-            } else {
-              const lam = mod((P[1] - R[1]) * inversMod(P[0] - R[0], p), p);
-              schritte.push({ text: `${i}P = ${i - 1}P + P (Nr. 210): λ = ${lam} → (${V[0]}, ${V[1]}).` });
-              kette.push(`${i}P = ${punktStr(V)}`);
-            }
-            R = V;
+          if (!qualifiziert.length) continue;
+          const P = wahle(qualifiziert);
+          const P2 = punktDopp(P, k.p, k.a);
+          const P3 = P2 ? punktAdd(P2, P, k.p, k.a) : null;
+          const P4 = P3 ? punktAdd(P3, P, k.p, k.a) : null;
+          if (ord === 5 && P3) {
+            return {
+              frage: `P = ${punktStr(P)}, 2P = ${punktStr(P2)}, 3P = ${punktStr(P3)} auf ${kurvenText(k)}. Kleinstes k > 0 mit kP = O?`,
+              antwort: 5,
+              format: "int",
+              weg: `2P = ${punktStr(P2)}, 3P = ${punktStr(P3)} → 3P = −2P → 5P = O → Ordnung 5`,
+              schritte: [
+                { text: `2P = ${punktStr(P2)} und 3P = ${punktStr(P3)} — gleicher x-Wert; ${P2[1]} + ${P3[1]} = ${k.p} → 3P = −2P (Nr. 209).` },
+                { text: `3P + 2P = −2P + 2P = O → 5P = O; die Ordnung teilt 5.` },
+                { text: `P ist nicht O → kleinstes k > 0 ist 5; Ergebnis: 5` },
+              ],
+              html: `<p>Die ersten Vielfachen zeigen die x-Kollision: gleicher x-Wert, gespiegeltes y heißt negatives Vielfaches (Nr. 209).</p>
+                <p><b>Beispiel:</b> 3P = −2P → 3P + 2P = 5P = O → Ordnung 5.</p>
+                <p><b>Sonderfall:</b> Punkte mit y = 0 haben Ordnung 2; die Ordnung teilt die Gruppenordnung (Satz von Lagrange).</p>`,
+            };
           }
-          schritte.push({ text: `Ergebnis: ${ord}` });
-          return {
-            frage: `P = ${punktStr(P)} auf ${kurvenText(k)}. Kleinstes k > 0 mit kP = O?`,
-            antwort: ord,
-            format: "int",
-            weg: `${kette.join(", ")} → Ordnung ${ord}`,
-            schritte,
-            html: `<p>Multipizieren, bis O fällt: P, 2P, 3P … — das kleinste k mit kP = O ist die Punktordnung.</p>
-              <p><b>Beispiel:</b> P = (5, 1) auf der Referenzkurve: erst 19P = O → Ordnung 19 (die Kurve hat genau 19 Punkte, alle Vielfachen von P).</p>
-              <p><b>Sonderfall:</b> Punkte mit y = 0 haben immer Ordnung 2; die Ordnung teilt die Gruppenordnung (Satz von Lagrange).</p>`,
-          };
+          if (ord === 7 && P4) {
+            return {
+              frage: `P = ${punktStr(P)}, 2P = ${punktStr(P2)}, 3P = ${punktStr(P3)}, 4P = ${punktStr(P4)} auf ${kurvenText(k)}. Kleinstes k > 0 mit kP = O?`,
+              antwort: 7,
+              format: "int",
+              weg: `3P = ${punktStr(P3)}, 4P = ${punktStr(P4)} → 4P = −3P → 7P = O → Ordnung 7`,
+              schritte: [
+                { text: `3P = ${punktStr(P3)} und 4P = ${punktStr(P4)} — gleicher x-Wert; ${P3[1]} + ${P4[1]} = ${k.p} → 4P = −3P (Nr. 209).` },
+                { text: `3P + 4P = −3P + 3P = O → 7P = O; die Ordnung teilt 7.` },
+                { text: `P ist nicht O → kleinstes k > 0 ist 7; Ergebnis: 7` },
+              ],
+              html: `<p>Die ersten Vielfachen zeigen die x-Kollision: gleicher x-Wert, gespiegeltes y heißt negatives Vielfaches (Nr. 209).</p>
+                <p><b>Beispiel:</b> 3P = −2P → 3P + 2P = 5P = O → Ordnung 5.</p>
+                <p><b>Sonderfall:</b> Punkte mit y = 0 haben Ordnung 2; die Ordnung teilt die Gruppenordnung (Satz von Lagrange).</p>`,
+            };
+          }
         }
         return null;
       },
@@ -746,34 +810,42 @@ KRYPTO_KATS.push({
         const teileQ = [];
         for (let y = 1; 2 * y < p; y++) teileQ.push(`${y}² = ${y * y}${y * y >= p ? ` ≡ ${y * y % p}` : ""}`);
         const qs = [...qr].filter((v) => v !== 0).sort((u, v) => u - v);
-        const xZeile = ({ x, art }) => {
-          let t = `x = ${x}; dann `;
-          if (2 * x < p) {
+        /* SN2: je x höchstens 2 Schritte — Rechnung („Für x = 4: …") und
+           Urteil getrennt; der reduzierte Wert steht am Ende der Rechnung,
+           kein „→ Wert. → Wert"-Wiederholen; Rest 0 heißt „Rest 0". */
+        const abzugStr = (e, q) => e >= q ? (e % q === 0
+          ? ` = ${Math.floor(e / q)} × ${q}, Rest 0`
+          : ` = ${Math.floor(e / q)} × ${q} + ${e % q}`) : "";
+        const xSchritte = ({ x, art, r }) => {
+          const liste = [];
+          if (x === 0) {
+            liste.push({ text: `Für x = ${x}: x³ = 0 und ${k.a}·x = 0, also y² ≡ ${k.b} (mod ${p}).` });
+          } else if (2 * x < p) {
             const x3 = x * x * x, x3m = x3 % p, ax = k.a * x, axm = ax % p;
             const s1 = x3m + axm, s1m = s1 % p, s2 = s1m + k.b, s2m = s2 % p;
-            t += `x³ = ${x3}${x3 >= p ? ` = ${Math.floor(x3 / p)} × ${p} + ${x3m}` : ""}; ` +
-              `${k.a} × ${x} = ${ax}${ax >= p ? ` = ${Math.floor(ax / p)} × ${p} + ${axm}` : ""}; ` +
-              `${x3m} + ${axm} = ${s1}${s1 >= p ? ` = ${Math.floor(s1 / p)} × ${p} + ${s1m}` : ""}; ` +
-              `${s1m} + ${k.b} = ${s2}${s2 >= p ? ` = ${Math.floor(s2 / p)} × ${p} + ${s2m}` : ""} → ${s2m} — `;
+            liste.push({ text: `Für x = ${x}: x³ = ${x3}${abzugStr(x3, p)}; ` +
+              `${k.a} × ${x} = ${ax}${abzugStr(ax, p)}; ${x3m} + ${axm} = ${s1}${abzugStr(s1, p)}; ` +
+              `${s1m} + ${k.b} = ${s2}${abzugStr(s2, p)}.` });
           } else {
             const kx = p - x, k3 = kx * kx * kx, x3m = mod(-k3, p), ax = k.a * kx, axm = mod(-ax, p);
             const s1 = x3m + axm, s1m = s1 % p, s2 = s1m + k.b, s2m = s2 % p;
-            t += `${x} ≡ −${kx} (mod ${p}), x³ ≡ −${k3} ≡ ${x3m} (mod ${p}); ` +
-              `${k.a} × ${kx} = ${ax}${ax >= p ? ` = ${Math.floor(ax / p)} × ${p} + ${ax % p}` : ""} → −${ax % p} ≡ ${axm} (mod ${p}); ` +
-              `${x3m} + ${axm} = ${s1}${s1 >= p ? ` = ${Math.floor(s1 / p)} × ${p} + ${s1m}` : ""}; ` +
-              `${s1m} + ${k.b} = ${s2}${s2 >= p ? ` = ${Math.floor(s2 / p)} × ${p} + ${s2m}` : ""} → ${s2m} — `;
+            liste.push({ text: `Für x = ${x}: ${x} ≡ −${kx} (mod ${p}), x³ ≡ −${k3} ≡ ${x3m} (mod ${p}); ` +
+              `${k.a} × ${kx} = ${ax}${abzugStr(ax, p)} → −${ax % p} ≡ ${axm} (mod ${p}); ` +
+              `${x3m} + ${axm} = ${s1}${abzugStr(s1, p)}; ${s1m} + ${k.b} = ${s2}${abzugStr(s2, p)}.` });
           }
-          return t + (art === "null" ? "die 0 gibt genau 1 Punkt" :
-            art === "quad" ? "Quadrat → 2 Punkte" : "kein Quadrat → 0 Punkte") + ".";
+          liste.push({ text: art === "null" ? `Die rechte Seite ist 0 — genau 1 Punkt (y = 0).`
+            : art === "quad" ? `${r} ist ein Quadrat — 2 Punkte (±y).`
+            : `${r} ist kein Quadrat — 0 Punkte.` });
+          return liste;
         };
         const schritte = [
           { text: `${teileQ.join(", ")} — das sind die Quadrate mod ${p}; dazu die 0.` },
-          ...jeX.map((e) => ({ text: xZeile(e) })),
+          ...jeX.flatMap((e) => xSchritte(e)),
           { text: `Quadrate: ${A} ${A === 1 ? "x-Wert" : "x-Werte"} → 2 × ${A} = ${2 * A} Punkte; Null: ${B} ${B === 1 ? "x-Wert" : "x-Werte"} → ${B} ${B === 1 ? "Punkt" : "Punkte"}; dazu O: ${2 * A} + ${B} + 1 = ${anz}; Ergebnis: ${anz}` },
         ];
         return {
           frage: mitHinweis
-            ? `Kurve ${kurvenText(k)}: Quadrate: ${A} x-Werte, Null: ${B} x-Werte. Wie viele Punkte hat die Kurve (inklusive O)?`
+            ? `Kurve ${kurvenText(k)}: Quadrate: ${A} ${A === 1 ? "x-Wert" : "x-Werte"}, Null: ${B} ${B === 1 ? "x-Wert" : "x-Werte"}. Wie viele Punkte hat die Kurve (inklusive O)?`
             : `Kurve ${kurvenText(k)}: wie viele Punkte hat die Kurve (inklusive O)?`,
           antwort: anz,
           format: "int",
@@ -835,34 +907,36 @@ KRYPTO_KATS.push({
         const teile = nafTeile(k);
         /* Schritte: der NAF-Lauf von rechts — ungerade Stelle mod 4 prüfen,
            Borrow sauber mit −Zeichen, geradzahlige Stellen nur halbieren. */
+        /* SN2: jeder Schritt nennt seinen Stellenwert */
         const schritte = [];
         let z = k, i = 0;
         while (z > 0) {
           if ((z & (z - 1)) === 0) {
-            schritte.push({ text: `${z} ist Zweierpotenz (${z} = 2^${Math.round(Math.log2(z))}) → Term +${z * 2 ** i} — fertig.` });
+            schritte.push({ text: `${z} ist Zweierpotenz → Term +${z * 2 ** i} an Stellenwert ${z * 2 ** i} — fertig.` });
             break;
           }
           if (z & 1) {
             if (z % 4 === 3) {
-              schritte.push({ text: `${z} ≡ 3 (mod 4) → Term −${2 ** i}; ${z} + 1 = ${z + 1} geht nach links und halbiert: ${(z + 1) / 2}.` });
+              schritte.push({ text: `Stellenwert ${2 ** i}; ${z} ≡ 3 (mod 4) → Term −${2 ** i}; ${z} + 1 = ${z + 1} geht nach links und halbiert: ${(z + 1) / 2}.` });
               z = (z + 1) >> 1;
             } else {
-              schritte.push({ text: `${z} ≡ 1 (mod 4) → Term +${2 ** i}; übrig ${z - 1}, das ist gerade → halbiert: ${(z - 1) / 2}.` });
+              schritte.push({ text: `Stellenwert ${2 ** i}; ${z} ≡ 1 (mod 4) → Term +${2 ** i}; übrig ${z - 1}, das ist gerade → halbiert: ${(z - 1) / 2}.` });
               z = (z - 1) >> 1;
             }
             i++;
           } else {
-            schritte.push({ text: `${z} = 2 × ${z / 2} → halbieren.` });
+            schritte.push({ text: `Stellenwert ${2 ** i}; ${z} = 2 × ${z / 2} → halbieren, dort steht 0.` });
             z >>= 1;
             i++;
           }
         }
-        schritte.push({ text: `${k} = ${nafText(k)} → ${teile.length} Terme; Ergebnis: ${teile.length}` });
+        const termWort = teile.length === 1 ? "Term" : "Terme";
+        schritte.push({ text: `${k} = ${nafText(k)} → ${teile.length} ${termWort}; Ergebnis: ${teile.length}` });
         return {
           frage: `Signed-Digit-Form von ${k} (kürzeste Summe aus ± Zweierpotenzen): wie viele Terme ≠ 0?`,
           antwort: teile.length,
           format: "int",
-          weg: `${k} = ${nafText(k)} → ${teile.length} Terme (statt ${hammingGewicht(k)} in reiner Binärform)`,
+          weg: `${k} = ${nafText(k)} → ${teile.length} ${termWort} (statt ${hammingGewicht(k)} in reiner Binärform)`,
           schritte,
           html: `<p>NAF (Non-Adjacent Form): ist der Rest bei der Division durch 4 gleich 3, kommt der Minus-Term — 3 = 4 − 1, 7 = 8 − 1, 15 = 16 − 1. Minimalzahl an ±-Termen, eindeutig.</p>
             <p><b>Beispiel:</b> 15 = 16 − 1: 2 Terme statt 4 (1111₂). 15P = 16P − P mit einer einzigen Subtraktion.</p>
