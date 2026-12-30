@@ -398,7 +398,11 @@ function zeigeAufgabe() {
      normalen Text — die Länge wird VOR der Formel-Konvertierung gemessen. */
   const frageText = String(a.frage);
   aufg.className = frageText.length > 36 ? "aufgabe lang" : "aufgabe";
+  aufg.style.fontSize = "";   /* M1.4: Stufe der Voraufgabe nicht erben */
   aufg.innerHTML = formelHtml(frageText);
+  /* M1.4: erst NACH der Anzeige messen (KaTeX braucht den DOM-Knoten);
+     rAF verschiebt die Messung hinter den ersten Layout-Durchlauf. */
+  requestAnimationFrame(frageSchriftPassen);
 
   byId("antwortAnzeige").textContent = "–";
   const fb = byId("feedback");
@@ -413,6 +417,34 @@ function zeigeAufgabe() {
 }
 
 /* ---------- Tastenfeld (kontextabhängig) ---------- */
+
+/* M1.4: Zu breite Fragen (lange Bitketten/Binstrings, z. B. Techniken
+   127/139/173/174) stufenweise verkleinern. Gemessen wird über die
+   SICHTBARE KaTeX-Ausgabe (.katex-html .base): Die MathML-Ausgabe liegt
+   verdeckt im DOM und macht scrollWidth unzuverlässig. Mindestschrift
+   16 px — darunter nichts verkleinern. */
+const FRAGE_MIN_PX = 16;
+
+function frageSchriftPassen() {
+  const aufg = byId("aufgabe");
+  if (!aufg.querySelector(".katex-html .base")) return;   /* Formeln aus? */
+  const stil = getComputedStyle(aufg);
+  const verfuegbar = aufg.clientWidth -
+    (parseFloat(stil.paddingLeft) || 0) - (parseFloat(stil.paddingRight) || 0);
+  if (!Number.isFinite(verfuegbar) || verfuegbar <= 0) return;
+  for (let i = 0; i < 8; i++) {   /* Begrenzung statt Endlosschleife */
+    let breiteste = 0;
+    for (const b of aufg.querySelectorAll(".katex-html .base")) {
+      const w = b.getBoundingClientRect().width;
+      if (w > breiteste) breiteste = w;
+    }
+    if (breiteste <= verfuegbar) return;
+    const jetzt = parseFloat(getComputedStyle(aufg).fontSize) || FRAGE_MIN_PX;
+    const neu = Math.max(FRAGE_MIN_PX, Math.floor(jetzt * 0.8));
+    if (neu >= jetzt) { aufg.style.fontSize = FRAGE_MIN_PX + "px"; return; }
+    aufg.style.fontSize = neu + "px";
+  }
+}
 
 const LAYOUTS = {
   int:      ["7", "8", "9", "4", "5", "6", "1", "2", "3", "⌫", "0", "−"],
