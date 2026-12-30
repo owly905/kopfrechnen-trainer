@@ -12,14 +12,29 @@ KRYPTO_KATS.push({
         const m = stufe <= 1 ? ri(3, 9) : stufe === 2 ? ri(8, 19) : ri(12, 29);
         const n = ri(m + 1, stufe <= 2 ? 199 : 999);
         const q = Math.floor(n / m);
+        /* NACHT: Vielfache in Stücken — q teilen in Zehnerblock q1 und
+           Rest q2, je Stück ein Mal-Schritt mit Restabzug. */
+        const q1 = Math.floor(q / 10) * 10;
+        const q2 = q - q1;
+        const schritte = [];
+        if (q1 > 0) {
+          schritte.push({ text: `${m} × ${q1} = ${m * q1}, ${n} − ${m * q1} = ${n - m * q1}.`, nr: 96 });
+          if (q2 > 0) {
+            schritte.push({ text: `${m} × ${q2} = ${m * q2}, ${n - m * q1} − ${m * q2} = ${n % m}.` });
+          }
+        } else {
+          schritte.push({ text: `${m} × ${q2} = ${m * q2}, ${n} − ${m * q2} = ${n % m}.`, nr: 96 });
+        }
+        schritte.push({ text: `Ergebnis: ${n % m}` });
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `${n} mod ${m}`,
           antwort: n % m,
           format: "int",
-          weg: `${m} × ${q} = ${m * q}, Rest ${n - m * q}`,
-          html: `<p>Das größte Vielfache von ${m} unter ${n} ist ${m * q} (= ${m}·${q}).
-            Der Rest: ${n} − ${m * q} = ${n % m}.</p>
+          weg,
+          html: `<p>${weg}</p>
             <p><b>Sonderfall:</b> Der Rest ist immer zwischen 0 und ${m - 1} — schnelle Plausibilitätskontrolle.</p>`,
+          schritte,
         };
       },
       html: `<p>n mod m = n minus größtes Vielfaches von m, das noch reinpasst.</p>
@@ -33,14 +48,21 @@ KRYPTO_KATS.push({
         const q = ri(3, stufe <= 2 ? 9 : 19);
         const r = ri(1, m - 1);
         const n = m * q + r;
+        /* NACHT: nächstes Vielfaches suchen, dann Rest abziehen. */
+        const schritte = [
+          { text: `Nächstes Vielfaches unter ${n} — ${m} × ${q} = ${m * q}.`, nr: 97 },
+          { text: `${n} − ${m * q} = ${r}.` },
+          { text: `Ergebnis: ${r}` },
+        ];
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `${n} mod ${m}`,
           antwort: r,
           format: "int",
-          weg: `Nächstes Vielfaches unter ${n}: ${m} × ${q} = ${m * q} → ${n} − ${m * q} = ${r}`,
-          html: `<p>Suche das Vielfache von ${m} knapp unter ${n}: ${m}·${q} = ${m * q}.
-            ${n} − ${m * q} = ${r}.</p>
+          weg,
+          html: `<p>${weg}</p>
             <p><b>Sonderfall:</b> Vielfache von 13, 17, 19 auswendig hochzählen zahlt sich in der Krypto aus (Restklassen, CRT).</p>`,
+          schritte,
         };
       },
       html: `<p>Vom nächsten Vielfachen aus denken: n = Vielfaches + Rest.</p>
@@ -53,15 +75,23 @@ KRYPTO_KATS.push({
         const m = stufe <= 1 ? ri(5, 9) : stufe === 2 ? ri(10, 19) : ri(17, 31);
         const a = -ri(2, stufe <= 2 ? 25 : 60);
         const k = Math.ceil(-a / m);
+        /* NACHT: k Vielfache von m dazuzählen — als Mal-Schritt plus
+           Subtraktion des Betrags, alle Werte positiv. */
+        const schritte = [
+          { text: `Vielfache von ${m} addieren, bis die Zahl positiv ist.`, nr: 98 },
+          { text: `${m} × ${k} = ${k * m}, ${k * m} − ${-a} = ${a + k * m}.` },
+          { text: `Ergebnis: ${mod(a, m)}` },
+        ];
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `−${-a} mod ${m}`,
           antwort: mod(a, m),
           format: "int",
-          weg: `−${-a} + ${k} × ${m} = ${a + k * m} → ${mod(a, m)}`,
-          html: `<p>Addiere Vielfache von ${m}, bis du im positiven Bereich bist:
-            −${-a} + ${k}·${m} = ${a + k * m}. Ergebnis: ${mod(a, m)}.</p>
+          weg,
+          html: `<p>${weg}</p>
             <p><b>Sonderfall:</b> In der Krypto häufig bei Subtraktionen und Steigungen (EC, Technik 212) —
             der Repräsentant ist immer 0 … ${m - 1}.</p>`,
+          schritte,
         };
       },
       html: `<p>Negative Zahl modulo m: Vielfaches von m addieren, bis der Wert positiv ist.</p>
@@ -74,14 +104,23 @@ KRYPTO_KATS.push({
         const p = wahle(stufe <= 1 ? [11, 13, 17] : stufe <= 2 ? [19, 23, 29] : [31, 37, 41, 47]);
         const d = ri(1, Math.floor(p / 2) - 1);
         const a = p - d;
+        /* NACHT: Abstand zum Modul nennen, eine Subtraktion — der
+           negative Repräsentant ist genau dieser Abstand. */
+        const schritte = [
+          { text: `${a} liegt nur ${d} unter ${p}.`, nr: 99 },
+          { text: `${p} − ${d} = ${a}.` },
+          { text: `Ergebnis: -${d}` },
+        ];
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `${a} als negativer Repräsentant mod ${p}`,
           antwort: -d,
           format: "int",
-          weg: `${a} = ${p} − ${d} ≡ −${d} (mod ${p})`,
-          html: `<p>${a} liegt nur ${d} unter ${p}: ${a} = ${p} − ${d}, also ≡ −${d} mod ${p}.
-            Mit der Taste „−“ eintippen.</p>
-            <p><b>Sonderfall:</b> Rechnen mit ±1, ±2 macht Produkte winzig: 16 × 15 mod 17 = (−1)(−2) = 2.</p>`,
+          weg,
+          html: `<p>${weg}</p>
+            <p>Mit der Taste „−“ eintippen.</p>
+            <p><b>Sonderfall:</b> Rechnen mit ±1, ±2 macht Produkte winzig: 16 × 15 mod 17 ist (−1)(−2) ist 2.</p>`,
+          schritte,
         };
       },
       html: `<p>Zahl knapp unter dem Modul als negative Zahl schreiben — Beträge werden kleiner.</p>
@@ -94,13 +133,21 @@ KRYPTO_KATS.push({
         const m = stufe <= 1 ? ri(7, 12) : stufe === 2 ? ri(13, 19) : ri(20, 31);
         const a = ri(1, m - 1), b = ri(1, m - 1);
         const s = a + b, r = s % m;
+        /* NACHT: addieren (s ≤ 2m − 2), dann höchstens einmal m abziehen. */
+        const schritte = [
+          { text: `${a} + ${b} = ${s}.`, nr: 100 },
+          s >= m ? { text: `${s} − ${m} = ${r}.` } : { text: `Unter ${m} — fertig.` },
+          { text: `Ergebnis: ${r}` },
+        ];
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `(${a} + ${b}) mod ${m}`,
           antwort: r,
           format: "int",
-          weg: s < m ? `${a} + ${b} = ${s} (unter ${m}, kein Übertrag)` : `${a} + ${b} = ${s}; ${s} − ${m} = ${r}`,
-          html: `<p>${a} + ${b} = ${s}. ${s < m ? `Unter ${m} — fertig.` : `Über ${m}: ${s} − ${m} = ${r}.`}</p>
+          weg,
+          html: `<p>${weg}</p>
             <p><b>Sonderfall:</b> Im Ring mod ${m} „wrappt“ die Addition — wie die Uhr von 23 auf 0 springt.</p>`,
+          schritte,
         };
       },
       html: `<p>Addieren, dann einmal (oder öfter) den Modul abziehen.</p>
@@ -114,13 +161,32 @@ KRYPTO_KATS.push({
         let a = ri(0, m - 1), b = ri(0, m - 1);
         if (a === b) b = (b + 1) % m;
         const d = a - b, r = mod(d, m);
+        /* NACHT: Differenz in positiver Richtung rechnen; fällt sie
+           negativ aus, einmal m abziehen statt addieren. */
+        const schritte = d >= 0
+          ? [
+              b === 0
+                ? { text: `Nichts abziehen — ${a} bleibt.`, nr: 101 }
+                : { text: `${a} − ${b} = ${d}.`, nr: 101 },
+              { text: `Im Bereich 0 bis ${m - 1} — fertig.` },
+              { text: `Ergebnis: ${d}` },
+            ]
+          : [
+              a === 0
+                ? { text: `Nichts abzuziehen — ${b} bleibt, die Differenz fällt negativ aus.`, nr: 101 }
+                : { text: `${b} − ${a} = ${-d} — die Differenz fällt negativ aus.`, nr: 101 },
+              { text: `${m} − ${-d} = ${r} — der Rest.` },
+              { text: `Ergebnis: ${r}` },
+            ];
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `(${a} − ${b}) mod ${m}`,
           antwort: r,
           format: "int",
-          weg: d >= 0 ? `${a} − ${b} = ${d}` : `${a} − ${b} = −${-d}; −${-d} + ${m} = ${r}`,
-          html: `<p>${a} − ${b} = ${d < 0 ? "−" + (-d) : d}. ${d >= 0 ? `Bereits im Bereich 0…${m - 1}.` : `Negativ — ${m} dazuzählen: −${-d} + ${m} = ${r}.`}</p>
+          weg,
+          html: `<p>${weg}</p>
             <p><b>Sonderfall:</b> Negative Ergebnisse sofort korrigieren — bei Kettenrechnungen sonst Folgefehler.</p>`,
+          schritte,
         };
       },
       html: `<p>Subtrahieren; bei negativem Ergebnis den Modul addieren.</p>
@@ -133,14 +199,24 @@ KRYPTO_KATS.push({
         const m = stufe <= 1 ? ri(7, 12) : stufe === 2 ? ri(13, 19) : ri(20, 31);
         const a = ri(2, m - 1), b = ri(2, m - 1);
         const p = a * b, r = p % m;
+        /* NACHT: a·b < m² — genau EINE Abzieh-Stufe genügt. */
+        const k = Math.floor(p / m);
+        const schritte = [
+          { text: `${a} × ${b} = ${p}.`, nr: 102 },
+          k === 0
+            ? { text: `Schon unter ${m} — kein Abzug nötig.` }
+            : { text: `${k} × ${m} = ${k * m}, ${p} − ${k * m} = ${r}.` },
+          { text: `Ergebnis: ${r}` },
+        ];
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `${a} × ${b} mod ${m}`,
           antwort: r,
           format: "int",
-          weg: `${a} × ${b} = ${p}; ${p} − ${Math.floor(p / m)} × ${m} = ${r}`,
-          html: `<p>${a} × ${b} = ${p}. Davon ${Math.floor(p / m)}·${m} = ${Math.floor(p / m) * m} abgezogen:
-            Rest ${r}.</p>
+          weg,
+          html: `<p>${weg}</p>
             <p><b>Sonderfall:</b> Bei a·b ≥ m² erst reduzieren (Technik 103) — niemals riesige Zwischenprodukte bauen.</p>`,
+          schritte,
         };
       },
       html: `<p>Normal multiplizieren, dann Modul abziehen, bis der Rest stimmt.</p>
@@ -152,15 +228,32 @@ KRYPTO_KATS.push({
       gen(stufe) {
         const m = stufe <= 1 ? ri(7, 12) : stufe === 2 ? ri(13, 17) : ri(18, 29);
         const a = m + ri(1, stufe <= 2 ? 8 : 20), b = m + ri(1, stufe <= 2 ? 8 : 20);
-        const r1 = a % m, r2 = b % m, r = r1 * r2 % m;
+        /* NACHT: negativen Vertreter nehmen, wenn er kleiner ist (38 ≡ 16 ≡ −6 mod 22, −6 × 7 → 2). */
+        const r1 = a % m, r2 = b % m;
+        const neg1 = r1 > m / 2, neg2 = r2 > m / 2;
+        const mag1 = neg1 ? m - r1 : r1, mag2 = neg2 ? m - r2 : r2;
+        const betrag = mag1 * mag2, prod = betrag % m;
+        const r = neg1 !== neg2 ? (m - prod) % m : prod;
+        const schritte = [{ text: `${a} mod ${m} ist ${r1}, ${b} mod ${m} ist ${r2}.`, nr: 103 }];
+        if (neg1 || neg2) {
+          const teile = [];
+          if (neg1) teile.push(`${m} − ${r1} = ${mag1}`);
+          if (neg2) teile.push(`${m} − ${r2} = ${mag2}`);
+          schritte.push({ text: `${teile.join(", ")} — als negative Repräsentanten rechnen.` });
+        }
+        if (mag1 === 0 || mag2 === 0) schritte.push({ text: `Ein Rest ist 0 — das Produkt ist 0.` });
+        else schritte.push({ text: `${mag1} × ${mag2} = ${betrag}, ${betrag} mod ${m} ist ${prod}.` });
+        if (neg1 !== neg2 && prod > 0) schritte.push({ text: `Das Vorzeichen dreht: ${m} − ${prod} = ${r}.` });
+        schritte.push({ text: `Ergebnis: ${r}` });
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `${a} × ${b} mod ${m}`,
           antwort: r,
           format: "int",
-          weg: `${a} ≡ ${r1}, ${b} ≡ ${r2} → ${r1} × ${r2} = ${r1 * r2} ≡ ${r}`,
-          html: `<p>Erst reduzieren: ${a} ≡ ${r1} (mod ${m}), ${b} ≡ ${r2}.
-            Dann ${r1} × ${r2} = ${r1 * r2} ≡ ${r}. Das Produkt bleibt klein.</p>
+          weg,
+          html: `<p>${weg}</p>
             <p><b>Sonderfall:</b> a ≡ b ≡ 1 (mod m) ⇒ Produkt ≡ 1 — Basis jeder Rechnung in Restklassen.</p>`,
+          schritte,
         };
       },
       html: `<p>Jeden Faktor einzeln modulo reduzieren, bevor multipliziert wird.</p>
@@ -174,14 +267,31 @@ KRYPTO_KATS.push({
         const a = ri(2, m - 1), b = ri(2, m - 1), c = ri(2, m - 1);
         const ab = a * b % m;
         const r = ab * c % m;
+        /* NACHT: nach jeder Multiplikation sofort reduzieren — jede Stufe bleibt unter m². */
+        const k1 = Math.floor(a * b / m), k2 = Math.floor(ab * c / m);
+        const schritte = [
+          { text: `${a} × ${b} = ${a * b}.`, nr: 104 },
+          k1 === 0
+            ? { text: `Schon unter ${m} — kein Abzug.` }
+            : { text: `${k1} × ${m} = ${k1 * m}, ${a * b} − ${k1 * m} = ${ab}.` },
+        ];
+        if (ab === 0) {
+          schritte.push({ text: `Zwischenrest 0 — alles Weitere ist 0.` });
+        } else {
+          schritte.push({ text: `${ab} × ${c} = ${ab * c}.` });
+          if (k2 === 0) schritte.push({ text: `Bleibt unter ${m} — kein Abzug mehr.` });
+          else schritte.push({ text: `${k2} × ${m} = ${k2 * m}, ${ab * c} − ${k2 * m} = ${r}.` });
+        }
+        schritte.push({ text: `Ergebnis: ${r}` });
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `${a} × ${b} × ${c} mod ${m}`,
           antwort: r,
           format: "int",
-          weg: `${a} × ${b} = ${a * b} ≡ ${ab}; ${ab} × ${c} = ${ab * c} ≡ ${r}`,
-          html: `<p>Nach jedem Schritt reduzieren: ${a}×${b} = ${a * b} → ${ab}.
-            Dann ${ab}×${c} = ${ab * c} → ${r}.</p>
+          weg,
+          html: `<p>${weg}</p>
             <p><b>Sonderfall:</b> Bei ${a * b} ≥ ${m * m} unverzichtbar — sonst explodieren Zwischenwerte (RSA-Gedankenmodell).</p>`,
+          schritte,
         };
       },
       html: `<p>Produktketten: nach jedem Schritt mod reduzieren, nie das volle Produkt ausrechnen.</p>
@@ -192,16 +302,42 @@ KRYPTO_KATS.push({
       nr: 105, titel: "Modulo einer Summe zerlegen", prio: 3,
       gen(stufe) {
         const m = wahle([7, 9, 11, 13]);
-        const a = ri(100, stufe <= 2 ? 999 : 9999), b = ri(100, stufe <= 2 ? 999 : 9999);
+        const a = ri(100, 999), b = ri(100, 999);
         const r1 = a % m, r2 = b % m, r = (r1 + r2) % m;
+        /* NACHT: durchgängig dreistellig — je Zahl das Zehner- und das Einer-Stück
+           des Quotienten abziehen (wie Technik 96), Reste je Reduktion zeigen. */
+        const qa = Math.floor(a / m), qb = Math.floor(b / m);
+        const qa1 = Math.floor(qa / 10) * 10, qa2 = qa - qa1;
+        const qb1 = Math.floor(qb / 10) * 10, qb2 = qb - qb1;
+        const aZw = a - m * qa1, bZw = b - m * qb1;
+        const schritte = [];
+        if (qa1 === 0) {
+          schritte.push({ text: `${m} × ${qa2} = ${m * qa2}, ${a} − ${m * qa2} = ${r1}.`, nr: 105 });
+        } else {
+          schritte.push({ text: `${m} × ${qa1} = ${m * qa1}, ${a} − ${m * qa1} = ${aZw}.`, nr: 105 });
+          if (qa2 > 0) schritte.push({ text: `${m} × ${qa2} = ${m * qa2}, ${aZw} − ${m * qa2} = ${r1}.` });
+        }
+        if (qb1 === 0) {
+          schritte.push({ text: `${m} × ${qb2} = ${m * qb2}, ${b} − ${m * qb2} = ${r2}.` });
+        } else {
+          schritte.push({ text: `${m} × ${qb1} = ${m * qb1}, ${b} − ${m * qb1} = ${bZw}.` });
+          if (qb2 > 0) schritte.push({ text: `${m} × ${qb2} = ${m * qb2}, ${bZw} − ${m * qb2} = ${r2}.` });
+        }
+        const s = r1 + r2;
+        if (r1 === 0 && r2 === 0) schritte.push({ text: `Beide Reste 0 — Rest 0.` });
+        else if (r1 === 0) schritte.push({ text: `Rest 0 trägt nichts bei — ${r2} bleibt.` });
+        else if (r2 === 0) schritte.push({ text: `Rest 0 trägt nichts bei — ${r1} bleibt.` });
+        else schritte.push({ text: s < m ? `${r1} + ${r2} = ${s}.` : `${r1} + ${r2} = ${s}, ${s} − ${m} = ${r}.` });
+        schritte.push({ text: `Ergebnis: ${r}` });
+        const weg = schritte.map((x) => x.text).join(" ");
         return {
           frage: `(${a} + ${b}) mod ${m}`,
           antwort: r,
           format: "int",
-          weg: `${a} ≡ ${r1}, ${b} ≡ ${r2} → ${r1} + ${r2} = ${r1 + r2} ≡ ${r}`,
-          html: `<p>Beide Summanden einzeln: ${a} ≡ ${r1}, ${b} ≡ ${r2} (mod ${m}).
-            Summe der Reste: ${r1 + r2} ≡ ${r}.</p>
-            <p><b>Warum:</b> (a + b) mod m = ((a mod m) + (b mod m)) mod m — Kongruenzen sind additiv.</p>`,
+          weg,
+          html: `<p>${weg}</p>
+            <p><b>Sonderfall:</b> Gleiche Regel für Produkte (Technik 103) — Kongruenzen sind ringhomomorph.</p>`,
+          schritte,
         };
       },
       html: `<p>Summanden einzeln reduzieren, dann die kleinen Reste addieren.</p>
@@ -212,16 +348,42 @@ KRYPTO_KATS.push({
       nr: 106, titel: "Modulo einer Differenz zerlegen", prio: 3,
       gen(stufe) {
         const m = wahle([7, 9, 11, 13]);
-        let a = ri(100, stufe <= 2 ? 999 : 9999), b = ri(100, stufe <= 2 ? 999 : 9999);
+        const a = ri(100, 999), b = ri(100, 999);
         const r1 = a % m, r2 = b % m, r = mod(r1 - r2, m);
+        /* NACHT: durchgängig dreistellig — je Zahl das Zehner- und das Einer-Stück
+           des Quotienten abziehen (wie Technik 96); Differenz nur mit positiven Gleichungen. */
+        const qa = Math.floor(a / m), qb = Math.floor(b / m);
+        const qa1 = Math.floor(qa / 10) * 10, qa2 = qa - qa1;
+        const qb1 = Math.floor(qb / 10) * 10, qb2 = qb - qb1;
+        const aZw = a - m * qa1, bZw = b - m * qb1;
+        const schritte = [];
+        if (qa1 === 0) {
+          schritte.push({ text: `${m} × ${qa2} = ${m * qa2}, ${a} − ${m * qa2} = ${r1}.`, nr: 106 });
+        } else {
+          schritte.push({ text: `${m} × ${qa1} = ${m * qa1}, ${a} − ${m * qa1} = ${aZw}.`, nr: 106 });
+          if (qa2 > 0) schritte.push({ text: `${m} × ${qa2} = ${m * qa2}, ${aZw} − ${m * qa2} = ${r1}.` });
+        }
+        if (qb1 === 0) {
+          schritte.push({ text: `${m} × ${qb2} = ${m * qb2}, ${b} − ${m * qb2} = ${r2}.` });
+        } else {
+          schritte.push({ text: `${m} × ${qb1} = ${m * qb1}, ${b} − ${m * qb1} = ${bZw}.` });
+          if (qb2 > 0) schritte.push({ text: `${m} × ${qb2} = ${m * qb2}, ${bZw} − ${m * qb2} = ${r2}.` });
+        }
+        if (r1 === r2) schritte.push({ text: `Beide Reste gleich — Rest 0.` });
+        else if (r1 > r2 && r2 === 0) schritte.push({ text: `Zweiter Rest ist 0 — ${r1} bleibt.` });
+        else if (r1 > r2) schritte.push({ text: `${r1} − ${r2} = ${r1 - r2}.` });
+        else if (r1 === 0) schritte.push({ text: `${r2} ist zu groß: ${m} − ${r2} = ${r} — der Rest.` });
+        else schritte.push({ text: `${r2} − ${r1} = ${r2 - r1} — zu groß: ${m} − ${r2 - r1} = ${r}.` });
+        schritte.push({ text: `Ergebnis: ${r}` });
+        const weg = schritte.map((x) => x.text).join(" ");
         return {
           frage: `(${a} − ${b}) mod ${m}`,
           antwort: r,
           format: "int",
-          weg: `${a} ≡ ${r1}, ${b} ≡ ${r2} → ${r1} − ${r2} = ${r1 - r2 < 0 ? "−" + (r2 - r1) : r1 - r2} ≡ ${r}`,
-          html: `<p>Einzelne Reste: ${a} ≡ ${r1}, ${b} ≡ ${r2}. Differenz ${r1 - r2 < 0 ? "−" + (r2 - r1) : r1 - r2}
-            ${r1 - r2 < 0 ? `ist negativ — ${m} dazuzählen: ${r}.` : `→ ${r}.`}</p>
+          weg,
+          html: `<p>${weg}</p>
             <p><b>Sonderfall:</b> a ≡ b (mod m) ⇔ m | (a − b) — die Definition der Kongruenz, überall in Beweisen.</p>`,
+          schritte,
         };
       },
       html: `<p>Differenz der Einzelreste bilden, negativ korrigieren.</p>
@@ -233,14 +395,20 @@ KRYPTO_KATS.push({
       gen(stufe) {
         const k = stufe <= 1 ? ri(1, 2) : stufe === 2 ? ri(2, 3) : ri(3, 4);
         const n = ri(10 ** k + 1, 10 ** (k + 2));
+        const r = n % 10 ** k;
+        const schritte = [
+          { text: `Letzte ${k} Ziffer${k > 1 ? "n" : ""} von ${n} ablesen: ${r}.`, nr: 107 },
+          { text: `Ergebnis: ${r}` },
+        ];
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `${n} mod ${10 ** k}`,
-          antwort: n % 10 ** k,
+          antwort: r,
           format: "int",
-          weg: `Letzte ${k} Ziffer${k > 1 ? "n" : ""} von ${n}: ${n % 10 ** k}`,
-          html: `<p>10^${k} teilt alle höheren Stellen weg — es bleiben die letzten ${k} Ziffer${k > 1 ? "n" : ""}:
-            ${n % 10 ** k}.</p>
+          weg,
+          html: `<p>${weg}</p>
             <p><b>Sonderfall:</b> Genau so funktioniert „% 100“ für Cent-Beträge oder Checksummen über Ziffern.</p>`,
+          schritte,
         };
       },
       html: `<p>mod 10^k = letzte k Ziffern ablesen.</p>
@@ -252,13 +420,21 @@ KRYPTO_KATS.push({
       gen(stufe) {
         const k = stufe <= 1 ? ri(2, 3) : stufe === 2 ? ri(3, 5) : ri(5, 7);
         const n = ri(2 ** k + 1, 2 ** (k + 4));
+        const r = n % 2 ** k;
+        const schritte = [
+          { text: `${n} binär: ${inBin(n)}.`, nr: 108 },
+          { text: `Letzte ${k} Bit${k > 1 ? "s" : ""}: ${inBin(r, k)} — als Zahl ${r}.` },
+          { text: `Ergebnis: ${r}` },
+        ];
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `${n} mod ${2 ** k}`,
-          antwort: n % 2 ** k,
+          antwort: r,
           format: "int",
-          weg: `${n} binär = ${inBin(n)}; letzte ${k} Bit(s): ${inBin(n % 2 ** k, k)} = ${n % 2 ** k}`,
-          html: `<p>Binär anschauen: ${n} = ${inBin(n)}. Die letzten ${k} Bits ergeben ${inBin(n % 2 ** k, k)} = ${n % 2 ** k}.</p>
-            <p><b>Sonderfall:</b> n mod 2^k = n AND (2^k − 1) — Bitmaske statt Division (Technik 183).</p>`,
+          weg,
+          html: `<p>${weg}</p>
+            <p><b>Sonderfall:</b> n mod 2^k ist n AND (2^k − 1) — Bitmaske statt Division (Technik 183).</p>`,
+          schritte,
         };
       },
       html: `<p>mod 2^k = letzte k Bits der Binärdarstellung.</p>
@@ -271,14 +447,25 @@ KRYPTO_KATS.push({
         const m = wahle([3, 9]);
         const n = ri(10 ** 5, stufe <= 2 ? 10 ** 6 : 10 ** 7);
         const q = quersumme(n);
+        const schritte = [
+          { text: `${String(n).split("").join(" + ")} = ${q} — die Quersumme.`, nr: 109 },
+        ];
+        if (q >= m) {
+          const kA = Math.floor(q / m);
+          schritte.push({ text: `${kA} × ${m} = ${kA * m}, ${q} − ${kA * m} = ${n % m}.` });
+        } else {
+          schritte.push({ text: `Die Quersumme ist unter ${m} — fertig.` });
+        }
+        schritte.push({ text: `Ergebnis: ${n % m}` });
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `${n} mod ${m}`,
           antwort: n % m,
           format: "int",
-          weg: `Quersumme ${q} → ${q} mod ${m} = ${q % m}`,
-          html: `<p>Für mod ${m}: Quersumme bilden. ${n} → ${q};
-            ${q} mod ${m} = ${q % m}. (Grund: 10 ≡ 1 mod ${m}.)</p>
+          weg,
+          html: `<p>${weg}</p>
             <p><b>Sonderfall:</b> Gleicher Trick für mod 11 mit alternierender Quersumme (Technik 83).</p>`,
+          schritte,
         };
       },
       html: `<p>Große Zahl mod 3/9/11: Ziffernweise reduzieren statt komplett teilen.</p>
@@ -290,19 +477,27 @@ KRYPTO_KATS.push({
       gen(stufe) {
         const m = stufe <= 1 ? wahle([11, 13, 17]) : stufe === 2 ? wahle([17, 19, 23]) : wahle([23, 29, 31, 37]);
         const n = ri(2 * m, 9 * m);
+        const q = Math.floor(n / m);
         const r = n % m;
         const sym = r <= Math.floor(m / 2) ? r : r - m;
+        const schritte = [
+          { text: `${m} × ${q} = ${m * q}, ${n} − ${m * q} = ${r}.`, nr: 110 },
+        ];
+        if (r <= Math.floor(m / 2)) {
+          schritte.push({ text: `Liegt schon im Bereich −${Math.floor(m / 2)} bis ${Math.floor(m / 2)} — fertig.` });
+        } else {
+          schritte.push({ text: `${m} − ${r} = ${m - r} — symmetrisch als −${m - r}.` });
+        }
+        schritte.push({ text: `Ergebnis: ${sym}` });
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `${n} in symmetrischer Restklasse mod ${m}`,
           antwort: sym,
           format: "int",
-          weg: `${n} mod ${m} = ${r}; ${sym === r ? `bereits klein genug` : `${r} − ${m} = ${sym < 0 ? "−" + (-sym) : sym}`}`,
-          html: `<p>${n} mod ${m} = ${r}.
-            ${sym === r
-              ? `Liegt schon in −${Math.floor(m / 2)}…${Math.floor(m / 2)} — fertig.`
-              : `Symmetrisch heißt bis ±${Math.floor(m / 2)}: ${r} − ${m} = ${sym < 0 ? "−" + (-sym) : sym}.`}
-            Negative Zahl mit „−“ eintippen.</p>
+          weg,
+          html: `<p>${weg}</p>
             <p><b>Sonderfall:</b> mod 17 mit −8…+8: Rechnungen bleiben klein — Standardtrick bei Fermat-Zahlen und EC.</p>`,
+          schritte,
         };
       },
       html: `<p>Rest statt 0…m−1 als −m/2…+m/2 darstellen.</p>
@@ -313,17 +508,26 @@ KRYPTO_KATS.push({
       nr: 111, titel: "Inverses durch Probieren", prio: 3,
       gen(stufe) {
         const p = stufe <= 1 ? wahle([5, 7, 11]) : stufe === 2 ? wahle([11, 13, 17]) : wahle([19, 23, 29, 31]);
-        const a = ri(2, p - 2);
-        const x = inversMod(a, p);
+        let a = ri(2, p - 2);
+        let x = inversMod(a, p);
+        while (x > 6) { a = ri(2, p - 2); x = inversMod(a, p); }
+        const schritte = [
+          { text: `Vielfache von ${a} durchprobieren, bis der Rest 1 kommt.`, nr: 111 },
+        ];
+        for (let k = 1; k < x; k++) {
+          schritte.push({ text: `${k} × ${a} = ${k * a}, Rest ${k * a % p} — nicht 1.` });
+        }
+        schritte.push({ text: `${x} × ${a} = ${a * x}, Rest 1 — Treffer.` });
+        schritte.push({ text: `Ergebnis: ${x}` });
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `${a}⁻¹ mod ${p}`,
           antwort: x,
           format: "int",
-          weg: `${a} × ${x} = ${a * x} = ${Math.floor(a * x / p)}·${p} + 1 → ${x}`,
-          html: `<p>Probiere Vielfache von ${a}: ${Array.from({ length: x }, (_, i) => (i + 1) * a % p).join(", ")} …
-            Bei ${x}·${a} = ${a * x} = ${Math.floor(a * x / p)}·${p} + 1 → Rest 1.
-            Also ${a}⁻¹ = ${x}.</p>
-            <p><b>Sonderfall:</b> Existiert genau dann, wenn ggT(a, p) = 1 — bei Primzahlmodul immer außer a ≡ 0.</p>`,
+          weg,
+          html: `<p>${weg}</p>
+            <p><b>Sonderfall:</b> Existiert genau dann, wenn ggT(a, p) ist 1 — bei Primzahlmodul immer außer a ≡ 0.</p>`,
+          schritte,
         };
       },
       html: `<p>a⁻¹ mod p: suche x mit a·x ≡ 1 — kleine Tabelle von Vielfachen durchprobieren.</p>
@@ -336,17 +540,26 @@ KRYPTO_KATS.push({
         const n = stufe <= 1 ? ri(9, 12) : stufe === 2 ? ri(13, 17) : ri(18, 26);
         let a = ri(2, n - 1);
         while (ggT(a, n) !== 1) a++;
-        const x = inversMod(a, n);
-        const q = (a * x - 1) / n;
+        let x = inversMod(a, n);
+        let q = (a * x - 1) / n;
+        while (q > 6) { a = ri(2, n - 1); while (ggT(a, n) !== 1) a++; x = inversMod(a, n); q = (a * x - 1) / n; }
+        const schritte = [
+          { text: `Vielfache von ${n} plus 1 durchsehen — das erste, das ${a} teilt, liefert das Inverse.`, nr: 112 },
+        ];
+        for (let k = 1; k < q; k++) {
+          schritte.push({ text: `${k} × ${n} = ${k * n}, ${k * n} + 1 = ${k * n + 1} — nicht durch ${a} teilbar.` });
+        }
+        schritte.push({ text: `${q} × ${n} = ${q * n}, ${q * n} + 1 = ${a * x} — ${a} × ${x} = ${a * x}, Rest 1.` });
+        schritte.push({ text: `Ergebnis: ${x}` });
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `${a}⁻¹ mod ${n}`,
           antwort: x,
           format: "int",
-          weg: `Vielfache von ${n} plus 1: ${Array.from({ length: q }, (_, i) => `${i + 1}·${n}+1`).join(", ")} …
-            ${q}·${n}+1 = ${a * x} = ${a}·${x} → ${x}`,
-          html: `<p>Liste ${n}+1, ${2 * n}+1, …: irgendeines ist durch ${a} teilbar.
-            Hier ${q}·${n} + 1 = ${a * x} = ${a}·${x} — also ist ${x} das Inverse.</p>
+          weg,
+          html: `<p>${weg}</p>
             <p><b>Sonderfall:</b> Suchrichtung umgekehrt zu Technik 111 — nützlich, wenn a groß und n klein ist.</p>`,
+          schritte,
         };
       },
       html: `<p>Vielfache des Moduls plus 1 durchsuchen; das erste, das a teilt, liefert das Inverse.</p>
@@ -356,20 +569,37 @@ KRYPTO_KATS.push({
     {
       nr: 113, titel: "Erweiterter euklidischer Algorithmus (Bézout)", prio: 3,
       gen(stufe) {
-        const n = wahle(stufe <= 1 ? [26, 33, 35] : stufe === 2 ? [51, 65, 77, 85] : [91, 95, 119, 143]);
+        const n = wahle(stufe <= 1 ? [20, 21, 26, 33] : stufe === 2 ? [34, 35, 38, 39, 45, 46] : [45, 46, 51, 52, 55, 57, 58, 60]);
         let a = ri(3, n - 2);
         while (ggT(a, n) !== 1) a++;
+        /* Echte Euclid-Divisionen bis Rest 1 zaehlen (ohne Vertauschung
+           und ohne die letzte 0-Division) — NACHT: hoechstens 3 zeigen. */
+        const divBis1 = (x, y) => { let c = 0; while (y > 0) { const t = x % y; c++; if (t === 1) return c; x = y; y = t; } return c; };
+        while (divBis1(n, a) > 3) { a = ri(3, n - 2); while (ggT(a, n) !== 1) a++; }
         const r = extEuklid(a, n);
         const x = mod(r.x, n);
+        const schritte = [
+          { text: `Erweiterter Euklid: Division mit Rest, bis der Rest 1 steht.`, nr: 113 },
+        ];
+        let dividend = n, divisor = a;
+        while (divisor > 0) {
+          const q = Math.floor(dividend / divisor), rest = dividend % divisor;
+          schritte.push({ text: `${q} × ${divisor} = ${q * divisor}, ${dividend} − ${q * divisor} = ${rest} — Rest ${rest}.` });
+          if (rest === 1) break;
+          dividend = divisor; divisor = rest;
+        }
+        schritte.push({ text: `Rückwärts eingesetzt: ${a} × ${x} ≡ 1 — als Repräsentant mod ${n}: ${x}.` });
+        schritte.push({ text: `${a} × ${x} = ${a * x}, Rest ${a * x % n} — das ist 1.` });
+        schritte.push({ text: `Ergebnis: ${x}` });
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `${a}⁻¹ mod ${n} (erweiterter Euklid)`,
           antwort: x,
           format: "int",
-          weg: `Bézout: ${a}·(${r.x < 0 ? "−" + (-r.x) : r.x}) + ${n}·(${r.y < 0 ? "−" + (-r.y) : r.y}) = ${r.g} → ${a}⁻¹ ≡ ${x}`,
-          html: `<p>Erweiterter Euklid liefert ${a}·${r.x} + ${n}·${r.y} = 1.
-            Modulo ${n} fällt der ${n}-Term weg: ${a}·${r.x} ≡ 1 — also Inverses ${x}
-            (falls ${r.x} negativ: ${x} = ${r.x} + ${n}).</p>
-          <p><b>Sonderfall:</b> Der systematische Weg für große Moduln, wo Probieren zu lange dauert (RSA: d = e⁻¹ mod φ(n)).</p>`,
+          weg,
+          html: `<p>${weg}</p>
+            <p><b>Sonderfall:</b> Der systematische Weg für große Moduln, wo Probieren zu lange dauert (RSA: d ist e⁻¹ mod φ(n)).</p>`,
+          schritte,
         };
       },
       html: `<p>extEuklid(a, n) liefert x mit a·x ≡ 1 mod n (Bézout-Koeffizient).</p>
@@ -380,19 +610,28 @@ KRYPTO_KATS.push({
       nr: 114, titel: "Modulare Division", prio: 3,
       gen(stufe) {
         const n = stufe <= 1 ? wahle([7, 11, 13]) : stufe === 2 ? wahle([13, 17, 19]) : wahle([23, 29, 31]);
-        const b = ri(2, n - 2);
-        const inv = inversMod(b, n);
-        const a = ri(1, n - 1);
+        let b = ri(2, n - 2);
+        let inv = inversMod(b, n);
+        while (inv > 6) { b = ri(2, n - 2); inv = inversMod(b, n); }
+        let a = ri(1, n - 1);
+        while (ggT(a, b) !== 1) a = ri(1, n - 1);
         const r = a * inv % n;
+        const schritte = [
+          { text: `${b}⁻¹ ist ${inv} — Probe: ${b} × ${inv} = ${b * inv}, Rest 1.`, nr: 114 },
+          a * inv < n
+            ? { text: `${a} × ${inv} = ${a * inv} — schon unter ${n}.` }
+            : { text: `${a} × ${inv} = ${a * inv}, ${a * inv} − ${Math.floor(a * inv / n) * n} = ${r}.` },
+          { text: `Ergebnis: ${r}` },
+        ];
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `${a}/${b} mod ${n}`,
           antwort: r,
           format: "int",
-          weg: `${b}⁻¹ ≡ ${inv} → ${a} × ${inv} = ${a * inv} ≡ ${r}`,
-          html: `<p>Division wird Multiplikation mit dem Inversen:
-            ${b}⁻¹ ≡ ${inv} (denn ${b}·${inv} = ${b * inv} ≡ 1).
-            Also ${a}/${b} ≡ ${a}·${inv} = ${a * inv} ≡ ${r}.</p>
-            <p><b>Sonderfall:</b> Brüche mod n sind keine Brüche — 3/5 mod 7 = 3·3 = 9 ≡ 2.</p>`,
+          weg,
+          html: `<p>${weg}</p>
+            <p><b>Sonderfall:</b> Brüche mod n sind keine Brüche — 3/5 mod 7 ist 3·3 = 9 ≡ 2.</p>`,
+          schritte,
         };
       },
       html: `<p>a/b mod n = a·b⁻¹ mod n — Nenner invertieren statt teilen.</p>
@@ -403,16 +642,28 @@ KRYPTO_KATS.push({
       nr: 115, titel: "Lineare Kongruenzen lösen", prio: 3,
       gen(stufe) {
         const n = stufe <= 1 ? wahle([5, 7, 11]) : stufe === 2 ? wahle([11, 13, 17]) : wahle([19, 23, 29]);
-        const a = ri(2, n - 1), b = ri(1, n - 1);
-        const inv = inversMod(a, n);
+        let a = ri(2, n - 1), b = ri(1, n - 1);
+        /* NACHT: Inverses höchstens 6 — Schritt 2 bleibt klein. */
+        let inv = inversMod(a, n);
+        while (inv > 6) { a = ri(2, n - 1); inv = inversMod(a, n); }
         const x = b * inv % n;
+        const schritte = [
+          { text: `${a}⁻¹ ist ${inv} — Probe: ${a} × ${inv} = ${a * inv}, Rest 1.`, nr: 115 },
+          inv * b < n
+            ? { text: `${inv} × ${b} = ${inv * b} — schon unter ${n}.` }
+            : { text: `${inv} × ${b} = ${inv * b}, ${inv * b} − ${Math.floor(inv * b / n) * n} = ${x}.` },
+          { text: `Einsetzen zur Probe: ${a} × ${x} = ${a * x}, Rest ${a * x % n} — das ist ${b}.` },
+          { text: `Ergebnis: ${x}` },
+        ];
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `${a}x ≡ ${b} (mod ${n}) — x?`,
           antwort: x,
           format: "int",
-          weg: `x ≡ ${a}⁻¹·${b} ≡ ${inv}·${b} = ${inv * b} ≡ ${x}`,
-          html: `<p>Mit ${a}⁻¹ ≡ ${inv} multiplizieren: x ≡ ${inv}·${b} = ${inv * b} ≡ ${x} (mod ${n}).</p>
-            <p><b>Sonderfall:</b> Probe: ${a}·${x} = ${a * x} ≡ ${a * x % n} = ${b} ✓.</p>`,
+          weg,
+          html: `<p>${weg}</p>
+            <p><b>Sonderfall:</b> ${n} ist eine Primzahl, also ist ${a} invertierbar und x existiert sicher.</p>`,
+          schritte,
         };
       },
       html: `<p>ax ≡ b mod n: mit dem Inversen von a durchmultiplizieren.</p>
@@ -437,18 +688,29 @@ KRYPTO_KATS.push({
         }
         const g2 = ggT(a, n);
         const istLoesbar = g2 === 1 || b % g2 === 0;
+        /* NACHT: Wörter statt ≡/→, Schlussschritt mit Ja/Nein plus Grund. */
+        const schritte = [{ text: `ggT von ${a} und ${n} ist ${g2}.`, nr: 116 }];
+        if (g2 === 1) {
+          schritte.push({ text: `ggT 1 — ${a} ist invertierbar, jede rechte Seite ist erreichbar.` });
+          schritte.push({ text: `Ja — ggT 1, also lösbar.` });
+        } else if (b % g2 === 0) {
+          schritte.push({ text: `${b} / ${g2} = ${b / g2} — geht glatt auf.` });
+          schritte.push({ text: `Ja — ${g2} teilt ${b}.` });
+        } else {
+          schritte.push({ text: Math.floor(b / g2) === 0
+            ? `Unter ${g2} — der Rest ist ${b % g2}, geht nicht auf.`
+            : `${g2} × ${Math.floor(b / g2)} = ${g2 * Math.floor(b / g2)}, ${b} − ${g2 * Math.floor(b / g2)} = ${b % g2} — Rest ${b % g2}, geht nicht auf.` });
+          schritte.push({ text: `Nein — ${g2} teilt ${b} nicht.` });
+        }
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `Ist ${a}x ≡ ${b} (mod ${n}) lösbar?`,
           antwort: istLoesbar,
           format: "bool",
-          weg: `ggT(${a}, ${n}) = ${g2}; ${g2 === 1
-            ? "ggT = 1 → invertierbar → lösbar"
-            : `${g2} teilt ${b}? ${b % g2 === 0 ? "ja → lösbar" : "nein → unlösbar"}`}`,
-          html: `<p>ggT(a, n) = ggT(${a}, ${n}) = ${g2}.
-            ${g2 === 1
-              ? `a ist invertierbar — jede rechte Seite ist erreichbar: lösbar.`
-              : `Die Gleichung verlangt, dass ${g2} die ${b} teilt: ${b % g2 === 0 ? `tut es (${b} = ${g2}·${b / g2}) → lösbar.` : `tut sie nicht (Rest ${b % g2}) → unlösbar.`}`}</p>
-            <p><b>Sonderfall:</b> Bei ${istLoesbar && g2 > 1 ? `${g2} Lösungen (mod ${n})` : "genau einer Lösung"} — Anzahl = ggT.</p>`,
+          weg,
+          html: `<p>${weg}</p>
+            <p><b>Sonderfall:</b> Bei ${istLoesbar && g2 > 1 ? `${g2} Lösungen (mod ${n})` : "genau einer Lösung"} — Anzahl ist ggT.</p>`,
+          schritte,
         };
       },
       html: `<p>ax ≡ b mod n lösbar ⇔ ggT(a, n) teilt b.</p>
@@ -460,21 +722,33 @@ KRYPTO_KATS.push({
       gen(stufe) {
         const prim = mischen([3, 5, 7, 11, 13, 17, 19]).slice(0, 2);
         const m1 = prim[0], m2 = prim[1];
-        let r1 = ri(0, m1 - 1), r2 = ri(0, m2 - 1);
-        /* Befund B.117: r1 = r2 = 0 ergäbe x = 0, gefragt ist das
-           kleinste positive x → Fall ausschließen */
-        if (r1 === 0 && r2 === 0) r1 = ri(1, m1 - 1);
-        let x = r1;
-        while (x % m2 !== r2) x += m1;
+        /* NACHT: k höchstens 6 (Schrittzahl), ab Stufe 2 k ≠ 0;
+           r1 = r2 = 0 ergäbe x = 0, gefragt ist das kleinste positive x. */
+        let r1, r2, x, k;
+        do {
+          r1 = ri(0, m1 - 1);
+          r2 = ri(0, m2 - 1);
+          if (r1 === 0 && r2 === 0) r1 = ri(1, m1 - 1);
+          x = r1;
+          while (x % m2 !== r2) x += m1;
+          k = (x - r1) / m1;
+        } while (k > 6 || (stufe > 1 && k === 0));
+        const schritte = [{ text: `Start bei ${r1} — Bedingung 1 erfüllt, Schrittweite ${m1}.`, nr: 117 }];
+        for (let y = r1; ; y += m1) {
+          const treffer = y === x;
+          schritte.push({ text: `${y} mod ${m2} ist ${y % m2}${treffer ? " — Treffer." : ` — nicht ${r2}.`}` });
+          if (treffer) break;
+        }
+        schritte.push({ text: `Ergebnis: ${x}` });
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `x ≡ ${r1} (mod ${m1}), x ≡ ${r2} (mod ${m2}) — kleinstes positives x?`,
           antwort: x,
           format: "int",
-          weg: `x = ${r1} + ${m1}·k: k = ${(x - r1) / m1} → ${x} (Probe: ${x} mod ${m2} = ${x % m2})`,
-          html: `<p>Durchlaufe ${r1}, ${r1 + m1}, ${r1 + 2 * m1}, …:
-            bei k = ${(x - r1) / m1} erfüllt ${x} auch die zweite Bedingung
-            (${x} mod ${m2} = ${x % m2}). Lösung ${x}, eindeutig mod ${m1 * m2}.</p>
-            <p><b>Sonderfall:</b> Formel: x = r₁ + m₁·((r₂ − r₁)·m₁⁻¹ mod m₂) — Rechnen statt Listen.</p>`,
+          weg,
+          html: `<p>${weg}</p>
+            <p><b>Sonderfall:</b> Formel: x ist r₁ + m₁·((r₂ − r₁)·m₁⁻¹ mod m₂) — Rechnen statt Listen.</p>`,
+          schritte,
         };
       },
       html: `<p>Simultane Kongruenzen: Vielfache des einen Moduls durchgehen, bis die zweite passt.</p>
@@ -484,21 +758,35 @@ KRYPTO_KATS.push({
     {
       nr: 118, titel: "CRT durch Auflisten", prio: 3,
       gen(stufe) {
-        const prim = mischen([3, 5, 7]).slice(0, 2);
+        /* NACHT: ab Stufe 2 ohne 3 — sonst ist Position 4–6 mit m2 = 3
+           unerreichbar (Endlosschleife); m1 = max bleibt, größere Liste kürzer. */
+        const prim = mischen(stufe <= 1 ? [3, 5, 7] : [5, 7, 11]).slice(0, 2);
         const m1 = Math.max(...prim), m2 = Math.min(...prim);
-        const r1 = ri(0, m1 - 1), r2 = ri(0, m2 - 1);
-        let x = r1;
-        while (x % m2 !== r2) x += m1;
+        /* NACHT: Treffer an Stelle 2–3 / 3–4 / 4–6 der Liste. */
+        let r1, r2, x, pos;
+        do {
+          r1 = ri(0, m1 - 1);
+          r2 = ri(0, m2 - 1);
+          x = r1;
+          while (x % m2 !== r2) x += m1;
+          pos = (x - r1) / m1 + 1;
+        } while (pos < (stufe <= 1 ? 2 : stufe === 2 ? 3 : 4) || pos > (stufe <= 1 ? 3 : stufe === 2 ? 4 : 6));
         const liste = [];
         for (let y = r1; y <= x; y += m1) liste.push(y);
+        const schritte = [{ text: `Kandidaten: ${r1} plus Vielfache von ${m1} — prüfen gegen mod ${m2}.`, nr: 118 }];
+        for (const y of liste) {
+          schritte.push({ text: `${y} mod ${m2} ist ${y % m2}${y === x ? " — Treffer." : ` — nicht ${r2}.`}` });
+        }
+        schritte.push({ text: `Ergebnis: ${x}` });
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `x ≡ ${r1} (mod ${m1}), x ≡ ${r2} (mod ${m2}) — x? (auflisten)`,
           antwort: x,
           format: "int",
-          weg: `Liste: ${liste.join(", ")} → erstes mit mod ${m2} = ${r2} ist ${x}`,
-          html: `<p>Kandidaten erfüllen automatisch Bedingung 1: ${liste.join(", ")}.
-            Durchprüfen: ${x} mod ${m2} = ${x % m2} = ${r2} ✓ → Lösung ${x}.</p>
+          weg,
+          html: `<p>${weg}</p>
             <p><b>Sonderfall:</b> Mit ${m1}·${m2} = ${m1 * m2} wiederholt sich alles — eindeutig darunter.</p>`,
+          schritte,
         };
       },
       html: `<p>Kleine Moduln: Kandidatenliste aufschreiben und abhaken.</p>

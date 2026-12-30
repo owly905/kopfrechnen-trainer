@@ -43,7 +43,7 @@ const PRUEF = (() => {
      (aus dem Lernpfad gelesen, nicht hart codiert; ohne lernpfad.js leer).
      NACHT 30.12.: 0-basierte Liste der FERTIGEN Stationen — jede fertige
      Station kommt dazu, schritte sind dort Pflicht, sonst verboten. */
-  const FERTIGE_STATIONEN = [0, 1, 2, 3, 4, 5, 6];
+  const FERTIGE_STATIONEN = [0, 1, 2, 3, 4, 5, 6, 7, 8];
   const SCHRITE_TECH = (() => {
     try {
       const s = new Set();

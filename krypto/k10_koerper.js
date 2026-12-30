@@ -109,22 +109,34 @@ KRYPTO_KATS.push({
     {
       nr: 191, titel: "Horner-Schema", prio: 3,
       gen(stufe) {
-        const stellen = stufe <= 1 ? ri(3, 4) : stufe === 2 ? ri(4, 5) : ri(5, 7);
-        const m = stufe <= 1 ? ri(7, 13) : stufe === 2 ? ri(7, 19) : ri(11, 29);
+        const m = wahle([3, 4, 6, 7, 8, 9, 11, 12, 13]);
+        const stellen = stufe <= 1 ? ri(3, 4) : stufe === 2 ? ri(4, 5) : ri(4, 5);
         const ziffern = Array.from({ length: stellen }, () => ri(0, 9));
         if (ziffern[0] === 0) ziffern[0] = ri(1, 9);
-        let r = 0;
-        const schritte = [];
-        for (const z of ziffern) { r = (r * 10 + z) % m; schritte.push(r); }
+        let r = ziffern[0] % m;
+        const schritte = [{ text: `Erste Ziffer ${ziffern[0]} — Startrest ${r}.`, nr: 191 }];
+        for (const z of ziffern.slice(1)) {
+          const rAlt = r;
+          const v = rAlt * 10 + z;
+          r = v % m;
+          const reduziere = v >= m ? `, ${v} − ${Math.floor(v / m) * m} = ${v % m}.` : ` — unter ${m}, kein Reduzieren.`;
+          schritte.push({ text: rAlt === 0
+            ? `Rest 0 — Ziffer ${z}${z === 0 ? " ändert nichts" : " dazu"}: ${v}${reduziere}`
+            : z === 0
+              ? `${rAlt} × 10 = ${rAlt * 10} — Ziffer 0 ändert nichts${reduziere}`
+              : `${rAlt} × 10 = ${rAlt * 10}, ${rAlt * 10} + ${z} = ${v}${reduziere}` });
+        }
         const n = Number(ziffern.join(""));
+        schritte.push({ text: `Ergebnis: ${n % m}` });
+        const weg = schritte.map((s) => s.text).join(" ");
         return {
           frage: `${n} mod ${m} (ziffernweise per Horner)`,
           antwort: n % m,
           format: "int",
-          weg: schritte.map((s, i) => `nach ${i + 1}. Ziffer: ${s}`).join(" → ") + ` → ${n % m}`,
-          html: `<p>Links anfangen: r = 0; für jede Ziffer r = (r·10 + Ziffer) mod ${m}.
-            Kette: ${schritte.join(" → ")}. Ergebnis ${n % m}.</p>
-            <p><b>Warum:</b> ${n} = ((…(z₁·10+z₂)·10+z₃)…) — Ziffern sind ein Polynom in 10.</p>`,
+          weg,
+          html: `<p>${weg}</p>
+            <p><b>Warum:</b> Die Zahl ist ein Polynom in 10 — ziffernweise bleibt jeder Zwischenwert klein.</p>`,
+          schritte,
         };
       },
       html: `<p>Ziffernweise reduzieren: r = (r·B + z) mod m — Basis B (hier 10), nie große Zwischenwerte.</p>
