@@ -32,6 +32,7 @@ const DATEIEN = [
   "krypto/k09_bits.js",
   "krypto/k10_koerper.js",
   "formel.js",
+  "runde.js",
   "vendor/katex/katex.min.js",
   "vendor/katex/katex.min.css",
   "vendor/katex/LICENSE",
