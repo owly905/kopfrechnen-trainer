@@ -404,7 +404,7 @@ const PAARE = [
      AND/OR/XOR/NOT mit Abstand, φ( immer Formel, | zwischen Wörtern Text. */
   { kat: "M1", text: "⌊61/4⌋", latex: ["\\left\\lfloor \\dfrac{61}{4} \\right\\rfloor"] },
   { kat: "M1", text: "⌈√10⌉", latex: ["\\left\\lceil \\sqrt{10} \\right\\rceil"] },
-  { kat: "M1", text: "1 << 4 = 16", latex: ["1 \\lt \\lt 4 = 16"] },
+  { kat: "M1", text: "1 << 4 = 16", latex: ["1 \\mathbin{<<} 4 = 16"], htmlEnthalt: "mbin" },
   { kat: "M1", text: "x >> 2", latex: ["x \\mathbin{>>} 2"] },
   { kat: "M1", text: "n AND (2^k − 1) = n mod 2^k",
     latex: ["n \\mathbin{\\mathrm{AND}} (2^{k} - 1) = n \\bmod 2^{k}"] },
@@ -733,6 +733,10 @@ function start(root) {
           }
         }
       }
+      if (p.htmlEnthalt && !out.includes(p.htmlEnthalt)) {
+        /* M1: Kanonisierung glättet \mathbin — das sichtbare HTML prüfen. */
+        f(`[HTML] ${ctx} — "${p.htmlEnthalt}" fehlt im gerenderten HTML`);
+      }
       if (n > 0) {
         const quellen = latexQuellen(out) || [];
         for (const ltx of quellen) {
@@ -866,7 +870,7 @@ function start(root) {
   return { fehler, anzahl, dauerSek: (Date.now() - t0) / 1000 };
 }
 
-module.exports = { start };
+module.exports = { start, stockwerkBilanz };
 
 if (require.main === module) {
   const rep = start(path.resolve(__dirname, ".."));
