@@ -1,7 +1,7 @@
 # Kopfrechnen-Trainer
 
 Offline-Übungs-App (PWA) fürs Handy: über 200 Kopfrechen-Techniken in
-12 Stationen, Lernpfad, Lexikon, Schritt-für-Schritt-Wege, Formeln in
+Stationen, Lernpfad, Lexikon, Schritt-für-Schritt-Wege, Formeln in
 LaTeX — alles ohne Netz.
 
 - **Wie alles funktioniert:** [DOKU.md](DOKU.md)
