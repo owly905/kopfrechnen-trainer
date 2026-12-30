@@ -42,22 +42,14 @@ KRYPTO_KATS.push({
             { text: `Ergebnis: ${m}` },
           ];
         } else {
-          const sorte = ri(1, 3);
-          if (sorte === 1) {
-            /* T1.5: Zwölfer-Reihe mit zweistelligem Ergebnis — schwerer
-               als die 2er-Reihe der normalen Stufe */
+          const sorte = ri(1, 6);
+          /* T1.5 + Runde 2: sg3 bleibt in der S3-Nische — nur Zwölfer-Reihe
+             (t = 11/12) oder Ergebnis 11/12, nie t = 10, nie t ≤ 9 mit
+             glattem Zehner-Ergebnis (das wäre Stufe-2-Kost). Die Zehner-
+             Kette (4 Schritte) liefert den schweren Anteil. */
+          if (sorte <= 3) {
+            /* Zehner-Kette in der Zwölfer-Reihe: 720 / 12 = 60 */
             t = wahle([11, 12]);
-            m = ri(12, 29);
-            weg = `${t} × ${m} = ${t * m} → Ergebnis ${m}`;
-            schritte = [
-              { text: `Umkehrfrage: ${t} × ? = ${t * m}?`, nr: 33 },
-              { text: `${t} × ${m} = ${t * m}` },
-              { text: `Ergebnis: ${m}` },
-            ];
-          } else if (sorte === 2) {
-            /* T1.5: Zehner-Kette mit zweistelligem t — die Kette braucht
-               4 Schritte und 4-stellige Produkte */
-            t = ri(11, 19);
             const k = ri(2, 9);
             m = 10 * k;
             weg = `${t} × ${k} = ${t * k} → ${t * k} × 10 = ${t * m} → Ergebnis ${m}`;
@@ -67,10 +59,20 @@ KRYPTO_KATS.push({
               { text: `${t * k} × 10 = ${t * m}` },
               { text: `Ergebnis: ${m}` },
             ];
+          } else if (sorte <= 5) {
+            /* kleine Zwölfer-Reihe: 132 / 12 = 11 */
+            t = wahle([11, 12]);
+            m = ri(2, 12);
+            weg = `${t} × ${m} = ${t * m} → Ergebnis ${m}`;
+            schritte = [
+              { text: `Umkehrfrage: ${t} × ? = ${t * m}?`, nr: 33 },
+              { text: `${t} × ${m} = ${t * m}` },
+              { text: `Ergebnis: ${m}` },
+            ];
           } else {
-            /* T1.5: zweistellig × zweistellig — 17 × 13 = 221 */
-            t = ri(11, 19);
-            m = ri(11, 19);
+            /* Ergebnis 11/12 mit schwerem Teiler: 108 / 9 = 12 */
+            m = wahle([11, 12]);
+            t = wahle([9, 11, 12]);
             weg = `${t} × ${m} = ${t * m} → Ergebnis ${m}`;
             schritte = [
               { text: `Umkehrfrage: ${t} × ? = ${t * m}?`, nr: 33 },

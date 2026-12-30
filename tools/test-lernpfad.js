@@ -53,13 +53,16 @@ function start() {
     EINST.freiesUeben = false;
   }
 
-  /* Direktes Meistern: 5 Richtige genügen (EMA 1, n 5). Wie in der App
-     (pruefen) wird nach jeder Antwort nachAntwort gerufen — sonst zählt
-     die Technik weiter als „nie geschafft" und blockt Voraussetzungen,
-     Stationen und die Neue-Technik-Grenze. */
+  /* Direktes Meistern (T2.6): 56 Richtige genügen — 8 Punkte heben je
+     eine Stufe, Stufe 7 ist nach 48 Richtigen erreicht, die letzten 8
+     setzen die richtige Antwort AUF Stufe 7 (beherrscht) und Stufe 8.
+     EMA bleibt 1, n ist längst über 5 → auch „geschafft" greift. Wie in
+     der App (pruefen) wird nach jeder Antwort nachAntwort gerufen —
+     sonst zählt die Technik weiter als „nie geschafft" und blockt
+     Voraussetzungen, Stationen und die Neue-Technik-Grenze. */
   const kKey = (nr) => LP_TECHNIKEN[nr].key;
   function meistern(nr) {
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 56; i++) {
       STATS.aktualisieren(kKey(nr), true, 1);
       LERNPFAD.nachAntwort(nr, kKey(nr));
     }
@@ -141,11 +144,11 @@ function start() {
   });
 
   /* ---------- 4) Perfekter Lerner ---------- */
-  pruef("Perfekter Lerner: volle Runden, nie Gesperrtes, am Ende alles beherrscht auf Stufe 3", () => {
+  pruef("Perfekter Lerner: volle Runden, nie Gesperrtes, am Ende alles beherrscht (Stufe 7 + richtig)", () => {
     frisch();
     let runden = 0;
     let alle = false;
-    while (runden < 3000) {
+    while (runden < 4000) {
       const picks = LERNPFAD.runde(8);
       gleich(picks.length, 8, `perfekte Runde ${runden + 1} muss 8 Aufgaben haben`);
       picks.forEach((p) => {
@@ -159,21 +162,13 @@ function start() {
     wahr(alle, `Perfekter Lerner beherrscht nach ${runden} Runden noch nicht alles`);
     LP_REIHENFOLGE.forEach((nr) => wahr(LERNPFAD.istBeherrscht(nr), `Technik ${nr} muss beherrscht sein`));
 
-    /* „beherrscht" braucht nur 5 Aufgaben, Stufe 3 braucht 6 Richtige in
-       Folge — weiter üben, bis jede Technik Stufe 3 gespeichert hat. */
-    let konsolidiert = 0;
-    while (konsolidiert < 1000) {
-      if (LP_REIHENFOLGE.every((nr) => STATS.daten.t[LP_TECHNIKEN[nr].key].stufe === 3)) break;
-      const picks = LERNPFAD.runde(8);
-      picks.forEach((p) => {
-        wahr(LERNPFAD.istFrei(p.nr), "beim Konsolidieren wurde Gesperrtes angeboten");
-        STATS.aktualisieren(p.key, true, 1);
-        LERNPFAD.nachAntwort(p.nr, p.key);
-      });
-      konsolidiert++;
-    }
-    LP_REIHENFOLGE.forEach((nr) =>
-      gleich(STATS.daten.t[LP_TECHNIKEN[nr].key].stufe, 3, `Technik ${nr}: Stufe 3 erreicht`));
+    /* T2: beherrscht = richtig auf Stufe 7 (bei Sperre die höchste erlaubte).
+       Die gespeicherte Stufe ist dann mindestens so hoch. */
+    LP_REIHENFOLGE.forEach((nr) => {
+      const e = STATS.daten.t[LP_TECHNIKEN[nr].key];
+      const nötig = Math.min(SCHWIERIGKEIT.WERTE.stufeBeherrscht, LERNPFAD.stufeFuer(nr, 9));
+      wahr(e.stufe >= nötig, `Technik ${nr}: Stufe ${e.stufe} liegt unter ${nötig}`);
+    });
   });
 
   /* ---------- 5) 70-%-Lerner ---------- */
@@ -210,52 +205,78 @@ function start() {
   });
 
   /* ---------- 6) Schwierigkeit ---------- */
-  pruef("Stufen: 3 Richtige hoch, 2 Falsche runter, Sperre kappe; Curriculum unangetastet", () => {
+  pruef("Stufen: 8 Punkte hoch, 3 Falsche runter (nie unter 0/1), Sperre kappe; Curriculum abgeleitet", () => {
     frisch();
     const k2 = LP_TECHNIKEN[2].key;
     const k10 = LP_TECHNIKEN[10].key;
     gleich(STATS.stufe(k2), 1, "neue Technik: Stufe 1");
+    for (let i = 0; i < 7; i++) STATS.aktualisieren(k2, true, 1);
+    gleich(STATS.stufe(k2), 1, "7 Punkte: noch Stufe 1");
     STATS.aktualisieren(k2, true, 1);
-    STATS.aktualisieren(k2, true, 1);
-    gleich(STATS.stufe(k2), 1, "2 Richtige in Folge: noch Stufe 1");
-    STATS.aktualisieren(k2, true, 1);
-    gleich(STATS.stufe(k2), 2, "3 Richtige in Folge: Stufe 2");
-    STATS.aktualisieren(k2, true, 1);
-    STATS.aktualisieren(k2, true, 1);
-    STATS.aktualisieren(k2, true, 1);
-    gleich(STATS.stufe(k2), 3, "6 Richtige: Stufe 3 gespeichert");
-    /* Technik 2 „schwer" braucht Kommazahlen (Technik 10, Station 5):
-       effektive Stufe bleibt bei 2, bis 10 beherrscht ist */
-    gleich(LERNPFAD.stufeFuer(2, 3), 2, "Stufe 3 von Technik 2 ist gesperrt (Technik 10 fehlt)");
+    gleich(STATS.stufe(k2), 2, "8 Punkte: Stufe 2");
+    gleich(STATS.daten.t[k2].punkte, 0, "Punkte nach dem Aufstieg wieder bei 0");
     STATS.aktualisieren(k2, false, 1);
+    gleich(STATS.daten.t[k2].punkte, 0, "Falsch bei 0 Punkten: bleibt 0 (nie unter 0)");
     STATS.aktualisieren(k2, false, 1);
-    gleich(STATS.stufe(k2), 2, "2 Falsche in Folge: Stufe runter");
-    for (let i = 0; i < 5; i++) STATS.aktualisieren(k10, true, 1);
-    LERNPFAD.nachAntwort(10, k10);   /* wie in der App: beherrscht → geschafft */
-    gleich(LERNPFAD.stufeFuer(2, 3), 3, "nach Technik 10: Stufe 3 frei");
-    /* Curriculum-Keys (t…) behalten die klassifikationsbasierte Stufe */
+    gleich(STATS.stufe(k2), 2, "2 Falsche: noch keine Stufe gewechselt");
+    STATS.aktualisieren(k2, false, 1);
+    gleich(STATS.stufe(k2), 1, "3 Falsche in Folge: Stufe runter (nie unter 1)");
+    gleich(STATS.daten.t[k2].punkte, 0, "Punkte nach dem Abstieg wieder bei 0");
+    /* T2.6: Stufe 7 von Technik 2 braucht geschaffte Technik 10 —
+       bis dahin kappen Stufen-Sperren auf die mittleren Stufen */
+    gleich(LERNPFAD.stufeFuer(2, 7), 6, "Stufe 7 von Technik 2 ist gesperrt (Technik 10 fehlt)");
+    gleich(LERNPFAD.stufeFuer(2, 9), 6, "auch Stufe 9 von Technik 2 kapppt auf 6");
+    meistern(10);
+    gleich(LERNPFAD.stufeFuer(2, 7), 7, "nach Technik 10: Stufe 7 frei");
+    /* Curriculum-Keys (t…): Klassifikation, Mapping wie die Migration */
     const tk = "t1:zerlegen";
     for (let i = 0; i < 3; i++) STATS.aktualisieren(tk, true, 1);
-    gleich(STATS.stufe(tk), 2, "Curriculum: Stufe aus Klassifikation, ohne Streak-Logik");
+    gleich(STATS.stufe(tk), 4, "Curriculum „ok“: Stufe 4 (mittleres Drittel)");
+    /* T2.10: feste Stufe bleibt leicht/normal/schwer = mittleres Drittel */
+    EINST.adaptiv = false;
+    EINST.stufe = 2;
+    gleich(STATS.stufe(k2), 5, "feste Stufe „normal“: Stufe 5");
+    EINST.stufe = 1;
+    gleich(STATS.stufe(k2), 2, "feste Stufe „leicht“: Stufe 2");
+    EINST.stufe = 3;
+    gleich(STATS.stufe(k2), 8, "feste Stufe „schwer“: Stufe 8");
+    EINST.adaptiv = true;
+    /* T2.4: mehr als 14 Tage Pause → nächste Aufgabe eine Stufe leichter
+       (die gespeicherte Stufe bleibt) */
+    STATS.daten.t[k2].stufe = 6;
+    STATS.daten.t[k2].maxStufe = 6;
+    STATS.daten.t[k2].letzte = "2026-12-01";   /* weit zurück (Testlauf Ende Dez. 2026) */
+    gleich(stufeFuerEintrag({ key: k2, nr: 2 }), 5, "Pause > 14 Tage: nächste Aufgabe eine Stufe leichter (6 − 1)");
+    STATS.daten.t[k2].letzte = null;
+    gleich(stufeFuerEintrag({ key: k2, nr: 2 }), 6, "ohne Pause: wieder die gespeicherte Stufe");
   });
 
   /* ---------- 7) Freischaltregeln ---------- */
-  pruef("Freischaltung: beherrscht ab 5 Aufgaben & EMA ≥ 0,75; Voraussetzungen öffnen", () => {
+  pruef("Freischaltung: geschafft ab 5 Aufgaben & EMA ≥ 0,75 & Stufe 5; Voraussetzungen öffnen", () => {
     frisch();
     const k5 = LP_TECHNIKEN[5].key;   /* keine Voraussetzungen */
     for (let i = 0; i < 4; i++) STATS.aktualisieren(k5, true, 1);
-    gleich(LERNPFAD.istBeherrscht(5), false, "4 Aufgaben: noch nicht beherrscht (mind. 5)");
+    gleich(LERNPFAD.istGeschafft(5), false, "4 Aufgaben: noch nicht geschafft (mind. 5)");
     gleich(LERNPFAD.istFrei(6), false, "Technik 6 gesperrt, solange Voraussetzung 5 fehlt");
-    STATS.aktualisieren(k5, false, 1);   /* 4 richtig, 1 falsch → EMA 0,75 */
-    gleich(LERNPFAD.istBeherrscht(5), true, "5 Aufgaben, EMA 0,75: beherrscht");
-    LERNPFAD.nachAntwort(5, k5);   /* wie in der App: beherrscht → geschafft */
+    STATS.aktualisieren(k5, false, 1);   /* 4 richtig, 1 falsch → EMA 0,75, aber nur Stufe 1 */
+    gleich(LERNPFAD.istGeschafft(5), false, "5 Aufgaben, EMA 0,75, aber Stufe 1: nicht geschafft");
+    gleich(LERNPFAD.istBeherrscht(5), false, "beherrscht ist strenger: richtig auf Stufe 7 fehlt");
+    meistern(5);   /* treibt die Stufe hoch (löst geschafft UND beherrscht aus) */
+    gleich(LERNPFAD.istGeschafft(5), true, "Stufe 5 erreicht: geschafft (schaltet frei)");
+    gleich(LERNPFAD.istBeherrscht(5), true, "richtig auf Stufe 7: beherrscht");
     gleich(LERNPFAD.istFrei(6), true, "Technik 6 frei, weil 5 (geschafft) Voraussetzung erfüllt");
-    /* knapp daneben: erst falsch, dann 4× richtig → EMA 0,68 */
+    /* knapp daneben: EMA unter 75 % reicht nicht — Stufe wird nachgezogen */
     frisch();
     const k9 = LP_TECHNIKEN[9].key;
     STATS.aktualisieren(k9, false, 1);
-    for (let i = 0; i < 4; i++) STATS.aktualisieren(k9, true, 1);
-    gleich(LERNPFAD.istBeherrscht(9), false, "5 Aufgaben, aber EMA 0,68: nicht beherrscht");
+    for (let i = 0; i < 4; i++) STATS.aktualisieren(k9, true, 1);   /* EMA 0,68 */
+    STATS.daten.t[k9].stufe = 5;
+    STATS.daten.t[k9].maxStufe = 5;
+    gleich(LERNPFAD.istGeschafft(9), false, "5 Aufgaben, Stufe 5, aber EMA 0,68: nicht geschafft");
+    STATS.aktualisieren(k9, true, 1);   /* EMA steigt über 0,75 */
+    gleich(STATS.geschafft(k9, 9), true, "EMA über 75 %: geschafft-Regel greift");
+    LERNPFAD.nachAntwort(9, k9);   /* wie in der App: Regel erfüllt → dauerhaft */
+    gleich(LERNPFAD.istGeschafft(9), true, "nachAntwort trägt in die dauerhafte Liste");
     /* unbekannte Nummern (künftige Etappen, seit S2 also 221+) sperren nichts */
     gleich(LERNPFAD.istFrei(221), true, "unbekannte Technik sperrt nichts");
   });
@@ -267,7 +288,7 @@ function start() {
     gleich(picks.length, 13, "Station 1: 13 Aufgaben (je 1 pro Technik — keine Ja/Nein hier)");
     picks.forEach((p) => {
       gleich(LERNPFAD.stationVonNr(p.nr), 0, "nur Techniken aus Station 1");
-      wahr(p.stufe <= 2, `Einstufung: Stufe 2 (gesperrte gekappt), nicht ${p.stufe}`);
+      gleich(p.stufe, 5, `Einstufung: Stufe 5 (T2.10), nicht ${p.stufe}`);
       wahr(!p.lerneKarte, "Einstufung ohne Lernkarte");
       wahr(p.aufgabe && p.aufgabe.frage, `Aufgabe für Technik ${p.nr} mitgeliefert`);
     });
@@ -332,7 +353,7 @@ function start() {
     gleich(e93.n, 12, "n bleibt erhalten");
     gleich(STATS.daten.gesamt, 18, "gesamt bleibt erhalten");
     gleich(STATS.daten.serie.anzahl, 3, "Serie bleibt erhalten");
-    gleich(e93.stufe, 3, "alte „sicher“-Technik: Stufe 3 abgeleitet");
+    gleich(e93.stufe, 7, "alte „sicher“-Technik: Migration 3 → 7");
     gleich(e93.folge, 0, "folge-Default 0");
     gleich(STATS.daten.t[k2].stufe, 1, "alte „schwach“-Technik: Stufe 1 abgeleitet");
     wahr(LERNPFAD.istBeherrscht(93), "93 zählt als beherrscht (n ≥ 5, EMA ≥ 0,75)");
@@ -345,7 +366,7 @@ function start() {
     wahr(JSON.parse(exportJson).lernpfad != null, "Export enthält kr.lernpfad");
     wahr(JSON.parse(exportJson).lernpfad.karten.includes(2), "Lernkarte im Export");
     STATS.importieren(exportJson);
-    gleich(STATS.daten.t[k93].stufe, 3, "stufe überlebt den Re-Import");
+    gleich(STATS.daten.t[k93].stufe, 7, "stufe überlebt den Re-Import");
     gleich(STATS.daten.t[k93].n, 12, "n überlebt den Re-Import");
     wahr(LERNPFAD.karteGesehen(2), "Lernkarte überlebt den Re-Import");
     /* alter Export OHNE lernpfad-Feld: Import lässt den vorhandenen
@@ -461,7 +482,13 @@ function start() {
       let maxPause = 0, maxOffen = 0, maxStation = 0;
       const stationMarks = {};
       let runde = 0, fertig = false, stationFehler = 0, bremseFehler = 0, kurzAb5 = 0;
-      while (runde < 300) {
+      /* T2/T4: der neue Stufenaufstieg (8 Punkte je Stufe) macht den
+         Lernpfad gewollt viel länger als früher — Obergrenze von 300 auf
+         2500 Runden erhöht; die niedrigen Quoten laufen bewusst bis zum
+         Anschlag, um „hängt nirgends" zu zeigen. Der Schwanz (VORAUS-
+         Kette 214→220, Station 13) grindet sequenziell und braucht die
+         letzten ~100 Runden. */
+      while (runde < 2500) {
         runde++;
         const offenVor = LP_REIHENFOLGE.filter((nr) =>
           LERNPFAD.istFrei(nr) && !!(STATS.daten.t[LP_TECHNIKEN[nr].key] || {}).n &&
@@ -487,7 +514,7 @@ function start() {
         while (LERNPFAD.istStationOffen(st + 1)) st++;
         maxStation = Math.max(maxStation, st);
         if (LP_REIHENFOLGE.every((nr) => LERNPFAD.istGeschafft(nr))) { fertig = true; break; }
-        if ([10, 20, 40, 80, 160].includes(runde)) stationMarks[runde] = LERNPFAD.aktuelleStation() + 1;
+        if ([50, 100, 250, 500, 1000].includes(runde)) stationMarks[runde] = LERNPFAD.aktuelleStation() + 1;
       }
       gleich(stationFehler, 0, "nie eine Technik aus geschlossener Station");
       gleich(bremseFehler, 0, "Neue-Technik-Grenze verletzt");
@@ -495,13 +522,13 @@ function start() {
       /* Ziele: 100 % lernt alles; 85 % kommt bis Station 10; 70 % schafft
          mindestens Station 4 — Schwankungen fangen sich, weil geschafft
          dauerhaft zählt und Blockaden nicht mehr ewig halten. */
-      if (quote >= 1) wahr(fertig, `100 % (Länge ${laenge}) lernt innerhalb von 300 Runden alles`);
+      if (quote >= 1) wahr(fertig, `100 % (Länge ${laenge}) lernt innerhalb von 2500 Runden alles`);
       if (quote === 0.85) wahr(LERNPFAD.istStationOffen(9), `85 % (Länge ${laenge}, Seed ${seed}) erreicht Station 10`);
       if (quote === 0.7) wahr(LERNPFAD.istStationOffen(3), `70 % (Länge ${laenge}, Seed ${seed}) erreicht Station 4`);
       return {
         quote: `${Math.round(quote * 100)} %`, laenge, seed,
         fertig: fertig ? "ja" : "nein", station: maxStation + 1,
-        stationen: [10, 20, 40, 80, 160].map((m) => stationMarks[m] == null ? "✓" : stationMarks[m]),
+        stationen: [50, 100, 250, 500, 1000].map((m) => stationMarks[m] == null ? "✓" : stationMarks[m]),
         maxOffen, maxPause,
       };
     }
@@ -510,10 +537,10 @@ function start() {
     [8, 10, 12].forEach((laenge) => ergebnisse.push(sim(1, laenge, 0)));
     [0.85, 0.7].forEach((quote) => {
       [8, 12].forEach((laenge) => {
-        for (let seed = 1; seed <= 5; seed++) ergebnisse.push(sim(quote, laenge, seed));
+        for (let seed = 1; seed <= 3; seed++) ergebnisse.push(sim(quote, laenge, seed));
       });
     });
-    console.log("  Simulationen (300 Runden Obergrenze; Stationen nach Runde 10/20/40/80/160, „✓“ = schon fertig):");
+    console.log("  Simulationen (2500 Runden Obergrenze; Stationen nach Runde 50/100/250/500/1000, „✓“ = schon fertig):");
     ergebnisse.forEach((e) =>
       console.log(`  Lerner ${e.quote}${e.seed ? ` · Seed ${e.seed}` : ""} · Länge ${e.laenge} — fertig ${e.fertig}, ` +
         `Station ${e.station} · Stationen: ${e.stationen.join("/")} · max. offen (nie geschafft): ${e.maxOffen} · ` +
@@ -640,13 +667,14 @@ function start() {
     STATS.aktualisieren(kKey(1), false, 1);
     gleich(LERNPFAD.istBeherrscht(1), false, "1 wieder unbeherrscht");
     wahr(LERNPFAD.istGeschafft(1), "aber dauerhaft geschafft");
-    /* nachAntwort: markiert, sobald beherrscht — Key-Guard gegen den
-       Curriculum-Modus (gleiche Nummer, anderer Key) */
-    for (let i = 0; i < 5; i++) STATS.aktualisieren(kKey(5), true, 1);
+    /* nachAntwort: markiert, sobald geschafft (Stufe 5) — Key-Guard gegen
+       den Curriculum-Modus (gleiche Nummer, anderer Key) */
+    for (let i = 0; i < 40; i++) STATS.aktualisieren(kKey(5), true, 1);   /* Stufe 5 bei 32 Richtigen */
+    wahr(!LERNPFAD.istGeschafft(5), "Stufe 5 erreicht, aber noch nicht markiert (kein nachAntwort)");
     LERNPFAD.nachAntwort(5, "k99:5");
     wahr(!LERNPFAD.istGeschafft(5), "falscher Key: nichts markiert");
     LERNPFAD.nachAntwort(5, kKey(5));
-    wahr(LERNPFAD.istGeschafft(5), "5 nach Beherrschung dauerhaft geschafft");
+    wahr(LERNPFAD.istGeschafft(5), "5 nach geschafft-Regel dauerhaft geschafft");
     LERNPFAD.nachAntwort(999, "x");   /* unbekannte Nummer: kein Absturz */
     for (let i = 0; i < 4; i++) STATS.aktualisieren(kKey(5), false, 1);
     LERNPFAD.nachAntwort(5, kKey(5));

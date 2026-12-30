@@ -134,11 +134,12 @@ const LERNPFAD_VORAUS = {
 
 /* Stufen-Sperren: Technik -> Stufe -> nötige Techniken (beherrscht).
    2/35/36 fragen auf "schwer" Kommazahlen ab, die erst mit Technik 10
-   (Station 5) dran sind; bis dahin bleibt die Stufe bei "normal". */
+   (Station 5) dran sind; bis dahin bleiben sie in den mittleren Stufen
+   (Feinstufe 6 = normaler Bereich, T2). */
 const LERNPFAD_STUFE_BRAUCHT = {
-  2: { 3: [10] },
-  35: { 3: [10] },
-  36: { 3: [10] },
+  2: { 7: [10], 8: [10], 9: [10] },
+  35: { 7: [10], 8: [10], 9: [10] },
+  36: { 7: [10], 8: [10], 9: [10] },
 };
 
 /* ---------- Technik-Register aus den geladenen Kategorien ---------- */
@@ -213,13 +214,17 @@ const LERNPFAD = (() => {
     speichern();
   }
 
-  /* Nach jeder Antwort: war die Technik gerade (wieder) beherrscht,
-     bleibt sie dauerhaft geschafft — auch wenn der Wert später sinkt.
-     key schützt vor Nummern aus dem Curriculum-Modus. */
+  /* Nach jeder Antwort: war die Technik gerade (wieder) beherrscht ODER
+     erfüllt sie die "geschafft"-Regel (mindestens 5 Aufgaben, 75 % und
+     Stufe 5 erreicht, T2.6), bleibt sie dauerhaft geschafft — der
+     Lernpfad rechnet Freischalten und Bremsen nur mit "geschafft", damit
+     niemand hängen bleibt. key schützt vor Nummern aus dem
+     Curriculum-Modus. */
   function nachAntwort(nr, key) {
     const t = LP_TECHNIKEN[nr];
     if (!t || (key && t.key !== key)) return;
-    if (geschafftHat(nr) || !istBeherrscht(nr)) return;
+    if (geschafftHat(nr)) return;
+    if (!istBeherrscht(nr) && !STATS.geschafft(t.key, nr)) return;
     if (daten.geschafft == null) daten.geschafft = [];
     daten.geschafft.push(nr);
     speichern();
@@ -232,13 +237,14 @@ const LERNPFAD = (() => {
     return !!(e && e.n > 0);
   }
 
-  /* "Beherrscht": Einstufungstest bestanden ODER mindestens 5 Aufgaben
-     mit Beherrschungswert >= 75 %. */
+  /* "Beherrscht" (grün): Einstufungstest bestanden ODER die Statistik
+     sagt beherrscht (EMA ab 75 % und eine Aufgabe auf Stufe 7+ richtig,
+     T2.6) — die Stufen-Sperre rechnet die höchste erlaubte Stufe mit. */
   function istBeherrscht(nr) {
     if (eingestuftHat(nr)) return true;
     const t = LP_TECHNIKEN[nr];
     if (!t) return false;
-    return STATS.beherrscht(t.key);
+    return STATS.beherrscht(t.key, nr);
   }
 
   /* Stationen: Station 1 offen; Station n öffnet, wenn n-1 offen ist und
@@ -289,9 +295,9 @@ const LERNPFAD = (() => {
     };
   }
 
-  /* Stufen-Sperre: höchste erlaubte Stufe <= gewünschte Stufe */
+  /* Stufen-Sperre: höchste erlaubte Stufe <= gewünschte Stufe (Feinstufen 1–9, T1) */
   function stufeFuer(nr, stufe) {
-    for (let s = Math.min(3, Math.max(1, stufe)); s >= 1; s--) {
+    for (let s = Math.min(9, Math.max(1, stufe)); s >= 1; s--) {
       const braucht = (LERNPFAD_STUFE_BRAUCHT[nr] || {})[s];
       if (!braucht || braucht.every((v) => geschafftHat(v))) return s;
     }
@@ -332,11 +338,15 @@ const LERNPFAD = (() => {
   function pick(nr, istNeu, grund) {
     const t = LP_TECHNIKEN[nr];
     const stat = stationVonNr(nr);
+    /* T2.4: mehr als 14 Tage nicht geübt → nächste Aufgabe eine Stufe
+       leichter (die gespeicherte Stufe ändert sich nicht) */
+    const roh = STATS.stufe(t.key);
+    const pause = (STATS.tageSeit(t.key) || 0) > SCHWIERIGKEIT.WERTE.tageAbstieg;
     return {
       nr, key: t.key, gen: t.gen, titel: `Technik ${nr} · ${t.titel}`,
       prio: t.prio, kat: t.kat,
       katTitel: stat >= 0 ? `Station ${stat + 1}: ${LERNPFAD_STATIONEN[stat].titel}` : "",
-      stufe: stufeFuer(nr, STATS.stufe(t.key)),
+      stufe: stufeFuer(nr, Math.max(1, roh - (pause ? 1 : 0))),
       lerneKarte: istNeu && !karteGesehen(nr),
       lernkarteHtml: t.html,
       /* Auswahlgrund (für Tests/Fehlersuche): "neu" = geplante neue
@@ -363,7 +373,11 @@ const LERNPFAD = (() => {
         if (ka !== kb) return ka - kb;                        /* schwache zuerst */
         const da = (STATS.daten.t[ta] || {}).letzte || "";
         const db = (STATS.daten.t[tb] || {}).letzte || "";
-        return da < db ? -1 : da > db ? 1 : 0;                /* lange nicht geübt zuerst */
+        if (da !== db) return da < db ? -1 : 1;               /* lange nicht geübt zuerst */
+        /* T2: am selben Tag ist „letzte" gleich — dann zählt der feinere
+           Runden-Zähler, sonst rotiert der Pool nicht (alles bliebe in
+           Dokumentordnung und nur die ersten Techniken würden geübt). */
+        return dranVon(a) - dranVon(b) || a - b;
       });
   }
 
@@ -452,7 +466,24 @@ const LERNPFAD = (() => {
           gesetzt = true;
         }
       }
-      if (!gesetzt && !addNeu(true)) break;
+      if (!gesetzt) {
+        gesetzt = addNeu(true);
+        if (!gesetzt) {
+          /* Letzte Stufe (T2): Pool ausgeschöpft, nichts Ungestuftes und
+             keine neue Technik — dann darf der Pool die 2-pro-Runde-Grenze
+             überschreiten, damit die Runde nicht halb leer bleibt (frühe
+             Runden mit Länge 12: Station 1 ist kleiner als die Runde und
+             der Rest wartet noch auf geschafft-Voraussetzungen). */
+          for (const nr of pool) {
+            if (picks.length >= anzahl) break;
+            genutzt.set(nr, (genutzt.get(nr) || 0) + 1);
+            dranSet(nr);
+            picks.push(pick(nr, false, "wiederholung"));
+            gesetzt = true;
+          }
+        }
+      }
+      if (!gesetzt) break;
     }
     speichern();
     return picks;
@@ -473,12 +504,17 @@ const LERNPFAD = (() => {
     st.tech.filter((nr) => !istBeherrscht(nr)).forEach((nr) => {
       const t = LP_TECHNIKEN[nr];
       if (!t) return;
-      const stufe = stufeFuer(nr, 2);
+      /* T2.10: Einstufungstest auf Stufe 5 (mittlere Stufe) */
+      const stufe = stufeFuer(nr, 5);
       const tasks = [];
-      for (let i = 0; i < 6 && tasks.length < 3; i++) {
+      const vermeide = [];
+      for (let i = 0; i < 9 && tasks.length < 3; i++) {
         try {
-          const task = t.gen(stufe);
-          if (task && task.frage) tasks.push(task);
+          const task = SCHWIERIGKEIT.ziehe(t.gen, stufe, nr, vermeide);
+          if (task && task.frage) {
+            tasks.push(task);
+            vermeide.push(String(task.frage));
+          }
         } catch (e) { /* Generator-Ausfall: weniger Aufgaben für diese Technik */ }
       }
       if (!tasks.length) return;   /* Generator kaputt: Technik fällt aus */

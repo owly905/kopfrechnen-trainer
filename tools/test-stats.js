@@ -50,14 +50,18 @@ function speicher(vorbelegt) {
 }
 
 function ladeStats(root, ls, jetzt = TAG2) {
-  const code = fs.readFileSync(path.join(root, "stats.js"), "utf8");
   const sandbox = {
     localStorage: ls, Date: ersatzDate(jetzt),
     JSON, Object, Number, String, Array, Error, Math,
   };
+  const ctx = vm.createContext(sandbox);
+  /* stats.js liest die benannten Werte aus schwierigkeit.js (T2.9) —
+     deshalb zuerst laden (Reihenfolge wie in index.html) */
+  vm.runInContext(fs.readFileSync(path.join(root, "schwierigkeit.js"), "utf8"), ctx, { filename: "schwierigkeit.js" });
+  const code = fs.readFileSync(path.join(root, "stats.js"), "utf8");
   /* stats.js deklariert STATS als const im Skript-Scope — per Rueckgabe
      herausholen, const wird keine Eigenschaft des vm-Kontexts. */
-  return vm.runInContext("(function(){\n" + code + "\nreturn STATS;\n})()", vm.createContext(sandbox), { filename: "stats.js" });
+  return vm.runInContext("(function(){\n" + code + "\nreturn STATS;\n})()", ctx, { filename: "stats.js" });
 }
 
 function start(root) {

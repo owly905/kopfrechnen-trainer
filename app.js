@@ -77,9 +77,9 @@ const state = {
 
 /* M4: die Aufgabe, die gerade dran ist (Hauptteil oder Wiederholung) */
 function aktuelleAufgabe() {
-  return state.wied.aktiv
+  return materialisiere(state.wied.aktiv
     ? state.wied.aufgaben[state.wied.idx]
-    : state.aufgaben[state.idx];
+    : state.aufgaben[state.idx]);
 }
 
 /* ---------- Bildschirme ---------- */
@@ -264,13 +264,44 @@ function stelleZusammen(pool, n) {
   return picks;
 }
 
-/* Stufe: Lernpfad-Picks bringen ihre (bereits gekappte) Stufe mit;
-   Krypto-Techniken aus dem normalen Pool werden hier gekappt,
-   Curriculum nutzt STATS.stufe unverändert. */
+/* Stufe (Feinstufen 1–9, T1): Lernpfad-Picks bringen ihre (bereits
+   gekappte, inkl. Pause-Abstieg) Stufe mit; sonst liest STATS die
+   gespeicherte Stufe. Mehr als 14 Tage Pause → die nächste Aufgabe eine
+   Stufe leichter (T2.4, die gespeicherte Stufe ändert sich nicht). Die
+   Pause prüfen HIER nur für Einträge ohne eigene Stufe (Modus-1-Pools),
+   damit Lernpfad-Picks nicht doppelt absteigen. Stufen-Sperren gelten
+   in beiden Modi, denn Modus 1 nutzt dieselben k…-Keys (T2.1). */
 function stufeFuerEintrag(e) {
   if (e.stufe != null) return e.stufe;
-  if (state.modus === 2 && e.nr != null) return LERNPFAD.stufeFuer(e.nr, STATS.stufe(e.key));
-  return STATS.stufe(e.key);
+  let s = STATS.stufe(e.key);
+  if ((STATS.tageSeit(e.key) || 0) > SCHWIERIGKEIT.WERTE.tageAbstieg) s = Math.max(1, s - 1);
+  if (e.nr != null) s = LERNPFAD.stufeFuer(e.nr, s);
+  return s;
+}
+
+/* T2.5: Platzhalter für die zweite Aufgabe derselben Technik in einer
+   Runde — sie wird JETZT erzeugt (nach der ersten Antwort), mit der
+   Stufe, die diese Antwort hinterlassen hat (Punkte/Stufe sind in STATS
+   schon aktualisiert). Genügt das nicht, fällt gen(stufe) direkt durch. */
+function materialisiere(a) {
+  if (!a || !a._lazy) return a;
+  const e = a._lazy.e;
+  const stufe = stufeFuerEintrag(e);
+  let task = null;
+  for (let i = 0; i < 3 && !task; i++) {
+    try { task = SCHWIERIGKEIT.ziehe(e.gen, stufe, e.nr, a._lazy.frageBekannt); } catch (err) { /* weiter */ }
+  }
+  if (!task || !task.frage) {
+    try { task = e.gen(stufe); } catch (err) { /* darunter fällt nichts mehr */ }
+  }
+  if (!task || !task.frage) throw new Error("Generator ohne Aufgabe");
+  const neu = Object.assign({}, task, {
+    key: e.key, nr: e.nr, titel: e.titel, prio: e.prio, katTitel: e.katTitel, stufe,
+    lerneKarte: e.lerneKarte, lernkarteHtml: e.lernkarteHtml,
+  });
+  Object.keys(a).forEach((f) => { delete a[f]; });
+  Object.assign(a, neu);
+  return a;
 }
 
 /* ---------- Einstufungstest auswerten ---------- */
@@ -337,6 +368,7 @@ function startRunde(modus) {
     return;
   }
   state.aufgaben = [];
+  const bekannte = new Map();   /* key → Fragen, die in dieser Runde schon dran waren */
   const fehl = [...eintraege];
   while (state.aufgaben.length < eintraege.length && fehl.length > 0) {
     const e = fehl.shift();
@@ -344,9 +376,26 @@ function startRunde(modus) {
     try {
       /* Einstufungs-Aufgaben wurden beim Zusammenstellen schon erzeugt
          (Formaterkennung) — dann nicht noch einmal generieren. */
-      const task = e.aufgabe || e.gen(stufe);
-      /* Absicherung: null/leere Generator-Ergebnisse überspringen */
+      let task;
+      if (e.aufgabe) {
+        task = e.aufgabe;
+      } else if (bekannte.has(e.key)) {
+        /* T2.5: die Technik ist schon in der Runde — die zweite Aufgabe
+           wird erst NACH der ersten Antwort erzeugt (Platzhalter, die
+           Stufe wirkt sofort). */
+        state.aufgaben.push(Object.assign({}, e, {
+          _lazy: { e, frageBekannt: (bekannte.get(e.key) || []).slice() },
+          stufe: null, gen: undefined, aufgabe: undefined,
+        }));
+        continue;
+      } else {
+        /* T1: Drittel-Ziehung nach Schwere, keine Frage doppelt in der Runde */
+        task = SCHWIERIGKEIT.ziehe(e.gen, stufe, e.nr, bekannte.get(e.key) || []);
+      }
       if (!task || !task.frage) throw new Error("Generator ohne Aufgabe");
+      const liste = bekannte.get(e.key) || [];
+      liste.push(String(task.frage));
+      bekannte.set(e.key, liste);
       state.aufgaben.push(Object.assign({}, task, {
         key: e.key, nr: e.nr, titel: e.titel, prio: e.prio, katTitel: e.katTitel, stufe,
         lerneKarte: e.lerneKarte, lernkarteHtml: e.lernkarteHtml,
@@ -357,8 +406,11 @@ function startRunde(modus) {
       if (ersatz) {
         const st = stufeFuerEintrag(ersatz);
         try {
-          const task = ersatz.aufgabe || ersatz.gen(st);
+          const task = ersatz.aufgabe || SCHWIERIGKEIT.ziehe(ersatz.gen, st, ersatz.nr, bekannte.get(ersatz.key) || []);
           if (!task || !task.frage) throw new Error("Generator ohne Aufgabe");
+          const liste = bekannte.get(ersatz.key) || [];
+          liste.push(String(task.frage));
+          bekannte.set(ersatz.key, liste);
           state.aufgaben.push(Object.assign({}, task, {
             key: ersatz.key, nr: ersatz.nr, titel: ersatz.titel, prio: ersatz.prio,
             katTitel: ersatz.katTitel, stufe: st,
@@ -773,6 +825,7 @@ function bildHtml(b) {
 function wiederholungsAufgaben(sel) {
   const gebraucht = new Map();   /* nr → Fragen, die es in dieser Runde gab */
   state.aufgaben.forEach((a) => {
+    if (a.frage == null) return;   /* T2.5-Platzhalter: noch nicht erzeugt */
     if (!gebraucht.has(a.nr)) gebraucht.set(a.nr, []);
     gebraucht.get(a.nr).push(String(a.frage));
   });

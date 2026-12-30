@@ -118,7 +118,7 @@ if (!globalThis.location) {
   globalThis.location = { protocol: "http:", host: "localhost", hostname: "localhost",
     origin: "http://localhost", href: "http://localhost/", search: "", hash: "" };
 }
-for (const rel of ["krypto/k11_kurven.js", "tricks.js", "formel.js", "stats.js", "karte.js", "lernpfad.js", "runde.js", "app.js"]) {
+for (const rel of ["krypto/k11_kurven.js", "schwierigkeit.js", "tricks.js", "formel.js", "stats.js", "karte.js", "lernpfad.js", "runde.js", "app.js"]) {
   vm.runInThisContext(fs.readFileSync(path.join(ROOT, rel), "utf8"), { filename: rel });
 }
 const K11_KAT = KRYPTO_KATS.find((k) => k.id === "k11");

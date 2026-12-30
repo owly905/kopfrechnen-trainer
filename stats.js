@@ -25,6 +25,10 @@ const STATS = (() => {
   let daten = { t: {}, serie: { letzter: "", anzahl: 0 }, heute: 0, gesamt: 0 };
   try { Object.assign(daten, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { /* neu anfangen */ }
 
+  /* T2.9: die benannten Werte stehen an EINER Stelle — in
+     schwierigkeit.js. Anzeige, Texte und Tests lesen sie von dort. */
+  const W = SCHWIERIGKEIT.WERTE;
+
   /* Befund A.7: lokales Datum statt toISOString() (UTC) verwenden */
   function lokalDatum(d) {
     const x = d || new Date();
@@ -34,19 +38,38 @@ const STATS = (() => {
   function speichern() { localStorage.setItem(KEY, JSON.stringify(daten)); }
 
   function eintrag(k) {
-    return daten.t[k] || (daten.t[k] = { n: 0, r: 0, ema: null, zeiten: [], letzte: null, stufe: 1, folge: 0 });
+    return daten.t[k] || (daten.t[k] = { n: 0, r: 0, ema: null, zeiten: [], letzte: null, stufe: 1, folge: 0, punkte: 0, maxStufe: 1, maxOkStufe: 0 });
   }
 
-  /* Lernpfad: alte Einträge (ohne stufe/folge) übernehmen — Stufe aus der
-     bisherigen Klassifikation ableiten, Folge bei 0 starten. */
+  /* T2.8 Migration: alte Einträge (Stufe 1–3, ohne maxStufe) übernehmen —
+     alte Stufe 1 → 1, 2 → 4, 3 → 7. Einmal Beherrschtes (nach der alten
+     Regel: 5 Aufgaben und EMA >= 75 %) bleibt beherrscht, deshalb
+     maxOkStufe auf die nötige Stufe heben. Einmal Geschafftes bleibt
+     geschafft (Lernpfad-Liste, unabhängig hiervon). */
   function normalisieren() {
     Object.keys(daten.t).forEach((k) => {
       const e = daten.t[k];
-      if (!Number.isInteger(e.stufe) || e.stufe < 1 || e.stufe > 3) {
-        const kl = klassifikation(k);
-        e.stufe = e.n === 0 ? 1 : kl === "sicher" ? 3 : kl === "schwach" ? 1 : 2;
+      if (e.maxStufe == null) {
+        /* alter Stand (vor Paket T): Stufe 1–3 in die Feinstufen mappen */
+        const alt = Number.isInteger(e.stufe) && e.stufe >= 1 && e.stufe <= 3 ? e.stufe : null;
+        if (e.n === 0) e.stufe = 1;
+        else if (alt != null) e.stufe = [1, 4, 7][alt - 1];
+        else {
+          const kl = klassifikation(k);
+          e.stufe = kl === "sicher" ? 7 : kl === "schwach" ? 1 : 4;
+        }
+        const altBeherrscht = e.n >= W.aufgabenGeschafft && e.ema != null && e.ema >= W.erfolgGeschafft;
+        e.maxStufe = e.stufe;
+        e.maxOkStufe = altBeherrscht ? Math.max(e.stufe, W.stufeBeherrscht) : 0;
+        e.punkte = 0;
+      } else {
+        e.stufe = Number.isInteger(e.stufe) && e.stufe >= 1 && e.stufe <= 9 ? e.stufe : 1;
+        e.maxStufe = Number(e.maxStufe) || e.stufe;
+        e.maxOkStufe = Number(e.maxOkStufe) || 0;
+        e.punkte = Number(e.punkte) || 0;
       }
-      e.folge = Number.isInteger(e.folge) ? e.folge : 0;
+      /* T2.3: folge zählt jetzt nur noch Falsche in Folge */
+      e.folge = Number.isInteger(e.folge) && e.folge >= 0 ? e.folge : 0;
     });
   }
 
@@ -72,13 +95,24 @@ const STATS = (() => {
     if (ok) e.r++;
     /* EMA: letzte Antworten zählen stärker (α = 0,25) */
     e.ema = e.ema === null ? (ok ? 1 : 0) : e.ema + 0.25 * ((ok ? 1 : 0) - e.ema);
-    /* Lernpfad (nur Krypto-Techniken, adaptiv): 3 Richtige in Folge = Stufe
-       hoch, 2 Falsche in Folge = Stufe runter. Curriculum (t…) behält
-       seine klassifikationsbasierte Stufe. */
+    /* T2.2/T2.3: Richtige geben einen Punkt, Falsche nehmen einen (nie
+       unter 0). Bei 8 Punkten eine Stufe höher, Punkte wieder bei 0;
+       3 Falsche in Folge eine Stufe tiefer (nie unter 1), Punkte wieder
+       bei 0. Keine Abkürzung für lange Serien. maxStufe/maxOkStufe
+       merken sich, wie hoch die Technik je war (geschafft/beherrscht). */
     if (EINST.adaptiv && /^k\d\d:/.test(k)) {
-      e.folge = ok ? (e.folge > 0 ? e.folge + 1 : 1) : (e.folge < 0 ? e.folge - 1 : -1);
-      if (e.folge >= 3) { e.stufe = Math.min(3, e.stufe + 1); e.folge = 0; }
-      else if (e.folge <= -2) { e.stufe = Math.max(1, e.stufe - 1); e.folge = 0; }
+      e.punkte = ok ? (e.punkte || 0) + 1 : Math.max(0, (e.punkte || 0) - 1);
+      if (ok) e.maxOkStufe = Math.max(e.maxOkStufe || 0, e.stufe);
+      e.folge = ok ? 0 : (e.folge || 0) + 1;
+      if (e.punkte >= W.punkteAuf && e.stufe < 9) {
+        e.stufe++;
+        e.punkte = 0;
+      } else if (e.folge >= W.falscheRunter && e.stufe > 1) {
+        e.stufe--;
+        e.punkte = 0;
+        e.folge = 0;
+      }
+      e.maxStufe = Math.max(e.maxStufe || 1, e.stufe);
     }
     if (zeitSek != null) {
       e.zeiten.push(Math.round(zeitSek * 10) / 10);
@@ -98,26 +132,63 @@ const STATS = (() => {
     return "sicher";
   }
 
-  /* Stufe 1 leicht / 2 normal / 3 schwer.
-     Krypto-Techniken (Lernpfad): gespeicherte Stufe pro Technik, neue
-     Techniken starten auf 1 (leicht). Curriculum: adaptiv nach Klassifikation. */
+  /* Feinstufen 1–9 (T1): Krypto-Techniken (Lernpfad) haben ihre Stufe
+     gespeichert, neue starten auf 1 — auch in Modus 1, denn beide Modi
+     nutzen dieselben k…-Keys. Curriculum-Tricks (t…): adaptiv nach
+     Klassifikation, mit derselben Mapping-Regel wie die Migration
+     (1 → 1, 2 → 4, 3 → 7). Feste Stufe in den Einstellungen bleibt
+     leicht/normal/schwer und heißt mittleres Drittel: 2/5/8 (T2.10). */
   function stufe(k) {
-    if (!EINST.adaptiv) return EINST.stufe;
+    if (!EINST.adaptiv) return [2, 5, 8][Math.min(3, Math.max(1, EINST.stufe)) - 1];
     if (/^k\d\d:/.test(k)) {
       const e = daten.t[k];
-      return e && Number.isInteger(e.stufe) ? e.stufe : 1;
+      return e && Number.isInteger(e.stufe) && e.stufe >= 1 && e.stufe <= 9 ? e.stufe : 1;
     }
     switch (klassifikation(k)) {
       case "schwach": return 1;
-      case "sicher": return 3;
-      default: return 2;
+      case "sicher": return 7;
+      default: return 4;
     }
   }
 
-  /* Lernpfad-Freischaltung: beherrscht ab 5 Aufgaben und EMA >= 75 % */
-  function beherrscht(k) {
+  /* T2.4: Tage seit der letzten Aufgabe (null = nie geübt). Die
+     Stufenwahl liest das, um nach langer Pause eine Stufe leichter zu
+     ziehen — die Stufe selbst wird dadurch nicht geändert. */
+  function tageSeit(k) {
     const e = daten.t[k];
-    return !!e && e.n >= 5 && e.ema != null && e.ema >= 0.75;
+    if (!e || typeof e.letzte !== "string" || !e.letzte) return null;
+    const p = e.letzte.split("-").map(Number);
+    if (p.length !== 3 || p.some((x) => !Number.isInteger(x))) return null;
+    const dann = new Date(p[0], p[1] - 1, p[2]);
+    return Math.floor((Date.now() - dann.getTime()) / 864e5);
+  }
+
+  /* T2.6 Beherrscht (grün): Erfolgswert ab 75 % UND eine Aufgabe auf
+     Stufe 7 oder höher richtig. Wo eine Stufen-Sperre das verhindert
+     (Technik mit niedrigerer Höchststufe), gilt die höchste erlaubte
+     Stufe — die Aufgabe wurde ohnehin nur auf der gekappten Stufe
+     gestellt, deshalb reicht die höchste erlaubte. */
+  function beherrscht(k, nr) {
+    const e = daten.t[k];
+    if (!e || e.ema == null || e.ema < W.erfolgGeschafft) return false;
+    let nötig = W.stufeBeherrscht;
+    if (nr != null && typeof LERNPFAD !== "undefined" && LERNPFAD && LERNPFAD.stufeFuer) {
+      nötig = Math.min(nötig, LERNPFAD.stufeFuer(nr, 9));
+    }
+    return (e.maxOkStufe || 0) >= nötig;
+  }
+
+  /* T2.6 Geschafft (schaltet frei): mindestens 5 Aufgaben, Erfolgswert
+     ab 75 % UND Stufe 5 erreicht (bei Sperre: die höchste erlaubte). */
+  function geschafft(k, nr) {
+    const e = daten.t[k];
+    if (!e || e.n < W.aufgabenGeschafft) return false;
+    if (e.ema == null || e.ema < W.erfolgGeschafft) return false;
+    let nötig = W.stufeGeschafft;
+    if (nr != null && typeof LERNPFAD !== "undefined" && LERNPFAD && LERNPFAD.stufeFuer) {
+      nötig = Math.min(nötig, LERNPFAD.stufeFuer(nr, 9));
+    }
+    return (e.maxStufe || 0) >= nötig;
   }
 
   /* Auswahlgewicht: Schwächen öfter (× Faktor), mal Prioritäts-Basis */
@@ -156,7 +227,9 @@ const STATS = (() => {
       e.ema = typeof e.ema === "number" ? e.ema : null;
       e.zeiten = Array.isArray(e.zeiten) ? e.zeiten : [];
       e.letzte = typeof e.letzte === "string" ? e.letzte : null;
-      /* stufe/folge fehlen in alten Exporten — werden gleich abgeleitet */
+      /* stufe/folge/punkte/maxStufe/maxOkStufe fehlen in alten Exporten —
+         normalisieren() mappt alte Stufen 1–3 auf 1/4/7 (T2.8) und füllt
+         die neuen Felder mit Standardwerten */
     });
     /* Nacharbeit 1: Quelle ist neu.serie.letzter — die zwei Zugriffe auf
        "letzte" lasen undefined, wodurch nach jedem Import das Serien-Datum
@@ -192,7 +265,7 @@ const STATS = (() => {
 
   return {
     get daten() { return daten; },   /* Befund A.7: immer das aktuelle Objekt */
-    aktualisieren, klassifikation, stufe, gewicht, beherrschung, beherrscht,
+    aktualisieren, klassifikation, stufe, gewicht, beherrschung, beherrscht, geschafft, tageSeit,
     exportieren, importieren, zuruecksetzen,
   };
 })();

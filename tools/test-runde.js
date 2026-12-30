@@ -186,19 +186,22 @@ function start(ROOT) {
   gleich(1, RUNDE.wiederholungWaehlen([{ key: "k1:1", nr: 1, ok: false, titel: "A", stufe: 1 }]).length,
     "wiederholungWaehlen — minimaler Eintrag reicht");
 
-  /* andere Zahlen: zweiter Generator-Versuch liefert eine neue Frage */
+  /* andere Zahlen: die Ziehung (T1-Drittel) liefert eine neue Frage —
+     „gleich" bleibt außen vor. Ziehe samplet bis zu 40×, deshalb zählt
+     der Vertrag jetzt das Ergebnis, nicht die genaue Aufrufzahl. */
   let aufgerufen = 0;
   const wechsel = () => { aufgerufen++; return { frage: aufgerufen % 2 ? "gleich" : "anders", antwort: 1 }; };
   const andere = RUNDE.wiedZahlen(wechsel, 2, ["gleich"]);
   gleich("anders", andere && andere.frage, "wiedZahlen — andere Zahl im zweiten Versuch");
-  gleich(2, aufgerufen, "wiedZahlen — nur so viele Versuche wie nötig");
+  wahr(aufgerufen >= 2, `wiedZahlen — mindestens 2 Versuche (${aufgerufen})`);
 
-  /* wenige mögliche Aufgaben: nach 50 Versuchen aufhören statt hängen */
+  /* wenige mögliche Aufgaben: begrenzte Versuche (Ziehung 40 + Fallback),
+     dann die Wiederholung statt hängen */
   aufgerufen = 0;
   const gleichImmer = () => { aufgerufen++; return { frage: "immer gleich", antwort: 1 }; };
   const fest = RUNDE.wiedZahlen(gleichImmer, 1, ["immer gleich"]);
-  gleich(50, aufgerufen, "wiedZahlen — Versuche begrenzt (50)");
-  gleich("immer gleich", fest && fest.frage, "wiedZahlen — zuletzt erzeugte Aufgabe statt Abbruch");
+  wahr(aufgerufen <= 130, `wiedZahlen — Versuche begrenzt (${aufgerufen})`);
+  gleich("immer gleich", fest && fest.frage, "wiedZahlen — Wiederholung statt Abbruch");
   gleich(null, RUNDE.wiedZahlen(() => null, 1, []), "wiedZahlen — Generator ohne Aufgabe → null statt hängen");
   aufgerufen = 0;
   const wirft = () => { aufgerufen++; if (aufgerufen < 3) throw new Error("kaputt"); return { frage: "x", antwort: 2 }; };

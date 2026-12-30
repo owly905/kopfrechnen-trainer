@@ -105,16 +105,22 @@
   /* Eine neue Aufgabe für eine Technik: so oft neu generieren, bis die
      Frage nicht mit einer der alten übereinstimmt (andere Zahlen) — aber
      höchstens WIED_VERSUCHE, danach die zuletzt erzeugte Aufgabe. Rein:
-     gen und alte Fragen kommen von außen. */
+     gen und alte Fragen kommen von außen.
+     T1/T2: die Ziehung läuft über SCHWIERIGKEIT.ziehe (Drittel der
+     Schwere), denn die Feinstufen 1–9 mappen auf gen(1..3) — direkt
+     gen(4) aufzurufen wäre falsch. ziehe vermeidet alte Fragen selbst. */
   function wiedZahlen(gen, stufe, alteFragen) {
+    let task = null;
+    try { task = SCHWIERIGKEIT.ziehe(gen, stufe, null, alteFragen); } catch (e) { /* unten weiter */ }
+    if (task && task.frage != null) return task;
     const alt = Array.isArray(alteFragen) ? alteFragen : [];
     let letzte = null;
     for (let i = 0; i < WIED_VERSUCHE; i++) {
-      let task = null;
-      try { task = gen(stufe); } catch (e) { continue; }
-      if (!task || task.frage == null) continue;
-      letzte = task;
-      if (!alt.includes(String(task.frage))) return task;
+      let versuch = null;
+      try { versuch = gen(Math.min(3, Math.max(1, stufe))); } catch (e) { continue; }
+      if (!versuch || versuch.frage == null) continue;
+      letzte = versuch;
+      if (!alt.includes(String(versuch.frage))) return versuch;
     }
     return letzte;
   }
