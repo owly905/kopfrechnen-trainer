@@ -589,7 +589,13 @@ KRYPTO_KATS.push({
            60/72/84/90 und p·q-Produkte bis 8·17 = 136; Faktoren teilerfremd,
            also φ = Produkt der Einzel-φ (Primpotenzregel aus 149). */
         const b = phiBausteine(n);
-        const schritte = [{ text: `${n} = ${b.faktorText}; für teilerfremde Faktoren multiplizieren sich die Einzel-φ.`, nr: 151 }];
+        /* S1: nur EINE Primzahlpotenz (z. B. 121 = 11^2) hat keine
+           teilerfremden Faktoren — direkt die Primpotenzregel aus 149
+           (φ(p^k) = p^k − p^(k−1), siehe Titel/html der 149). */
+        const einz = b.zerl.length === 1 ? b.zerl[0] : null;
+        const schritte = [{ text: einz
+          ? `${n} = ${b.faktorText}; mit der Regel aus 149: φ(${einz[0]}^${einz[1]}) = ${einz[0] ** (einz[1] - 1)} · ${einz[0] - 1} = ${ph}.`
+          : `${n} = ${b.faktorText}; für teilerfremde Faktoren multiplizieren sich die Einzel-φ.`, nr: 151 }];
         schritte.push({ text: `Einzeln: ${b.einzeln.join(", ")}.` });
         if (b.zerl.length > 1) schritte.push({ text: `${b.produkt} = ${ph}.` });
         schritte.push({ text: `Ergebnis: ${ph}` });
@@ -733,17 +739,32 @@ KRYPTO_KATS.push({
           { text: `${p} − 1 = ${primfaktoren(p - 1).join(" × ")}, Primteiler ${teiler.join(" und ")}.`, nr: 154 },
           { text: `Die Gruppenordnung ${p - 1} wird von jedem Primteiler geteilt; ${divText} ${einte} für ${expText}. Kommt dabei 1 heraus, liegt ${a} in einer echten Untergruppe.` },
         ];
+        /* S1: Potenzen, die eine frühere Prüfung schon gezeigt hat,
+           rechnet keine spätere noch einmal — „steht oben schon" und
+           von dort weiterrechnen. */
+        const gezeigt = new Set();
         ketten.forEach((k, i) => {
           k.schritte.forEach((z, j) => {
-            const urheber = j === 0 ? `${ordW[i]} Prüfung: ${z}` : z;
+            let zeile = z;
+            const m = z.match(new RegExp(`also ${a}\\^(\\d+) ≡ (\\d+) \\(mod ${p}\\)$`));
+            if (m) {
+              const kv = `${m[1]}=${m[2]}`;
+              if (gezeigt.has(kv)) zeile = `${a}^${m[1]} ≡ ${m[2]} steht oben schon`;
+              else gezeigt.add(kv);
+            }
+            const urheber = j === 0 ? `${ordW[i]} Prüfung: ${zeile}` : zeile;
             const schluss = j === k.schritte.length - 1
               ? (k.wert === 1 ? `; ein Treffer, ${a} liegt in einer echten Untergruppe.` : `; nicht 1.`)
               : `.`;
             schritte.push({ text: `${urheber}${schluss}` });
           });
         });
+        /* S1: Wortlaut nach Zahl der Prüfungen (vorher „alle 1 Prüfungen"). */
+        const nichtEins = ketten.length === 1 ? "Die Prüfung lieferte nicht 1"
+          : ketten.length === 2 ? "Beide Prüfungen lieferten nicht 1"
+          : `Alle ${ketten.length} Prüfungen lieferten nicht 1`;
         schritte.push({ text: istGen
-          ? `Antwort: Ja — alle ${ketten.length} Prüfungen lieferten nicht 1; ${a} erzeugt die ganze Gruppe.`
+          ? `Antwort: Ja — ${nichtEins}; ${a} erzeugt die ganze Gruppe.`
           : `Antwort: Nein — eine Prüfung lieferte 1; ${a} gehört zu einer echten Untergruppe.` });
         return {
           frage: `Ist ${a} ein Generator von Z_${p}*?`,

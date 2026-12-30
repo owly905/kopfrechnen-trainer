@@ -512,16 +512,26 @@ KRYPTO_KATS.push({
         let x = a, y = b;
         while (y > 0) { kette.push(`${x.toString(2)} mod ${y.toString(2)} = ${f2mod(x, y).toString(2)}`); const r = f2mod(x, y); x = y; y = r; }
         const g = f2gcd(a, b);
-        /* Q4: jede Euklid-Iteration als XOR-Kette (Helfer modZeilen). */
+        /* Q4: jede Euklid-Iteration als XOR-Kette (Helfer modZeilen).
+           S1.4: vor jeder neuen Division sagt die erste Zeile, was durch
+           was geteilt wird — sonst sieht man nicht, woher der neue
+           Dividend herkommt. Der Satz steht in derselben Zeile vor dem
+           ersten Abzug; die Abzüge selbst bleiben je einzeln. */
         const schritte = [
           { text: `Euklid für Polynome: der Rest wird der neue Divisor; der letzte Rest vor 0 ist der ggT.`, nr: 199 },
         ];
         let u = a, v = b;
+        let erstesPaar = true;
         while (v > 0) {
           const mz = modZeilen(u, v);
-          for (const s of mz.bildSchritte) schritte.push(s);
+          const ansage = `Jetzt ${u.toString(2)} durch ${erstesPaar ? "" : "den Rest "}${v.toString(2)}. `;
+          for (let i = 0; i < mz.bildSchritte.length; i++) {
+            const s = mz.bildSchritte[i];
+            schritte.push(i === 0 ? { text: `${ansage}${s.text}`, bild: s.bild } : s);
+          }
           u = v;
           v = mz.rest;
+          erstesPaar = false;
         }
         schritte.push({ text: `Der letzte Rest vor 0 ist ${g.toString(2)}; er ist der ggT.` });
         schritte.push({ text: `Ergebnis: ${g.toString(2)}` });
