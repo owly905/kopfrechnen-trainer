@@ -375,25 +375,45 @@ KRYPTO_KATS.push({
     {
       nr: 86, titel: "Primfaktorzerlegung", prio: 3,
       gen(stufe) {
-        const menge = stufe <= 1 ? [2, 3, 5, 7, 11, 13] : [2, 3, 5, 7, 11, 13, 17, 19, 23, 29];
-        const k = stufe <= 1 ? 2 : stufe === 2 ? ri(2, 3) : 3;
-        let n = 1;
-        const faktoren = [];
-        for (let i = 0; i < k; i++) {
-          const p = wahle(menge);
-          faktoren.push(p);
-          n *= p;
-        }
+        const menge = stufe <= 1 ? [2, 3, 5, 7, 11] : [2, 3, 5, 7, 11, 13];
+        const kMin = stufe <= 1 ? 2 : stufe === 2 ? 2 : 3;
+        const kMax = stufe <= 1 ? 3 : stufe === 2 ? 3 : 4;
+        const grenze = stufe <= 1 ? 200 : stufe === 2 ? 2000 : 20000;
+        let faktoren, n;
+        do {
+          const k = ri(kMin, kMax);
+          faktoren = [];
+          n = 1;
+          for (let i = 0; i < k; i++) {
+            const p = wahle(menge);
+            faktoren.push(p);
+            n *= p;
+          }
+        } while (n > grenze);
         faktoren.sort((a, b) => a - b);
+        /* Weg: von klein nach groß teilen; was übrig bleibt, ist prim. */
+        const teilungen = [];
+        let rest = n;
+        for (const p of [2, 3, 5, 7, 11, 13]) {
+          while (rest > p && rest % p === 0) { teilungen.push({ von: rest, p, nach: rest / p }); rest /= p; }
+          if (rest === p) break;
+        }
+        const wegTeile = teilungen.map((d) => `${d.von} / ${d.p} = ${d.nach}`).join(", ");
+        const schritte = [];
+        for (let i = 0; i < teilungen.length; i += 2) {
+          schritte.push({ text: teilungen.slice(i, i + 2).map((d) => `${d.von} / ${d.p} = ${d.nach}`).join(", ") });
+        }
+        schritte[0].nr = 86;
+        schritte.push({ text: `${rest} ist prim.` });
+        schritte.push({ text: `Also ${n} = ${faktoren.join("×")} (aufsteigend).` });
         return {
           frage: `${n} in Primfaktoren`,
           antwort: faktoren,
           format: "faktoren",
-          weg: `${n} = ${faktoren.join("×")}`,
-          html: `<p>Teile durch die kleinsten Primfaktoren: ${n} →
-            ${faktoren.map((p) => p).join(" × ")}.
-            Erst 2er abräumen, dann 3er, dann 5er …</p>
-            <p><b>Sonderfall:</b> Wiederholte Faktoren mitschreiben: 12 = 2×2×3 (nicht 2×6 — 6 ist nicht prim).</p>`,
+          weg: `${wegTeile} — ${rest} ist prim, also ${n} = ${faktoren.join("×")}`,
+          html: `<p>Von klein nach groß teilen: ${wegTeile}. ${rest} ist prim, also ${n} = ${faktoren.join("×")}.</p>
+            <p><b>Sonderfall:</b> Wiederholte Faktoren alle mitschreiben: 12 = 2×2×3 (nicht 2×6 — 6 ist nicht prim).</p>`,
+          schritte,
         };
       },
       html: `<p>Zahl schrittweise durch die kleinsten Primzahlen teilen.</p>
@@ -404,16 +424,26 @@ KRYPTO_KATS.push({
       nr: 87, titel: "Zweierpotenzen ausklammern", prio: 3,
       gen(stufe) {
         const k = ri(1, stufe <= 1 ? 3 : stufe === 2 ? 5 : 7);
-        const odd = ri(1, 31) * 2 + 1;
+        const kernMax = stufe <= 1 ? 30 : stufe === 2 ? 99 : 200;
+        const odd = 2 * ri(1, Math.floor((kernMax - 1) / 2)) + 1;
         const n = 2 ** k * odd;
+        /* Halbier-Kette bis zum ungeraden Kern. */
+        const kette = [n];
+        for (let i = 0; i < k; i++) kette.push(kette[i] / 2);
+        const schritte = [];
+        for (let i = 0; i < k; i++) schritte.push({ text: `${kette[i]} / 2 = ${kette[i + 1]}` });
+        schritte[0].nr = 87;
+        schritte.push({ text: k === 1
+          ? "Einmal halbiert: die größte Zweierpotenz ist 2 (nur eine Zwei)."
+          : `${k}-mal halbiert: ${Array(k).fill("2").join("×")} = ${2 ** k} (größte Zweierpotenz).` });
         return {
           frage: `Größte Zweierpotenz, die ${n} teilt`,
           antwort: 2 ** k,
           format: "int",
-          weg: `${n} = 2^${k} × ${odd} → ${2 ** k}`,
-          html: `<p>Halbiere ${n}, solange es glatt geht: ${k}-mal —
-            übrig bleibt der ungerade Kern ${odd}. Größte Zweierpotenz: 2^${k} = ${2 ** k}.</p>
+          weg: `${kette.join(" → ")} — ${k}-mal halbiert → 2^${k} = ${2 ** k}`,
+          html: `<p>${n} wiederholt glatt halbieren: ${kette.join(" → ")} — ${odd} ist ungerade. ${k}-mal halbiert: also 2^${k} = ${2 ** k}.</p>
             <p><b>Sonderfall:</b> In der Krypto: der 2-Anteil (v₂(n)) steckt in φ(p^k) (Technik 149) und überall, wo mit Zweierpotenzen skaliert wird.</p>`,
+          schritte,
         };
       },
       html: `<p>Den 2-Anteil einer Zahl abtrennen: wiederholt halbieren bis ungerade.</p>
@@ -453,39 +483,71 @@ KRYPTO_KATS.push({
     {
       nr: 89, titel: "Teiler systematisch auflisten", prio: 3,
       gen(stufe) {
-        const p1 = wahle([2, 3, 5, 7]);
-        /* Befund C.89: p1 und p2 können gleich sein → verschieden wählen,
-           sonst stimmt die Teilerformel (e1+1)·(e2+1) nicht */
-        let p2 = wahle([3, 5, 7, 11, 13]);
-        while (p2 === p1) p2 = wahle([3, 5, 7, 11, 13]);
-        const e1 = ri(1, stufe <= 1 ? 2 : 3), e2 = ri(1, stufe <= 1 ? 1 : 2);
-        const n = p1 ** e1 * p2 ** e2;
-        const t = teilerAnzahl(n);
+        /* Erst zerlegen, dann Teiler als Paare (d, n/d) auflisten — die
+           Formel „Exponent + 1 multiplizieren" gehört zu Technik 90.
+           Zahlen so, dass die Paarliste kurz bleibt: höchstens 12 Teiler. */
+        const grenze = stufe <= 1 ? 100 : stufe === 2 ? 400 : 900;
+        const maxE = stufe <= 1 ? 2 : 3;
+        const pool = stufe <= 1 ? [2, 3, 5, 7, 11] : [2, 3, 5, 7, 11, 13];
+        let n, faktoren;
+        do {
+          const ps = mischen(pool).slice(0, stufe === 1 ? wahle([2, 3]) : wahle([2, 2, 3]));
+          faktoren = [];
+          ps.forEach((p) => {
+            for (let i = 0, e = ri(1, maxE); i < e; i++) faktoren.push(p);
+          });
+          n = faktoren.reduce((a, b) => a * b, 1);
+        } while (n > grenze || teilerAnzahl(n) > 12);
+        faktoren.sort((a, b) => a - b);
+        const w = Math.floor(Math.sqrt(n));
+        /* Alle Teiler aus den Primfaktoren bilden, die kleinen behalten. */
+        const alle = [1];
+        faktoren.forEach((p) => alle.slice().forEach((d) => alle.push(d * p)));
+        const klein = [...new Set(alle)].filter((d) => d <= w).sort((a, b) => a - b);
+        const sortiert = [...new Set(alle)].sort((a, b) => a - b);
+        const t = sortiert.length;
+        const paare = klein.map((d) => `${d} × ${n / d} = ${n}`);
+        const schritte = [
+          { text: `Zerlegen: ${n} = ${faktoren.join("×")}.`, nr: 86 },
+          { text: `Aus ${faktoren.join("×")} sind die Teiler bis zur Wurzel: ${klein.join(", ")}.` },
+        ];
+        for (let i = 0; i < paare.length; i += 3) {
+          schritte.push({ text: paare.slice(i, i + 3).join(", ") });
+        }
+        schritte.push({ text: `Also ${t} Teiler: ${sortiert.join(", ")}.` });
         return {
           frage: `Wie viele Teiler hat ${n}?`,
           antwort: t,
           format: "int",
-          weg: `${n} = ${p1}^${e1} × ${p2}^${e2} → (${e1}+1)·(${e2}+1) = ${e1 + 1}·${e2 + 1} = ${t}`,
-          html: `<p>${n} = ${p1}^${e1} × ${p2}^${e2}. Jeder Teiler wählt pro Primzahl einen Exponenten 0…e.
-            Also (${e1}+1)·(${e2}+1) = ${t} Teiler.</p>
-            <p><b>Sonderfall:</b> Aufzählen in Paaren (d, n/d) bis √n — für kleine Zahlen schneller als die Formel.</p>`,
+          weg: `Zerlegen: ${n} = ${faktoren.join("×")}. Teiler bis ${w}: ${klein.join(", ")}` +
+            ` — ${paare.join(", ")} — also ${t} Teiler.`,
+          html: `<p>Erst zerlegen (${n} = ${faktoren.join("×")}), dann Teiler als Paare auflisten:
+            ${paare.join(", ")} — ${t} Teiler.
+            Schneller geht es mit der Formel (Technik 90).</p>
+            <p><b>Sonderfall:</b> Quadratzahlen haben eine ungerade Teileranzahl (√n paart mit sich selbst).</p>`,
+          schritte,
         };
       },
-      html: `<p>Teiler aus der Primfaktorzerlegung ableiten oder bis √n paarweise auflisten.</p>
-        <p><b>Beispiel:</b> 12: 1, 2, 3, 4, 6, 12 — sechs Teiler.</p>
+      html: `<p>Teiler paarweise auflisten: zerlegen, kleine Teiler bis √n nehmen, jedes d mit n/d paaren.</p>
+        <p><b>Beispiel:</b> 12: 1 und 12, 2 und 6, 3 und 4 — sechs Teiler.</p>
         <p><b>Sonderfall:</b> Quadratzahlen haben eine ungerade Teileranzahl (√n paart mit sich selbst).</p>`,
     },
     {
       nr: 90, titel: "Teileranzahl-Formel", prio: 2,
       gen(stufe) {
-        const e1 = ri(1, stufe <= 1 ? 3 : 5), e2 = ri(1, stufe <= 1 ? 2 : 3);
-        const p1 = wahle([2, 3]), p2 = wahle([5, 7, 11]);
+        const e1 = ri(1, stufe <= 1 ? 3 : 5), e2 = ri(1, 3);
+        const p1 = wahle([2, 3]), p2 = wahle(stufe <= 1 ? [5, 7, 11, 13] : [5, 7, 11]);
         const t = (e1 + 1) * (e2 + 1);
         return {
           frage: `${p1}^${e1} × ${p2}^${e2} — wie viele Teiler?`,
           antwort: t,
           format: "int",
           weg: `(${e1}+1) × (${e2}+1) = ${e1 + 1} × ${e2 + 1} = ${t}`,
+          schritte: [
+            { text: `Exponenten erhöhen: ${e1}+1 = ${e1 + 1}, ${e2}+1 = ${e2 + 1}.`, nr: 90 },
+            { text: `${e1 + 1} × ${e2 + 1} = ${t}.` },
+            { text: `Also ${t} Teiler.` },
+          ],
           html: `<p>Exponenten plus 1 multiplizieren: (${e1}+1)·(${e2}+1) = ${t}.
             Jeder Primfaktor kann mit Exponent 0 bis ${e1} bzw. ${e2} vertreten sein.</p>
             <p><b>Sonderfall:</b> Für n = p^k: k+1 Teiler (1, p, p², …). Beispiel: 2^3 × 3^2 → 4 × 3 = 12.</p>`,
@@ -498,17 +560,46 @@ KRYPTO_KATS.push({
     {
       nr: 91, titel: "ggT bestimmen", prio: 3,
       gen(stufe) {
-        const a = ri(12, stufe <= 1 ? 99 : stufe === 2 ? 299 : 999);
-        const b = ri(12, stufe <= 1 ? 99 : stufe === 2 ? 299 : 999);
-        const g = ggT(a, b);
+        const grenze = stufe <= 1 ? 99 : stufe === 2 ? 299 : 400;
+        let a, b, kette;
+        do {
+          if (Math.random() < 0.5) {
+            /* Konstruktiv: gemeinsamer Faktor g, a = g·u, b = g·v. */
+            const g0 = wahle([2, 3, 4, 5, 6, 7, 8, 9, 10, 12]);
+            const umax = Math.floor(grenze / g0);
+            let u = ri(2, umax), v = ri(2, umax);
+            while (u === v) v = ri(2, umax);
+            a = g0 * Math.max(u, v); b = g0 * Math.min(u, v);
+          } else {
+            a = ri(12, grenze); b = ri(12, grenze);
+          }
+          if (b > a) [a, b] = [b, a];
+          /* Euklid-Kette vorab rechnen; über 5 Divisionen neu ziehen. */
+          kette = [];
+          let x = a, y = b;
+          while (y > 0) {
+            const q = Math.floor(x / y), r = x - q * y;
+            kette.push({ x, y, q, r });
+            x = y; y = r;
+          }
+        } while (kette.length > 5 || a === b || kette.some((d) => d.q > 12));
+        const g = kette.length > 1 ? kette[kette.length - 2].r : b;
+        /* Letzter Euklid-Zug: Rest 0 — als glatte Division schreiben
+           statt „x − x = 0" (liest sich doppelt). */
+        const teil = kette.map((d, i) => i === kette.length - 1
+          ? `${d.x} : ${d.y} = ${d.q} — geht glatt auf`
+          : `${d.y} × ${d.q} = ${d.y * d.q}, ${d.x} − ${d.y * d.q} = ${d.r}, Rest ${d.r}`);
+        const schritte = [{ text: `Größere Zahl zuerst: ${a} und ${b}.`, nr: 91 }];
+        teil.forEach((t) => schritte.push({ text: `${t}.` }));
+        schritte.push({ text: `Der letzte Rest ist 0 — der Rest davor (${g}) ist der ggT.` });
         return {
           frage: `ggT(${a}, ${b})`,
           antwort: g,
           format: "int",
-          weg: `Euklid: ggT(${a}, ${b}) = ggT(${b}, ${a % b}) = … = ${g}`,
-          html: `<p>Euklidischer Algorithmus: das Größere modulo das Kleinere, weiter mit dem Rest —
-            der letzte Rest ≠ 0 ist der ggT: ${g}.</p>
+          weg: `Größere Zahl zuerst: ${a} und ${b}. ${teil.join(" ")} Der letzte Rest ist 0 — der Rest davor ist der ggT: ${g}.`,
+          html: `<p>Größere Zahl zuerst, dann Euklid mit ×−: ${teil.join(", ")} — der letzte Rest ≠ 0 ist der ggT: ${g}.</p>
             <p><b>Sonderfall:</b> Schneller Start: erst gemeinsame 2er/5er wegkürzen, dann Euklid.</p>`,
+          schritte,
         };
       },
       html: `<p>Euklid: (a, b) → (b, a mod b), bis Rest 0; der letzte Rest ≠ 0 ist der ggT.</p>
@@ -518,17 +609,59 @@ KRYPTO_KATS.push({
     {
       nr: 92, titel: "kgV bestimmen", prio: 3,
       gen(stufe) {
-        const a = ri(6, stufe <= 1 ? 40 : stufe === 2 ? 90 : 199);
-        const b = ri(6, stufe <= 1 ? 40 : stufe === 2 ? 90 : 199);
-        const l = kgV(a, b);
+        /* Konstruktiv: a = g·u, b = g·v mit ggT(v, u) = 1 ⇒ ggT(a, b) = g
+           genau und kgV = u·g·v = u·b. Neu ziehen, wenn kgV über 2000
+           liegt oder die Euklid-Kette länger als 3 Divisionen braucht. */
+        const vmax = stufe <= 1 ? 6 : stufe === 2 ? 12 : 20;
+        const gpool = stufe <= 1 ? [2, 3, 4, 5, 6] : [2, 3, 4, 5, 6, 7, 8, 9, 10, 12];
+        let u, v, g, a, b, kette;
+        do {
+          u = ri(2, 12);
+          g = wahle(gpool);
+          do { v = ri(2, vmax); } while (ggT(v, u) !== 1);
+          a = g * u; b = g * v;
+          kette = [];
+          let x = Math.max(a, b), y = Math.min(a, b);
+          while (y > 0) {
+            const q = Math.floor(x / y), r = x - q * y;
+            kette.push({ x, y, q, r });
+            x = y; y = r;
+          }
+        } while (u * g * v > 2000 || kette.length > 3 || kette.some((d) => d.q > 12));
+        const l = u * b;
+        /* Letzter Euklid-Zug glatt (wie Technik 91); Einstiegszeile fürs
+           Verständnis, welche beiden Zahlen gerechnet werden. */
+        const teil = kette.map((d, i) => i === kette.length - 1
+          ? `${d.x} : ${d.y} = ${d.q} — geht glatt auf`
+          : `${d.y} × ${d.q} = ${d.y * d.q}, ${d.x} − ${d.y * d.q} = ${d.r}, Rest ${d.r}`);
+        const schritte = [{ text: `Größere Zahl zuerst: ${Math.max(a, b)} und ${Math.min(a, b)}.`, nr: 92 }];
+        teil.forEach((t) => schritte.push({ text: `${t}.` }));
+        /* „a : g = u" nur anhängen, wenn der letzte Euklid-Zug nicht
+           schon genau diese Division war (sonst steht sie doppelt). */
+        if (a !== kette[kette.length - 1].x) {
+          schritte.push({ text: `${a} : ${g} = ${u}.` });
+        }
+        const rund = Math.round(b / 10) * 10;
+        let prod;
+        if (b < 10 || rund === b) {
+          prod = `${u} × ${b} = ${l}`;
+        } else {
+          const d = b - rund, s = d > 0 ? "+" : "−", ad = Math.abs(d);
+          prod = `${u} × ${b} aufteilen: ${u} × ${rund} = ${u * rund}, ${u} × ${ad} = ${u * ad}, ` +
+            `${u * rund} ${s} ${u * ad} = ${l}`;
+        }
+        schritte.push({ text: `${prod}.` });
+        schritte.push({ text: `Also ist ${l} das kgV von ${a} und ${b}.` });
         return {
           frage: `kgV(${a}, ${b})`,
           antwort: l,
           format: "int",
-          weg: `${a}·${b}/ggT(${a}, ${b}) = ${a * b}/${ggT(a, b)} = ${l}`,
-          html: `<p>kgV = Produkt / ggT: ${a}·${b} = ${a * b}, geteilt durch ggT ${ggT(a, b)} → ${l}.</p>
+          weg: `${teil.join(" ")} ${a} : ${g} = ${u}. ${prod}. Also kgV(${a}, ${b}) = ${l}.`,
+          html: `<p>Euklid mit ×−: ${teil.join(", ")} — der letzte Rest ≠ 0 ist der ggT: ${g}.
+            Dann ${a} : ${g} = ${u} und kgV = ${u} × ${b} = ${l}.</p>
             <p><b>Sonderfall:</b> kgV ist der „gemeinsame Nenner“ von Bruchadditionen (Technik 46)
             und die Periodenlänge kombinierter Zyklen.</p>`,
+          schritte,
         };
       },
       html: `<p>kgV(a, b) = a·b / ggT(a, b).</p>
@@ -538,23 +671,68 @@ KRYPTO_KATS.push({
     {
       nr: 93, titel: "Teilerfremdheit erkennen", prio: 3,
       gen(stufe) {
-        const ja = Math.random() < 0.5;
-        let a = ri(6, stufe <= 2 ? 99 : 999), b = ri(6, stufe <= 2 ? 99 : 999);
-        if (ja) { while (ggT(a, b) !== 1) b = ri(6, stufe <= 2 ? 99 : 999); }
-        else { const g = wahle([2, 3, 5, 7]); a = g * ri(2, 15); b = g * ri(2, 15); }
-        const g = ggT(a, b);
+        const grenze = stufe <= 1 ? 99 : 299;
+        const pool = stufe <= 1 ? [2, 3, 5, 7] : [2, 3, 5, 7, 11, 13];
+        let ja, g, X, Y;
+        do {
+          ja = Math.random() < 0.5;
+          if (ja) {
+            /* Ja: die kleinere Zahl konstruktiv zerlegbar, Y trifft
+               keinen ihrer Primteiler. */
+            const k = stufe <= 1 ? 2 : stufe === 2 ? ri(2, 3) : 3;
+            X = 1;
+            for (let i = 0; i < k; i++) X *= wahle(pool);
+            Y = ri(2, grenze);
+          } else {
+            /* Nein: gemeinsamer Primfaktor g steckt in beiden Zahlen. */
+            g = wahle([2, 3, 5, 7]);
+            const umax = Math.floor(grenze / g);
+            let u = ri(2, umax), w = ri(2, umax);
+            while (w === u) w = ri(2, umax);
+            X = g * u; Y = g * w;
+            if (Y < X) [X, Y] = [Y, X];
+          }
+        } while (X > grenze || Y <= X ||
+          (ja && pool.some((p) => X % p === 0 && Y % p === 0)));
+        /* Immer die kleinere Zahl X zerlegen (wie Technik 86). */
+        const teilungen = [];
+        let rest = X;
+        for (const p of pool) {
+          while (rest > p && rest % p === 0) { teilungen.push({ von: rest, p, nach: rest / p }); rest /= p; }
+          if (rest === p) break;
+        }
+        const primes = [...new Set(teilungen.map((t) => t.p))];
+        if (!primes.includes(rest)) primes.push(rest);
+        const teilTexte = teilungen.map((t) => `${t.von} / ${t.p} = ${t.nach}`);
+        const pruef = primes.map((p) => {
+          const q = Math.floor(Y / p), pq = p * q, r = Y % p;
+          return `${p} × ${q} = ${pq}, ${Y} − ${pq} = ${r}, Rest ${r} — ${r === 0 ? "geht auf" : "geht nicht auf"}`;
+        });
+        const schluss = ja
+          ? `Ja — ${X} und ${Y} teilen keinen Primfaktor, also teilerfremd.`
+          : `Nein — ${g} teilt beide, also nicht teilerfremd.`;
+        const schritte = [{ text: `Kleinere Zahl zuerst: ${X} zerlegen.`, nr: 93 }];
+        for (let i = 0; i < teilTexte.length; i += 2) schritte.push({ text: teilTexte.slice(i, i + 2).join(", ") });
+        schritte.push({ text: `${rest} ist prim.` });
+        pruef.forEach((t) => schritte.push({ text: `${t}.` }));
+        schritte.push({ text: schluss });
         return {
-          frage: `Sind ${a} und ${b} teilerfremd?`,
-          antwort: g === 1,
+          frage: `Sind ${X} und ${Y} teilerfremd?`,
+          antwort: ja,
           format: "bool",
-          weg: `ggT(${a}, ${b}) = ${g} → ${g === 1 ? "teilerfremd" : `gemeinsamer Teiler ${g}`}`,
-          html: `<p>Teilerfremd heißt ggT = 1. Euklid auf ${a} und ${b} gibt ggT = ${g}
-            — ${g === 1 ? "die Zahlen teilen keinen Primfaktor." : `gemeinsamer Faktor ${g}.`}</p>
+          weg: `Kleinere Zahl zuerst: ${X} zerlegen: ${teilTexte.join(", ")}, ${rest} ist prim — ` +
+            `Primteiler ${primes.join(", ")} an ${Y} prüfen: ${pruef.join("; ")}. ${schluss}`,
+          html: `<p>${X} zerlegen (${teilTexte.join(", ")}, ${rest} ist prim); Primteiler: ${primes.join(", ")}.
+            Jeden an ${Y} prüfen: ${pruef.join("; ")}.
+            ${ja ? "Keiner geht auf — teilerfremd." : `${g} geht auf — nicht teilerfremd.`}
+            (Euklid mit beiden Zahlen führt zum selben Ergebnis.)</p>
             <p><b>Sonderfall:</b> In der Krypto die Voraussetzung für Inverse mod n (Technik 114): teilerfremd ⇔ invertierbar.</p>`,
+          schritte,
         };
       },
-      html: `<p>Teilerfremd (koprim): ggT = 1 — per Euklid in Sekunden prüfbar.</p>
-        <p><b>Beispiel:</b> ggT(35, 64) = 1 → teilerfremd.</p>
+      html: `<p>Teilerfremd (koprim): kein gemeinsamer Primfaktor — per Euklid oder über die Zerlegung prüfbar.</p>
+        <p><b>Beispiel:</b> 35 und 64: 35 = 5 × 7; 5 × 12 = 60, 64 − 60 = 4, Rest 4 — geht nicht auf;
+        7 × 9 = 63, 64 − 63 = 1, Rest 1 — geht nicht auf → teilerfremd.</p>
         <p><b>Sonderfall:</b> Zwei verschiedene Primzahlen sind immer teilerfremd; n und n+1 auch.</p>`,
     },
     {

@@ -51,7 +51,15 @@ function start(anzahl) {
   const st1 = stationTech(0);
   const st2 = stationTech(1);
   const st3 = stationTech(2);
-  const schrittRegeln = (nr) => st1.has(nr) || st2.has(nr) || st3.has(nr);
+  /* NACHT 30.12.: allgemeine Schritt-Regeln gelten für ALLE fertigen
+     Stationen — die Liste wächst je fertiger Station (0-basiert). */
+  const FERTIGE_STATIONEN = [0, 1, 2, 3];
+  const fertigTech = (() => {
+    const s = new Set();
+    FERTIGE_STATIONEN.forEach((i) => stationTech(i).forEach((n) => s.add(n)));
+    return s;
+  })();
+  const schrittRegeln = (nr) => fertigTech.has(nr);
 
   /* B: erlaubte Produkt-Faktoren — kleines Einmaleins/Nullen (Faktor =
      Ziffer × Zehnerpotenz) oder mal 10/100/1000. */

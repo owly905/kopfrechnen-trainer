@@ -37,14 +37,17 @@ const ERWARTETE_KATS = ["k01", "k02", "k03", "k04", "k05", "k06", "k07", "k08", 
 const PRUEF = (() => {
   const SCHLIMM = /\bNaN\b|\bundefined\b|\bnull\b/;
 
-  /* ---------- schritte-Prüfung (Etappe 2, Stationen 1–3) ---------- */
+  /* ---------- schritte-Prüfung (Liste fertiger Stationen) ---------- */
 
   /* Stationen 1–3 = Techniken 1–9, 11–14, 15–28, 30, 31, 33–38, 75–85
-     (aus dem Lernpfad gelesen, nicht hart codiert; ohne lernpfad.js leer). */
+     (aus dem Lernpfad gelesen, nicht hart codiert; ohne lernpfad.js leer).
+     NACHT 30.12.: 0-basierte Liste der FERTIGEN Stationen — jede fertige
+     Station kommt dazu, schritte sind dort Pflicht, sonst verboten. */
+  const FERTIGE_STATIONEN = [0, 1, 2, 3];
   const SCHRITE_TECH = (() => {
     try {
       const s = new Set();
-      for (let i = 0; i < 3; i++) LERNPFAD_STATIONEN[i].tech.forEach((n) => s.add(n));
+      FERTIGE_STATIONEN.forEach((i) => LERNPFAD_STATIONEN[i].tech.forEach((n) => s.add(n)));
       return s;
     } catch (e) { return new Set(); }
   })();
@@ -302,7 +305,7 @@ const PRUEF = (() => {
             if (hatSchritte && (!schritte || schritte.length < 2)) {
               meld(g, stufe, "schritte", `fehlend oder zu kurz (${schritte ? schritte.length : 0} Schritte)`);
             } else if (!hatSchritte && schritte) {
-              meld(g, stufe, "schritte", "schritte vorhanden, obwohl nicht Station 1–3");
+              meld(g, stufe, "schritte", "schritte vorhanden, obwohl nicht in fertiger Station");
             } else if (hatSchritte) {
               schritteGeprueft++;
               schritteTech.add(g.name);
@@ -420,7 +423,7 @@ const PRUEF = (() => {
     L.push(`Generatoren: ${rep.generatoren} (Trick-Muster + Krypto-Techniken), nur Theorie: ${rep.theorie}`);
     L.push(`Aufgaben erzeugt: ${z(rep.aufgaben)} von ${z(rep.geplant)} geplant — Dauer ${rep.dauerSek} s`);
     L.push(`Unabhängig nachgerechnet: ${z(rep.nachgerechnet)} — nicht prüfbar: ${z(rep.nichtNachgerechnet)}`);
-    L.push(`Schritte geprüft (Stationen 1–3): ${z(rep.schritteGeprueft)} Aufgaben in ${rep.schritteTech} Techniken` +
+    L.push(`Schritte geprüft (fertige Stationen): ${z(rep.schritteGeprueft)} Aufgaben in ${rep.schritteTech} Techniken` +
       ` — bild nachgerechnet: ${z(rep.bildGeprueft)} Schritte`);
     L.push(`Kategorien geladen: ${rep.kats.join(", ") || "keine"}` +
       (rep.fehlendeKats.length ? ` — FEHLEN: ${rep.fehlendeKats.join(", ")}` : ""));
