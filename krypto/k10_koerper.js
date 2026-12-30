@@ -47,20 +47,40 @@ function xorZeilen(kopien) {
   return zeilen;
 }
 
+/* R2.3: dieselbe Kette als Einzelzeilen mit bild (a = laufender Wert,
+   b = verschobene Kopie); Start bei der ersten echten Kopie —
+   „0 ⊕ x = x" entfällt, die erste Kopie steht nur im Text. */
+function xorBildSchritte(kopien) {
+  const s = [];
+  let acc = 0;
+  for (const k of kopien) {
+    if (acc === 0) { acc = k.v; continue; }
+    const neu = acc ^ k.v;
+    s.push({ text: `${acc.toString(2)} ⊕ ${k.v.toString(2)} = ${neu.toString(2)}.`,
+      bild: { op: "⊕", a: acc, b: k.v, erg: neu, basis: 2 } });
+    acc = neu;
+  }
+  return s;
+}
+
 function modZeilen(a, m) {
   const dm = f2grad(m);
   let cur = a;
   const z = [];
+  const bildSchritte = [];
   while (f2grad(cur) >= dm) {
     const s = f2grad(cur) - dm;
     const shifted = m << s;
     const neu = cur ^ shifted;
-    z.push(`${cur.toString(2)} ⊕ ${shifted.toString(2)} = ${neu.toString(2)}`);
+    const gl = `${cur.toString(2)} ⊕ ${shifted.toString(2)} = ${neu.toString(2)}`;
+    z.push(gl);
+    bildSchritte.push({ text: gl + ".",
+      bild: { op: "⊕", a: cur, b: shifted, erg: neu, basis: 2 } });
     cur = neu;
   }
   const zeilen = [];
   for (let j = 0; j < z.length; j += 3) zeilen.push(z.slice(j, j + 3).join("; ") + ".");
-  return { zeilen, rest: cur };
+  return { zeilen, rest: cur, bildSchritte };
 }
 
 KRYPTO_KATS.push({
@@ -78,7 +98,7 @@ KRYPTO_KATS.push({
            bleibt Prosa (der Formel-Leser überspringt x-Gleichungen). */
         const schritte = [
           { text: `Über F₂ ist Addieren XOR; 1 ⊕ 1 = 0.`, nr: 188 },
-          { text: `Als Polynome: (${polyStr(a)}) + (${polyStr(b)}) = ${polyStr(erg) || "0"}.` },
+          { text: `Als Polynome: ${polyFaktor(a)} + ${polyFaktor(b)} = ${polyStr(erg) || "0"}.` },
           { text: `${a.toString(2)} ⊕ ${b.toString(2)} = ${erg.toString(2)}.`,
             bild: { op: "⊕", a, b, erg, basis: 2 } },
           { text: `Ergebnis: ${erg.toString(2)}` },
@@ -108,7 +128,8 @@ KRYPTO_KATS.push({
         const b = ri(2 ** g2, 2 ** (g2 + 1) - 1);
         const erg = f2mul(a, b);
         /* Q4: je 1 in b eine versetzte Kopie von a benennen, dann laufend
-           XOR-en (Start 0); die Gradsumme als prüfbare Gleichung. */
+           XOR-en; R2.3: je XOR eine bild-Zeile, Start bei der ersten
+           Kopie (kein „0 ⊕ x"). */
         const kopien = [];
         for (let i = 0; i <= g2; i++) if ((b >> i) & 1) kopien.push({ i, v: a << i });
         const schritte = [
@@ -116,7 +137,7 @@ KRYPTO_KATS.push({
           { text: `Die Grade sind ${g1} und ${g2}; ${g1} + ${g2} = ${g1 + g2}.` },
         ];
         for (const k of kopien) schritte.push({ text: `Die 1 an Stelle ${k.i} liefert die Kopie ${k.v.toString(2)}.` });
-        for (const z of xorZeilen(kopien)) schritte.push({ text: z });
+        for (const s of xorBildSchritte(kopien)) schritte.push(s);
         schritte.push({ text: `Ergebnis: ${erg.toString(2)}` });
         return {
           frage: `(${polyStr(a)}) · (${polyStr(b)}) über F₂ — als Bitstring`,
@@ -143,25 +164,24 @@ KRYPTO_KATS.push({
         const q = ri(2 ** gq, 2 ** (gq + 1) - 1);
         const r = ri(0, 2 ** gb - 1);                      // Grad < gb
         const a = f2mul(q, b) ^ r;
-        /* Q4: Schuldivision als XOR-Kette; Aufbesserung S1 (gq 1-2,
-           vorher nur 8 frage-Varianten). */
+        /* Q4: Schuldivision als XOR-Kette; R2.3: je Subtraktion eine
+           bild-Zeile (Rest ⊕ verschobener Teiler = neuer Rest). */
         const dm = f2grad(b);
         let cur = a;
-        const xz = [];
         const stellen = [];
+        const schritte = [
+          { text: `Division wie in der Schule; der höchste Term wird weggehoben, der Rest sinkt unter Grad ${dm}.`, nr: 190 },
+        ];
         while (f2grad(cur) >= dm) {
           const s = f2grad(cur) - dm;
           const shifted = b << s;
           const neu = cur ^ shifted;
-          xz.push(`${cur.toString(2)} ⊕ ${shifted.toString(2)} = ${neu.toString(2)}`);
+          schritte.push({ text: `${cur.toString(2)} ⊕ ${shifted.toString(2)} = ${neu.toString(2)}.`,
+            bild: { op: "⊕", a: cur, b: shifted, erg: neu, basis: 2 } });
           cur = neu;
           stellen.push(s);
         }
         const stListe = stellen.slice(0, -1).join(", ") + (stellen.length > 1 ? " und " : "") + stellen[stellen.length - 1];
-        const schritte = [
-          { text: `Division wie in der Schule; der höchste Term wird weggehoben, der Rest sinkt unter Grad ${dm}.`, nr: 190 },
-        ];
-        for (let j = 0; j < xz.length; j += 3) schritte.push({ text: xz.slice(j, j + 3).join("; ") + "." });
         schritte.push({ text: `Der Quotient ${q.toString(2)} sammelt die Stellen ${stListe}.` });
         schritte.push({ text: `Der Rest ${r.toString(2)} hat Grad unter ${dm}.` });
         schritte.push({ text: `Ergebnis: ${q.toString(2)}, ${r.toString(2)} — Quotient zuerst, dann Rest.` });
@@ -256,7 +276,8 @@ KRYPTO_KATS.push({
         const a = ri(2 ** g1, 2 ** (g1 + 1) - 1);
         const b = ri(2 ** g2, 2 ** (g2 + 1) - 1);
         const erg = f2mul(a, b);
-        /* Q4: Bit-Sicht — je 1 in b eine versetzte Kopie von a, laufend XOR. */
+        /* Q4: Bit-Sicht — je 1 in b eine versetzte Kopie von a, laufend XOR;
+           R2.3: je XOR eine bild-Zeile, Start bei der ersten Kopie. */
         const kopien = [];
         for (let i = 0; i <= g2; i++) if ((b >> i) & 1) kopien.push({ i, v: a << i });
         const schritte = [
@@ -264,7 +285,7 @@ KRYPTO_KATS.push({
           { text: `Die Grade sind ${g1} und ${g2}; ${g1} + ${g2} = ${g1 + g2}.` },
         ];
         for (const k of kopien) schritte.push({ text: `Die 1 an Stelle ${k.i} liefert die Kopie ${k.v.toString(2)}.` });
-        for (const z of xorZeilen(kopien)) schritte.push({ text: z });
+        for (const s of xorBildSchritte(kopien)) schritte.push(s);
         schritte.push({ text: `Ergebnis: ${erg.toString(2)}` });
         return {
           frage: `${a.toString(2)} · ${b.toString(2)} über F₂, ohne Überträge (binär antworten)`,
@@ -288,13 +309,18 @@ KRYPTO_KATS.push({
         let a = 2 ** grad;                                  // Leitterm x^grad
         for (let i = 0; i < grad; i++) if (Math.random() < 0.4) a += 2 ** i;
         if (a === 2 ** grad && grad >= 1) a += 1;           // reines x^grad vermeiden
-        /* Q4: Terme benennen, Bitanzahl als Gleichung, Lücken erwähnen. */
-        const terme = [];
-        for (let i = grad; i >= 0; i--) if ((a >> i) & 1) terme.push(i === 0 ? "1" : i === 1 ? "x" : `x^${i}`);
-        const lueckig = grad + 1 > terme.length;
+        /* Q4: Terme benennen, Bitanzahl als Gleichung; R2.4: Bit für Bit,
+           welcher Term da ist und welcher fehlt. */
+        const bitFuerBit = [];
+        let gesetzt = 0;
+        for (let i = grad; i >= 0; i--) {
+          if ((a >> i) & 1) gesetzt++;
+          bitFuerBit.push(`${i === 0 ? "1" : i === 1 ? "x" : `x^${i}`} ${(a >> i) & 1 ? "da" : "fehlt"}`);
+        }
+        const lueckig = grad + 1 > gesetzt;
         const schritte = [
           { text: `Koeffizient von x^i ist Bit i, von rechts gezählt; der höchste Exponent steht links.`, nr: 194 },
-          { text: `Gesetzt sind die Terme ${terme.slice(0, -1).join(", ")} und ${terme[terme.length - 1]}.` },
+          { text: `Bit für Bit (x^${grad} bis 1): ${bitFuerBit.join(", ")}.` },
           { text: `Grad ${grad} heißt ${grad + 1} Bits; ${grad} + 1 = ${grad + 1}.` },
         ];
         if (lueckig) schritte.push({ text: `Fehlende Terme sind 0-Bits, der Bitstring rückt sie nicht auf.` });
@@ -353,12 +379,13 @@ KRYPTO_KATS.push({
         const ga = stufe <= 1 ? ri(gm, gm + 1) : stufe === 2 ? ri(gm + 1, gm + 2) : ri(gm + 1, gm + 3);
         let a = ri(2 ** ga, 2 ** (ga + 1) - 1);
         const erg = f2mod(a, m);
-        /* Q4: jede Wegheb-Iteration als XOR-Gleichung (Helfer modZeilen). */
+        /* Q4: jede Wegheb-Iteration als XOR-Gleichung (Helfer modZeilen);
+           R2.3: je Subtraktion eine eigene bild-Zeile. */
         const mz = modZeilen(a, m);
         const schritte = [
           { text: `Rest wie in der Schuldivision; solange der Grad ≥ ${gm} ist, wird der höchste Term weggehoben.`, nr: 196 },
         ];
-        for (const z of mz.zeilen) schritte.push({ text: z });
+        for (const s of mz.bildSchritte) schritte.push(s);
         schritte.push({ text: `Ergebnis: ${erg.toString(2)}` });
         return {
           frage: `${polyStr(a)} mod ${polyStr(m)} über F₂ — als Bitstring`,
@@ -470,8 +497,17 @@ KRYPTO_KATS.push({
       gen(stufe) {
         const ga = stufe <= 1 ? ri(2, 3) : stufe === 2 ? ri(3, 4) : ri(4, 5);
         const gb = stufe <= 1 ? ri(1, 2) : ri(2, 3);
-        let a = ri(2 ** ga, 2 ** (ga + 1) - 1);
-        let b = ri(2 ** gb, 2 ** (gb + 1) - 1);
+        /* R2.3: je Subtraktion eine bild-Zeile — lange Euklid-Ketten würden
+           mit den 3 Textschritten über 12 Schritte; deshalb a, b neu ziehen,
+           bis höchstens 9 bild-Zeilen zusammenkommen. */
+        let a, b;
+        for (let versuch = 0; ; versuch++) {
+          a = ri(2 ** ga, 2 ** (ga + 1) - 1);
+          b = ri(2 ** gb, 2 ** (gb + 1) - 1);
+          let n = 0, x0 = a, y0 = b;
+          while (y0 > 0) { const mz0 = modZeilen(x0, y0); n += mz0.bildSchritte.length; x0 = y0; y0 = mz0.rest; }
+          if (n <= 9 || versuch >= 40) break;
+        }
         const kette = [];
         let x = a, y = b;
         while (y > 0) { kette.push(`${x.toString(2)} mod ${y.toString(2)} = ${f2mod(x, y).toString(2)}`); const r = f2mod(x, y); x = y; y = r; }
@@ -483,7 +519,7 @@ KRYPTO_KATS.push({
         let u = a, v = b;
         while (v > 0) {
           const mz = modZeilen(u, v);
-          for (const z of mz.zeilen) schritte.push({ text: z });
+          for (const s of mz.bildSchritte) schritte.push(s);
           u = v;
           v = mz.rest;
         }
@@ -569,17 +605,26 @@ KRYPTO_KATS.push({
         const a = ri(1, 2 ** grad - 1), b = ri(1, 2 ** grad - 1);
         const produkt = f2mul(a, b);
         const erg = f2mod(produkt, m);
-        /* Q4: Produkt-Zeile und Reduktions-Zeile getrennt (AUFTRAG 6). */
+        /* Q4: Produkt-Zeile und Reduktions-Zeile getrennt (AUFTRAG 6);
+           R2.3: je XOR eine bild-Zeile (a = bisheriges Produkt, b =
+           Teilprodukt bzw. verschobenes Reduktionspolynom), Start bei der
+           ersten Kopie. Die Zwischenzeile „Das Produkt ist …" entfällt nur,
+           wenn Produkt- und Reduktionsphase beide bild-Zeilen haben —
+           der letzte Produkt-Schritt endet dann schon mit dem Produkt. */
         const kopien = [];
         for (let i = 0; i <= f2grad(b); i++) if ((b >> i) & 1) kopien.push({ i, v: a << i });
+        const produktZeilen = xorBildSchritte(kopien);
         const schritte = [
           { text: `Erst ohne Überträge multiplizieren, dann mod ${m.toString(2)} reduzieren.`, nr: 202 },
         ];
-        for (const z of xorZeilen(kopien)) schritte.push({ text: z });
-        schritte.push({ text: `Das Produkt ist ${produkt.toString(2)}.` });
+        for (const k of kopien) schritte.push({ text: `Die 1 an Stelle ${k.i} liefert die Kopie ${k.v.toString(2)}.` });
+        for (const s of produktZeilen) schritte.push(s);
         const mz = modZeilen(produkt, m);
-        if (mz.zeilen.length) {
-          for (const z of mz.zeilen) schritte.push({ text: z });
+        if (!produktZeilen.length || !mz.bildSchritte.length) {
+          schritte.push({ text: `Das Produkt ist ${produkt.toString(2)}.` });
+        }
+        if (mz.bildSchritte.length) {
+          for (const s of mz.bildSchritte) schritte.push(s);
         } else {
           schritte.push({ text: `Das Produkt bleibt unter 2^${grad}, kein Reduzieren nötig.` });
         }
@@ -699,9 +744,24 @@ KRYPTO_KATS.push({
           const sqStellen = stStellen.map((i) => 2 * i);
           const schritte = [
             { text: `Frobenius quadriert in Charakteristik 2; Bit i wandert zu 2i.`, nr: 205 },
-            { text: `${a.toString(2)} hat 1en an den Stellen ${stStellen.slice(0, -1).join(", ")}${stStellen.length > 1 ? " und " : ""}${stStellen[stStellen.length - 1]}; quadriert stehen sie bei ${sqStellen.slice(0, -1).join(", ")}${sqStellen.length > 1 ? " und " : ""}${sqStellen[sqStellen.length - 1]}.` },
+            { text: `${a.toString(2)} hat 1en an den Stellen ${stStellen.slice(0, -1).join(", ")}${stStellen.length > 1 ? " und " : ""}${stStellen[stStellen.length - 1]}; quadriert stehen sie bei ${sqStellen.slice(0, -1).join(", ")}${sqStellen.length > 1 ? " und " : ""}${sqStellen[sqStellen.length - 1]}${kopien.length > 1 ? `; die erste Spreizung ${kopien[0].v.toString(2)} ist der Startwert der Kette` : ""}.` },
           ];
-          for (const z of xorZeilen(kopien)) schritte.push({ text: z });
+          /* R2.3-Nachtrag: keine „0 ⊕ x"-Rechnung — der laufende Wert beginnt
+             mit der ersten Spreizung (im Schritt davor benannt), die erste
+             echte XOR-Rechnung zweier Nicht-Null-Werte kommt zuerst. */
+          const z = [];
+          let acc = 0;
+          for (const k of kopien) {
+            if (acc === 0) { acc = k.v; continue; }
+            const neu = acc ^ k.v;
+            z.push(`${acc.toString(2)} ⊕ ${k.v.toString(2)} = ${neu.toString(2)}`);
+            acc = neu;
+          }
+          if (z.length) {
+            for (let j = 0; j < z.length; j += 3) schritte.push({ text: z.slice(j, j + 3).join("; ") + "." });
+          } else {
+            schritte.push({ text: `Das Quadrat ist ${quadrat.toString(2)}.` });
+          }
           const mz = modZeilen(quadrat, m);
           if (mz.zeilen.length) for (const z of mz.zeilen) schritte.push({ text: z });
           else schritte.push({ text: `Das Quadrat bleibt unter 2^${grad}, kein Reduzieren nötig.` });
@@ -725,7 +785,7 @@ KRYPTO_KATS.push({
           { text: `${p} ist prim; der Frobenius fixiert den Primkörper F_${p}.`, nr: 205 },
           { text: `Frobenius: a^${p} ≡ a (mod ${p}); ${a}^${p} ≡ ${a} (mod ${p}).` },
         ];
-        if (stufe === 2) schritte.push({ text: `${a}^${p - 1} ≡ 1 (mod ${p}); die Division durch ${a} liefert genau die Form.` });
+        if (stufe === 2) schritte.push({ text: `Fermat: ${a}^${p - 1} ≡ 1 (mod ${p}).` });
         schritte.push({ text: `Ergebnis: ${a}` });
         return {
           frage: `${a}^${p} mod ${p}`,

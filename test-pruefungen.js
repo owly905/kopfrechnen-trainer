@@ -842,6 +842,82 @@ const PRUEF = (() => {
     return gleichungen;
   }
 
+  /* ---------- R2 Punkt 1: Potenz-Sprung-Regel (nur Station 11 = 141–163) ----------
+     Steht in einem Schritt „a^k ≡ r (mod m)" mit Zahl a, k ≥ 2 und Zahl r,
+     muss im selben Schritt oder im Schritt davor das Produkt stehen:
+     „9 × 5 = 45" (Wert ≡ r (mod m)), „5^3 × 5^3" (Exponenten addieren sich
+     zu k) oder „a × a". Sonst genügt im Schritt davor ein Potenz-Abstieg
+     desselben Basiswerts („5^3 ≡ …" mit kleinerem Exponenten, mod m).
+     Ausnahme ENG (gegebene Tatsachen): das Wort Ordnung/Fermat/Euler/
+     Frobenius im selben Schritt, oder r = 1 und k = m−1 bzw. k = φ(m)
+     (Exponent = Gruppenordnung bzw. p−1). a^((p−1)/t) ist KEINE gegebene
+     Tatsache mehr. Nicht genügt: nur das Endergebnis. */
+  const SPRUNG_WORT = /ordnung|fermat|euler|frobenius/i;
+  const SPRUNG_KONGR = /(\d{1,4})\^(\d{1,4})\s*≡\s*(-?\d{1,9})\s*\(mod\s*(\d{1,9})\)/g;
+  const SPRUNG_ALLE = /(\d{1,4})\^(\d{1,4})\s*≡(.{1,80}?)\(mod\s*(\d{1,9})\)/g;
+  const SPRUNG_PROD = /(-?\d{1,9})\s*×\s*(-?\d{1,9})\s*=\s*(-?\d{1,9})/g;
+  const SPRUNG_POWPROD = /(\d{1,4})\^(\d{1,4})\s*×\s*(\d{1,4})\^(\d{1,4})/g;
+  const SPRUNG_SELB = /(\d{1,4})\s*×\s*\1(?![\d^])/g;
+  const SPRUNG_PHI = new Map();
+
+  function phiVon(n) {
+    if (SPRUNG_PHI.has(n)) return SPRUNG_PHI.get(n);
+    let out = null;
+    if (Number.isInteger(n) && n >= 1 && n <= 1000000) {
+      let m = n, phi = 1;
+      for (let t = 2; t * t <= m; t++) {
+        if (m % t === 0) { let pk = 1; while (m % t === 0) { m /= t; pk *= t; } phi *= pk - pk / t; }
+      }
+      if (m > 1) phi *= m - 1;
+      out = phi;
+    }
+    SPRUNG_PHI.set(n, out);
+    return out;
+  }
+
+  /* liefert die erste gesprungene Kongruenz (für die Meldung) oder null */
+  function potenzSprungFund(rohText, prevRoh) {
+    const t = normText(rohText);
+    if (SPRUNG_WORT.test(t)) return null;            /* gegebene Tatsache benannt */
+    /* kleinere Potenzen desselben Basiswerts im Schritt davor (Abstieg) */
+    const abstieg = [];
+    let am;
+    SPRUNG_ALLE.lastIndex = 0;
+    while ((am = SPRUNG_ALLE.exec(normText(prevRoh))) !== null) {
+      abstieg.push({ b: Number(am[1]), k: Number(am[2]), m: Number(am[4]) });
+    }
+    const modPos = (x, m) => ((x % m) + m) % m;
+    let zm;
+    SPRUNG_KONGR.lastIndex = 0;
+    while ((zm = SPRUNG_KONGR.exec(t)) !== null) {
+      const b = Number(zm[1]), k = Number(zm[2]), r = Number(zm[3]), m = Number(zm[4]);
+      if (k < 2) continue;
+      if (r === 1 && (k === m - 1 || k === phiVon(m))) continue; /* p−1 bzw. Gruppenordnung */
+      let ok = false, pm;
+      SPRUNG_PROD.lastIndex = 0;
+      while ((pm = SPRUNG_PROD.exec(t)) !== null) {   /* „9 × 5 = 45" */
+        if (modPos(Number(pm[3]), m) === modPos(r, m)) { ok = true; break; }
+      }
+      if (!ok) {
+        SPRUNG_POWPROD.lastIndex = 0;
+        while ((pm = SPRUNG_POWPROD.exec(t)) !== null) {  /* „5^3 × 5^3" */
+          if (Number(pm[1]) === b && Number(pm[3]) === b &&
+              Number(pm[2]) + Number(pm[4]) === k) { ok = true; break; }
+        }
+      }
+      if (!ok && k === 2) {
+        SPRUNG_SELB.lastIndex = 0;
+        while ((pm = SPRUNG_SELB.exec(t)) !== null) {  /* „a × a" */
+          if (Number(pm[1]) === b) { ok = true; break; }
+        }
+      }
+      if (ok) continue;
+      if (abstieg.some((x) => x.b === b && x.m === m && x.k < k)) continue; /* „5^3 ≡ …" davor */
+      return zm[0].replace(/\s+/g, " ");
+    }
+    return null;
+  }
+
   function start(opts) {
     const N = opts && opts.anzahl ? Math.max(1, Math.floor(opts.anzahl)) : 2000;
     const ladefehler = (opts && opts.ladefehler) || [];
@@ -880,6 +956,10 @@ const PRUEF = (() => {
     let strichAnzahl = 0;
     const strichGesehen = new Set();
     const strichBeispiele = [];
+    /* R2 Punkt 1: Potenz-Sprung-Funde (Station 11), je Technik gezählt */
+    let sprungAnzahl = 0;
+    const sprungTech = new Map();
+    const sprungBeispiele = [];
     function meldUnlesbar(g, stufe, detail) {
       unlesbarAnzahl++;
       const key = `${g.name}|${stufe}|${detail.slice(0, 80)}`;
@@ -1008,6 +1088,19 @@ const PRUEF = (() => {
                   meld(g, stufe, "schritte", `Schritt ${i + 1}: Übertrags-/Leih-Hinweis, aber kein bild`);
                   schritteOk = false;
                 }
+                /* R2 Punkt 1: Potenz-Sprung — nur Station 11 (Techniken 141–163) */
+                if (g.lpNr >= 141 && g.lpNr <= 163) {
+                  const sprung = potenzSprungFund(s.text, i > 0 ? schritte[i - 1].text : "");
+                  if (sprung) {
+                    sprungAnzahl++;
+                    sprungTech.set(g.lpNr, (sprungTech.get(g.lpNr) || 0) + 1);
+                    if (sprungBeispiele.length < 5) {
+                      sprungBeispiele.push(`${g.name}/S${stufe} Schritt ${i + 1}: ${sprung}`);
+                    }
+                    meld(g, stufe, "schritte",
+                      `Schritt ${i + 1}: Potenz-Sprung „${sprung}" — Produkt fehlt hier und im Schritt davor`);
+                  }
+                }
               });
               /* N4 (172-174): die Gruppenschritte zerlegen genau die
                  Gruppen der ersten Zeile (Vierergruppen von rechts). */
@@ -1096,6 +1189,9 @@ const PRUEF = (() => {
       bildGeprueft,
       strichAnzahl,
       strichBeispiele,
+      sprungAnzahl,
+      sprungTech: [...sprungTech.entries()].sort((x, y) => x[0] - y[0]),
+      sprungBeispiele,
       erklGleichungen,
       unlesbar: { anzahl: unlesbarAnzahl, variabel: unlesbarVariabel, beispiele: unlesbarBeispiele },
       fehler,
@@ -1118,6 +1214,11 @@ const PRUEF = (() => {
     if (rep.strichAnzahl > 0) {
       L.push(`Gedankenstrich „—" zwischen Ziffern in schritte (Befund, kein Fehler): ${z(rep.strichAnzahl)}` +
         (rep.strichBeispiele.length ? ` — z. B. ${rep.strichBeispiele.slice(0, 3).join(" | ")}` : ""));
+    }
+    if (rep.sprungAnzahl > 0) {
+      L.push(`Potenz-Sprung (R2 Punkt 1, Station 11): ${z(rep.sprungAnzahl)} Funde in ${rep.sprungTech.length} Techniken` +
+        ` — ${rep.sprungTech.map(([nr, mal]) => `Nr. ${nr} (${mal})`).join(", ")}`);
+      rep.sprungBeispiele.forEach((x) => L.push(`  - ${x}`));
     }
     if (rep.erklGleichungen != null) {
       L.push(`Erklärungen (P4): ${z(rep.erklGleichungen)} Zahlen-Gleichungen aus erklaerungen.js nachgerechnet`);

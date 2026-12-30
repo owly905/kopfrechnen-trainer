@@ -39,27 +39,106 @@ function smKette(a, p, e, qMax) {
   if (prod !== modpow(a, e, p)) return null;
   return { werte, treffer, prods };
 }
-/* Potenzliste als schritte-Zeilen (152/157): je 3 Potenzen pro Zeile;
-   die 2. Potenz mit Rechenweg (× und Reduktion, falls nötig und q ≤ 10),
-   sonst kompakt „a^i ≡ v (mod p)“ — jede Zeile einzeln nachrechenbar. */
-function potenzZeilen(a, p, bis) {
-  const werte = [];
-  let v = a % p;
-  for (let i = 1; i <= bis; i++) { werte.push(v); v = v * a % p; }
-  const zeilen = [];
-  for (let s = 0; s < bis; s += 3) {
-    const teile = [];
-    for (let i = s + 1; i <= Math.min(s + 3, bis); i++) {
-      if (i === 2 && Math.floor(werte[0] * a / p) <= 10) {
-        const prod = werte[0] * a;
-        teile.push(prod >= p
-          ? `${werte[0]} × ${a} = ${prod}; ${redText(prod, p)}; das ist ${a}^2`
-          : `${werte[0]} × ${a} = ${prod}; das ist ${a}^2`);
-      } else teile.push(`${a}^${i} ≡ ${werte[i - 1]} (mod ${p})`);
+/* ---------- R2: Potenzen wirklich rechnen (Sprung-Regel) ----------
+   Jede Potenz kommt aus der VORIGEN: Produkt und Reduktion stehen im
+   selben Schritt („9 × 5 = 45; 45 = 2 × 19 + 7; also 5^6 ≡ 7 (mod 19)“).
+   Sperrige Übergänge werden nicht geschrieben, sondern beim Zahlenziehen
+   verworfen (prodKette liefert null): Reduktion q > 10 gilt als sperrig.
+   Auswege: der kleine negative Rest des vorigen Werts („17 ≡ −2 (mod 19)“)
+   oder der Basis — je höchstens 2 mal +m zum Normalisieren. */
+
+/* Ein Übergang v → v·b mod m als Text; null, wenn keiner leicht ist.
+   v2 ist der POSITIVE Rest (Zielwert), text der Rechenweg dafür. */
+function prodKette(v, b, m) {
+  const w = v * b, r = mod(w, m);
+  if (w < m) return { v2: r, text: `${v} × ${b} = ${w}` };
+  const q = Math.floor(w / m);
+  if (q <= 10) return { v2: r, text: `${v} × ${b} = ${w}; ${w} = ${q} × ${m} + ${r}` };
+  if (m - v <= 4) {                    /* vorigen Wert negativ benutzen */
+    const vn = v - m, wn = vn * b, k = Math.ceil(-wn / m);
+    if (k <= 2) {
+      const red = k === 1 ? `${wn} + ${m} = ${r}` : `${wn} + 2 × ${m} = ${r}`;
+      return { v2: r, text: `${v} ≡ ${vn} (mod ${m}), ${vn} × ${b} = ${wn}; ${red}` };
     }
+  }
+  if (m - b <= 4) {                    /* Basis negativ benutzen */
+    const bn = b - m, wn = v * bn, k = Math.ceil(-wn / m);
+    if (k <= 2) {
+      const red = k === 1 ? `${wn} + ${m} = ${r}` : `${wn} + 2 × ${m} = ${r}`;
+      return { v2: r, text: `${b} ≡ ${bn} (mod ${m}), ${v} × ${bn} = ${wn}; ${red}` };
+    }
+  }
+  return null;
+}
+
+/* Ganze Potenzliste a^2 … a^bis als Segmente (je mit Produkt und
+   „also a^k ≡ r (mod m)“); null, wenn ein Übergang sperrig bliebe. */
+function potenzSegmente(a, m, bis) {
+  const segs = [];
+  let v = a;
+  for (let k = 2; k <= bis; k++) {
+    const u = prodKette(v, a, m);
+    if (!u) return null;
+    segs.push(`${u.text}; also ${a}^${k} ≡ ${u.v2} (mod ${m})`);
+    v = u.v2;
+  }
+  return segs;
+}
+
+/* Potenzliste als schritte-Zeilen (152/157): a^1 plus erste Potenz,
+   dann je 2 weitere Potenzen mit vollem Rechenweg je Zeile. */
+function potenzZeilen(a, p, bis, segs) {
+  const zeilen = [`${a}^1 ≡ ${a} (mod ${p}); ${segs[0]}.`];
+  for (let s = 1; s < segs.length; s += 2) {
+    const teile = [segs[s]];
+    if (s + 1 < segs.length) teile.push(segs[s + 1]);
     zeilen.push(teile.join("; ") + ".");
   }
   return zeilen;
+}
+
+/* Rest-Potenz a^r mod m als Segmente (145/146/147, r ≤ 5): bis a^3
+   nacheinander malnehmen, ab a^4 quadrieren (wie 141); null, wenn
+   ein Übergang sperrig bliebe. */
+function restPotenzSegmente(a, m, r) {
+  const segs = [];
+  let v = a, k = 1;
+  while (k < r) {
+    const nxt = r >= 4 && k === 2 ? 4 : k + 1;
+    const u = prodKette(v, nxt === 4 ? v : a, m);
+    if (!u) return null;
+    segs.push(`${u.text}; also ${a}^${nxt} ≡ ${u.v2} (mod ${m})`);
+    v = u.v2;
+    k = nxt;
+  }
+  return segs;
+}
+
+/* Prüf-Kette a^e mod p (154): Quadrier-Kette plus Produkte der Treffer,
+   jeder Übergang mit prodKette; null, wenn ein Übergang sperrig bliebe. */
+function pruefKette(a, p, e) {
+  const bin = e.toString(2), n = bin.length;
+  const werte = [a];
+  const schritte = [];
+  for (let i = 1; i < n; i++) {
+    const u = prodKette(werte[i - 1], werte[i - 1], p);
+    if (!u) return null;
+    werte.push(u.v2);
+    schritte.push(`${u.text}; also ${a}^${2 ** i} ≡ ${u.v2} (mod ${p})`);
+  }
+  const treffer = [];
+  for (let i = 0; i < n; i++) if (bin[n - 1 - i] === "1") treffer.push({ e: 2 ** i, v: werte[i] });
+  treffer.sort((x, y) => y.e - x.e);
+  let prod = treffer[0].v, eAkku = treffer[0].e;
+  for (let i = 1; i < treffer.length; i++) {
+    const u = prodKette(prod, treffer[i].v, p);
+    if (!u) return null;
+    eAkku += treffer[i].e;
+    schritte.push(`${u.text}; also ${a}^${eAkku} ≡ ${u.v2} (mod ${p})`);
+    prod = u.v2;
+  }
+  if (prod !== modpow(a, e, p)) return null;
+  return { schritte, wert: prod };
 }
 /* Primzahl-Potenz-Zerlegung (151/155): [[p, e], …] mit p^e ∥ n. */
 function potenzZerlegung(n) {
@@ -267,19 +346,30 @@ KRYPTO_KATS.push({
       nr: 145, titel: "Exponenten modulo Gruppenordnung reduzieren", prio: 3,
       gen(stufe) {
         const p = stufe <= 1 ? primZufall(7, 13) : stufe === 2 ? primZufall(11, 17) : primZufall(13, 23);
-        let a = ri(2, p - 2), L = ordnung(a, p);
-        let tries = 0;
-        while (L < 3 && tries++ < 40) { a = ri(2, p - 2); L = ordnung(a, p); }
-        if (L < 3) {
-          for (let k = 2; k <= p - 2; k++) { const o = ordnung(k, p); if (o >= 3) { a = k; L = o; break; } }
+        /* R2: a und r gemeinsam ziehen, bis a^r kopflecht ausrechenbar ist
+           (Rest-Potenz aus der Ordnung, kein Sprung mehr). */
+        let a = 0, L = 0, q = 0, r = 0, e = 0, segs = null, tries = 0;
+        while (tries++ < 400 && !segs) {
+          a = ri(2, p - 2);
+          L = ordnung(a, p);
+          if (L < 3) continue;
+          r = ri(1, Math.min(5, L - 1));
+          q = ri(2, 5);
+          e = L * q + r;
+          segs = restPotenzSegmente(a, p, r);
         }
-        const q = ri(2, 5), r = ri(1, Math.min(5, L - 1)), e = L * q + r;
-        /* Q3: Exponentenzerlegung; volle Runden liefern 1 und fallen weg. */
+        if (!segs) {   /* Notfall: a = 2, Rest 2 */
+          a = 2; L = ordnung(2, p); r = 2; q = 2; e = L * q + r;
+          segs = restPotenzSegmente(a, p, r);
+        }
+        /* R2: Exponentenzerlegung; volle Runden liefern 1 und fallen weg,
+           der Rest wird Schritt für Schritt ausmultipliziert. */
         const schritte = [
           { text: `Die Ordnung von ${a} ist ${L}; ${a}^${L} ≡ 1 (mod ${p}).`, nr: 145 },
           { text: `${e} = ${L} × ${q} + ${r}, also ${a}^${e} ≡ ${a}^${r} (mod ${p}).` },
-          { text: `${a}^${r} ≡ ${modpow(a, r, p)} (mod ${p}).` },
         ];
+        if (segs.length === 0) schritte.push({ text: `${a}^1 ≡ ${a} (mod ${p}).` });
+        else for (const z of segs) schritte.push({ text: z });
         schritte.push({ text: `Ergebnis: ${modpow(a, r, p)}` });
         return {
           frage: `ord(${a}) = ${L} in Z_${p}*. Was ist ${a}^${e} mod ${p}?`,
@@ -300,19 +390,28 @@ KRYPTO_KATS.push({
       nr: 146, titel: "Kleiner Satz von Fermat", prio: 3,
       gen(stufe) {
         const p = stufe <= 1 ? primZufall(5, 13) : stufe === 2 ? primZufall(11, 19) : primZufall(11, 23);
-        const a = ri(2, p - 2);
-        const m = stufe === 3 ? ri(3, 6) : ri(1, stufe <= 1 ? 2 : 4);
-        /* N6-Prüfer: Rest-Exponent klein halten, damit die letzte Potenz
-           im Kopf bleibt (wie Technik 147). Schritte sind hier noch
-           verboten — Station 11 wartet auf Pakete 7/8 (AUFTRAG). */
-        const r = stufe === 3 ? ri(1, 3) : ri(0, 3);
-        const e = (p - 1) * m + r;
-        /* Q3: Fermat — Vielfache von p−1 liefern 1, der Rest bleibt. */
+        /* R2: a und r gemeinsam ziehen, bis a^r kopflecht ausrechenbar ist. */
+        let a = 0, m = 0, r = 0, e = 0, segs = null, tries = 0;
+        while (tries++ < 400 && !segs) {
+          a = ri(2, p - 2);
+          m = stufe === 3 ? ri(3, 6) : ri(1, stufe <= 1 ? 2 : 4);
+          r = stufe === 3 ? ri(1, 3) : ri(0, 3);
+          e = (p - 1) * m + r;
+          segs = restPotenzSegmente(a, p, r);
+        }
+        if (!segs) {   /* Notfall: a = 2, Rest 2 */
+          a = 2; m = 1; r = 2; e = (p - 1) + 2;
+          segs = restPotenzSegmente(a, p, r);
+        }
+        /* R2: Fermat — Vielfache von p−1 liefern 1, der Rest wird
+           Schritt für Schritt ausmultipliziert. */
         const schritte = [
           { text: `${p} ist prim; Fermat liefert ${a}^${p - 1} ≡ 1 (mod ${p}).`, nr: 146 },
           { text: `${e} = ${p - 1} × ${m} + ${r}, also ${a}^${e} ≡ ${a}^${r} (mod ${p}).` },
-          { text: r === 0 ? `${a}^0 = 1; der Vielfache-Anteil verschwindet ganz.` : `${a}^${r} ≡ ${modpow(a, r, p)} (mod ${p}).` },
         ];
+        if (r === 0) schritte.push({ text: `${a}^0 = 1; der Vielfache-Anteil verschwindet ganz.` });
+        else if (segs.length === 0) schritte.push({ text: `${a}^1 ≡ ${a} (mod ${p}).` });
+        else for (const z of segs) schritte.push({ text: z });
         schritte.push({ text: `Ergebnis: ${r === 0 ? 1 : modpow(a, r, p)}` });
         return {
           frage: `${a}^${e} mod ${p}`,
@@ -336,24 +435,37 @@ KRYPTO_KATS.push({
       gen(stufe) {
         const menge = stufe <= 1 ? [9, 10, 15, 21, 25] : stufe === 2 ? [27, 28, 33, 35, 49] : [65, 77, 85, 91, 121];
         const n = wahle(menge);
-        let a = ri(2, n - 1);
-        let tries = 0;
-        while (ggT(a, n) !== 1 && tries++ < 40) a = ri(2, n - 1);
         const ph = phi(n);
-        /* E.147: Exponent Vielfaches von φ(n) plus Rest — sonst ist die
-           Antwort immer 1. Rest r = φ(n) selbst ergibt dann wieder 1.
-           Nacharbeit 4: in Stufe 3 den Rest nach der Reduktion auf 0–3
-           begrenzen — bei 42^212 mod 85 (φ = 64) blieb sonst 42^20 übrig,
-           kaum im Kopf lösbar. Die Antwort variiert über a, n und r. */
-        const m = ri(1, stufe <= 1 ? 2 : 4);
-        const r = stufe === 3 ? ri(0, 3) : ri(1, ph);
-        const e = ph * m + r;
-        /* Q3: Euler-Reduktion; Vielfache von φ liefern 1, der Rest bleibt. */
+        /* R2 (R2.2): Rest-Exponent r nach dem Kürzen höchstens 5 —
+           früher war r bis φ(n) groß und blieb als 42^20 stehen.
+           a und r gemeinsam ziehen, bis a^r kopflecht ausrechenbar ist;
+           die Antwort variiert über a, n und r. */
+        let a = 0, m = 0, r = 0, e = 0, segs = null, tries = 0;
+        while (tries++ < 400 && !segs) {
+          a = ri(2, n - 1);
+          if (ggT(a, n) !== 1) continue;
+          m = ri(1, stufe <= 1 ? 2 : 4);
+          /* Nachtrag R2: kanonische Reduktion — Rest echt kleiner als φ
+             (bei n = 10 ist φ = 4, r darf also nur 0–3 sein); r = 0 läuft
+             über den Vielfachen-Weg. */
+          r = ri(0, Math.min(5, ph - 1));
+          e = ph * m + r;
+          segs = restPotenzSegmente(a, n, r);
+        }
+        if (!segs) {   /* Notfall: kleinstes teilerfremdes a, Rest 2 */
+          a = 2; while (ggT(a, n) !== 1) a++;
+          m = 1; r = 2; e = ph + 2;
+          segs = restPotenzSegmente(a, n, r);
+        }
+        /* R2: Euler-Reduktion; Vielfache von φ liefern 1, der Rest wird
+           Schritt für Schritt ausmultipliziert. */
         const schritte = [
           { text: `${a} und ${n} sind teilerfremd; Euler liefert ${a}^${ph} ≡ 1 (mod ${n}).`, nr: 147 },
           { text: `${e} = ${ph} × ${m} + ${r}, also ${a}^${e} ≡ ${a}^${r} (mod ${n}).` },
-          { text: r === 0 ? `${a}^0 = 1; der Vielfache-Anteil verschwindet ganz.` : `${a}^${r} ≡ ${modpow(a, r, n)} (mod ${n}).` },
         ];
+        if (r === 0) schritte.push({ text: `${a}^0 = 1; der Vielfache-Anteil verschwindet ganz.` });
+        else if (segs.length === 0) schritte.push({ text: `${a}^1 ≡ ${a} (mod ${n}).` });
+        else for (const z of segs) schritte.push({ text: z });
         schritte.push({ text: `Ergebnis: ${r === 0 ? 1 : modpow(a, r, n)}` });
         return {
           frage: `φ(${n}) = ${ph}. Was ist ${a}^${e} mod ${n}?`,
@@ -444,7 +556,7 @@ KRYPTO_KATS.push({
         /* Q3: Faktorisierung, Ausschluss der p/q-Vielfachen, Produkt. */
         const schritte = [
           { text: `${n} = ${p} × ${q}; teilerfremd zu ${n} heißt: teilerfremd zu ${p} und zu ${q}.`, nr: 150 },
-          { text: `Vielfache von ${p} oder ${q} fallen raus, das sind ${p + q - 1} Zahlen.` },
+          { text: `Vielfache von ${p} oder ${q} fallen raus: ${q} Vielfache von ${p} und ${p} Vielfache von ${q}, ${n} doppelt gezählt; ${q} + ${p} − 1 = ${p + q - 1} Zahlen.` },
           { text: `${p - 1} × ${q - 1} = ${(p - 1) * (q - 1)}; die übrigen ${n - (p + q - 1)} Werte bleiben.` },
         ];
         schritte.push({ text: `Ergebnis: ${(p - 1) * (q - 1)}` });
@@ -474,10 +586,10 @@ KRYPTO_KATS.push({
         const n = wahle(menge);
         const ph = phi(n);
         /* Q3-Aufbesserung: 15 n-Werte je Stufe (vorher 5/4/5), neue Werte
-           60/72/84/90 und p·q-Produkte bis 8·17 = 136; Faktoren coprim,
+           60/72/84/90 und p·q-Produkte bis 8·17 = 136; Faktoren teilerfremd,
            also φ = Produkt der Einzel-φ (Primpotenzregel aus 149). */
         const b = phiBausteine(n);
-        const schritte = [{ text: `${n} = ${b.faktorText}; für coprime Faktoren multiplizieren sich die Einzel-φ.`, nr: 151 }];
+        const schritte = [{ text: `${n} = ${b.faktorText}; für teilerfremde Faktoren multiplizieren sich die Einzel-φ.`, nr: 151 }];
         schritte.push({ text: `Einzeln: ${b.einzeln.join(", ")}.` });
         if (b.zerl.length > 1) schritte.push({ text: `${b.produkt} = ${ph}.` });
         schritte.push({ text: `Ergebnis: ${ph}` });
@@ -500,15 +612,26 @@ KRYPTO_KATS.push({
       nr: 152, titel: "Elementordnung bestimmen", prio: 3,
       gen(stufe) {
         const p = stufe <= 1 ? primZufall(7, 13) : stufe === 2 ? primZufall(13, 19) : primZufall(19, 29);
-        /* Q3: in Stufe 3 die Ordnung auf 12 begrenzen (Liste bleibt klein). */
-        let a = ri(2, p - 2), L = ordnung(a, p), tries = 0;
-        while (stufe === 3 && L > 12 && tries++ < 60) { a = ri(2, p - 2); L = ordnung(a, p); }
+        /* R2: in Stufe 3 die Ordnung auf 12 begrenzt; zusätzlich nur
+           Ziehungen, deren GANZE Liste kopflecht bleibt (Sprung-Regel). */
+        let a = 0, L = 0, segs = null, tries = 0;
+        while (tries++ < 400 && !segs) {
+          a = ri(2, p - 2);
+          L = ordnung(a, p);
+          if (stufe === 3 && L > 12) continue;
+          segs = potenzSegmente(a, p, L);
+        }
+        if (!segs) {   /* Notfall: a = 2, Orbit bleibt klein */
+          a = 2; L = ordnung(2, p);
+          segs = potenzSegmente(a, p, L);
+        }
         const kette = [];
         for (let i = 1; i <= Math.min(L, 6); i++) kette.push(`${a}^${i}=${modpow(a, i, p)}`);
-        /* Q3: Liste Potenz für Potenz (3 je Schritt), Kontrolle über Lagrange. */
+        /* R2: Liste Potenz für Potenz (2 je Schritt, Produkt aus der
+           Vorigen), Kontrolle über Lagrange. */
         const d = (p - 1) / L;
         const schritte = [{ text: `Potenzen von ${a} mod ${p} auflisten, bis die 1 kommt.`, nr: 152 }];
-        for (const z of potenzZeilen(a, p, L)) schritte.push({ text: z });
+        for (const z of potenzZeilen(a, p, L, segs)) schritte.push({ text: z });
         schritte.push({ text: d === 1
           ? `Kontrolle: ${p - 1} = ${L}; die Ordnung ${L} ist maximal (Generator).`
           : `Kontrolle: ${p - 1} = ${L} × ${d}; die Ordnung ${L} teilt ${p - 1}.` });
@@ -565,22 +688,62 @@ KRYPTO_KATS.push({
     {
       nr: 154, titel: "Generatoren mit Primteilern prüfen", prio: 3,
       gen(stufe) {
-        const p = wahle(stufe <= 1 ? [7, 11] : stufe === 2 ? [13, 17, 19] : [19, 23, 29]);
-        const a = stufe === 3 ? ri(2, 6) : ri(2, p - 2);
-        const istGen = istPrimitiveWurzel(a, p);
-        const teiler = primTeilerVon(p - 1);
+        /* R2: (p, a) gemeinsam ziehen, bis alle gezeigten Prüf-Ketten
+           kopflecht bleiben; nach dem ersten Treffer 1 wird nicht weiter
+           geprüft. In Stufe 3 a bis 12 (kleinere a scheitern an p = 29). */
+        const pool = stufe <= 1 ? [7, 11] : stufe === 2 ? [13, 17, 19] : [19, 23, 29];
+        let p = 0, a = 0, teiler = null, ketten = null, istGen = false, tries = 0;
+        while (tries++ < 400 && !ketten) {
+          const pv = wahle(pool);
+          const tv = primTeilerVon(pv - 1);
+          const av = stufe === 3 ? ri(2, 12) : ri(2, pv - 2);
+          const ks = [];
+          let ok = true, stop = false;
+          for (const t of tv) {
+            const kette = pruefKette(av, pv, (pv - 1) / t);
+            if (!kette) { ok = false; break; }
+            ks.push(kette);
+            if (kette.wert === 1) { stop = true; break; }
+          }
+          if (ok) { p = pv; a = av; teiler = tv; ketten = ks; istGen = !stop; }
+        }
+        if (!ketten) {   /* Notfall: a = 3, p neu wählen bis leicht */
+          for (const pv of pool) {
+            const tv = primTeilerVon(pv - 1);
+            const ks = [];
+            let ok = true, stop = false;
+            for (const t of tv) {
+              const kette = pruefKette(3, pv, (pv - 1) / t);
+              if (!kette) { ok = false; break; }
+              ks.push(kette);
+              if (kette.wert === 1) { stop = true; break; }
+            }
+            if (ok) { p = pv; a = 3; teiler = tv; ketten = ks; istGen = !stop; break; }
+          }
+        }
         const pruef = teiler.map((t) => `${a}^${(p - 1) / t}=${modpow(a, (p - 1) / t, p)}`);
-        /* Q3: Primteiler-Prüfungen als Gleichungen; in Stufe 3 a ≤ 6. */
+        /* R2: zuerst der Grund für die Exponentenwahl (Gruppenordnung wird
+           von jedem Primteiler geteilt), dann jede Prüfung ausgerechnet. */
         const ordW = ["Erste", "Zweite", "Dritte"];
-        const schritte = [{ text: `${p} − 1 = ${primfaktoren(p - 1).join(" × ")}, Primteiler ${teiler.join(" und ")}.`, nr: 154 }];
-        teiler.forEach((t, i) => {
-          const v = modpow(a, (p - 1) / t, p);
-          schritte.push({ text: v === 1
-            ? `${ordW[i]} Prüfung: ${a}^${(p - 1) / t} ≡ 1 (mod ${p}); ein Treffer, ${a} liegt in einer echten Untergruppe.`
-            : `${ordW[i]} Prüfung: ${a}^${(p - 1) / t} ≡ ${v} (mod ${p}); nicht 1.` });
+        const expText = ketten.map((k, i) => `${a}^${(p - 1) / teiler[i]}`).join(" und ");
+        const divText = teiler.slice(0, ketten.length)
+          .map((t) => `${p - 1} / ${t} = ${(p - 1) / t}`).join(" und ");
+        const einte = ketten.length === 1 ? "ist der Prüf-Exponent" : "sind die Prüf-Exponenten";
+        const schritte = [
+          { text: `${p} − 1 = ${primfaktoren(p - 1).join(" × ")}, Primteiler ${teiler.join(" und ")}.`, nr: 154 },
+          { text: `Die Gruppenordnung ${p - 1} wird von jedem Primteiler geteilt; ${divText} ${einte} für ${expText}. Kommt dabei 1 heraus, liegt ${a} in einer echten Untergruppe.` },
+        ];
+        ketten.forEach((k, i) => {
+          k.schritte.forEach((z, j) => {
+            const urheber = j === 0 ? `${ordW[i]} Prüfung: ${z}` : z;
+            const schluss = j === k.schritte.length - 1
+              ? (k.wert === 1 ? `; ein Treffer, ${a} liegt in einer echten Untergruppe.` : `; nicht 1.`)
+              : `.`;
+            schritte.push({ text: `${urheber}${schluss}` });
+          });
         });
         schritte.push({ text: istGen
-          ? `Antwort: Ja — alle ${teiler.length} Prüfungen lieferten nicht 1; ${a} erzeugt die ganze Gruppe.`
+          ? `Antwort: Ja — alle ${ketten.length} Prüfungen lieferten nicht 1; ${a} erzeugt die ganze Gruppe.`
           : `Antwort: Nein — eine Prüfung lieferte 1; ${a} gehört zu einer echten Untergruppe.` });
         return {
           frage: `Ist ${a} ein Generator von Z_${p}*?`,
@@ -666,18 +829,31 @@ KRYPTO_KATS.push({
       nr: 157, titel: "Kleine diskrete Logarithmen durch Auflisten", prio: 3,
       gen(stufe) {
         const p = stufe <= 1 ? primZufall(11, 13) : stufe === 2 ? primZufall(13, 17) : primZufall(17, 23);
-        let a = ri(2, p - 2), L = ordnung(a, p);
-        let tries = 0;
-        /* Q3: L ≥ 3; in Stufe 3 zusätzlich Ordnung ≤ 12 (Liste klein halten). */
-        while ((L < 3 || (stufe === 3 && L > 12)) && tries++ < 60) { a = ri(2, p - 2); L = ordnung(a, p); }
-        const x = ri(1, L - 1);
-        const b = modpow(a, x, p);
+        /* R2: L ≥ 3; in Stufe 3 zusätzlich Ordnung ≤ 12; außerdem nur
+           Ziehungen, deren Liste bis zum Treffer kopflecht bleibt. */
+        let a = 0, L = 0, x = 0, b = 0, segs = null, tries = 0;
+        while (tries++ < 400 && !segs) {
+          a = ri(2, p - 2);
+          L = ordnung(a, p);
+          if (L < 3 || (stufe === 3 && L > 12)) continue;
+          x = ri(1, L - 1);
+          b = modpow(a, x, p);
+          segs = potenzSegmente(a, p, x);
+        }
+        if (!segs) {   /* Notfall: a = 2, kurze Liste */
+          a = 2; L = ordnung(2, p);
+          x = ri(1, Math.min(L - 1, 4)); b = modpow(a, x, p);
+          segs = potenzSegmente(a, p, x);
+        }
         const kette = [];
         for (let i = 1; i <= Math.min(x, 6); i++) kette.push(`${a}^${i}=${modpow(a, i, p)}`);
-        /* Q3: Liste bis zum Treffer (3 Potenzen je Schritt, 2. mit Rechenweg). */
+        /* R2: Liste bis zum Treffer (2 Potenzen je Schritt, jedes aus der
+           Vorigen gerechnet); der Treffer-Satz nennt den Exponenten. */
         const schritte = [{ text: `Potenzen von ${a} auflisten, bis ${b} auftaucht.`, nr: 157 }];
-        if (x > 1) for (const z of potenzZeilen(a, p, x)) schritte.push({ text: z });
-        schritte.push({ text: `${a}^${x} ≡ ${b} (mod ${p}); dort steht der erste Treffer, kein früherer Listenwert ist ${b}.` });
+        if (x > 1) for (const z of potenzZeilen(a, p, x, segs)) schritte.push({ text: z });
+        schritte.push({ text: x === 1
+          ? `${a}^1 ≡ ${b} (mod ${p}); der erste Listenwert ist schon der Treffer.`
+          : `Kein früherer Listenwert ist ${b}; der erste Treffer steht bei Exponent ${x}.` });
         schritte.push({ text: `Ergebnis: ${diskretLog(a, b, p)}` });
         return {
           frage: `${a}^x ≡ ${b} (mod ${p}) — kleinstes x?`,

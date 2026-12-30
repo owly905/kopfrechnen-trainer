@@ -906,7 +906,10 @@ KRYPTO_KATS.push({
         const b = ri(2 ** (b2 - 1), 2 ** b2 - 1);
         const erg = f2mul(a, b);
         /* Q4: jede 1 von b benennt eine versetzte Kopie von a; die Kopien
-           werden laufend (Start 0) XOR-verknüpft — es gibt keine Überträge. */
+           werden laufend XOR-verknüpft — es gibt keine Überträge.
+           R2.3: je XOR eine eigene bild-Zeile (a = laufendes Produkt,
+           b = verschobene Kopie), Start bei der ersten echten Kopie —
+           „0 ⊕ x = x" entfällt. */
         const kopien = [];
         for (let i = 0; i < b2; i++) if ((b >> i) & 1) kopien.push({ i, v: a << i });
         const schritte = [
@@ -914,13 +917,13 @@ KRYPTO_KATS.push({
         ];
         for (const k of kopien) schritte.push({ text: `Die 1 an Stelle ${k.i} liefert die Kopie ${k.v.toString(2)}.` });
         let acc = 0;
-        const xz = [];
         for (const k of kopien) {
+          if (acc === 0) { acc = k.v; continue; }
           const neu = acc ^ k.v;
-          xz.push(`${acc.toString(2)} ⊕ ${k.v.toString(2)} = ${neu.toString(2)}`);
+          schritte.push({ text: `${acc.toString(2)} ⊕ ${k.v.toString(2)} = ${neu.toString(2)}.`,
+            bild: { op: "⊕", a: acc, b: k.v, erg: neu, basis: 2 } });
           acc = neu;
         }
-        for (let j = 0; j < xz.length; j += 3) schritte.push({ text: xz.slice(j, j + 3).join("; ") + "." });
         schritte.push({ text: `Ergebnis: ${erg.toString(2)}` });
         return {
           frage: `${a.toString(2)} ⊗ ${b.toString(2)} (F₂, ohne Überträge, binär antworten)`,
