@@ -1709,9 +1709,10 @@ function erkSuchText(wert, out) {
   out.push(String(wert));
 }
 
-/* P4 Punkt 5: Bild-Bausteine — die Kette (bei 113) wechselt Schritte
-   mit „Weiter"/„Zurück" (genau einer sichtbar; „Weiter" am letzten
-   bleibt, „Zurück" am ersten ebenfalls), der Zähler zeigt k/n.
+/* P4 Punkt 5 + Q2 Punkt 2: Bild-Bausteine — die Kette (bei 113) wechselt
+   Schritte mit „Weiter"/„Zurück"; frühere Schritte bleiben stehen
+   (kumulativ — nur das Ende wandert weiter), der Zähler zeigt
+   „Schritt k von n".
    Ereignis-Ausbreitung, gilt in Lernkarte und Lexikon. Keine
    Animation, also funktioniert es auch bei „Bewegung reduzieren";
    der Zahlenstrahl ist statisch und braucht keinen Code. */
@@ -1727,9 +1728,9 @@ document.addEventListener("click", (e) => {
   sichtbar = b.dataset.bildRichtung === "zurueck"
     ? Math.max(0, sichtbar - 1)
     : Math.min(schritte.length - 1, sichtbar + 1);
-  schritte.forEach((s, i) => { s.hidden = i !== sichtbar; });
+  schritte.forEach((s, i) => { s.hidden = i > sichtbar; });
   const z = bild.querySelector(".bild-zaehler");
-  if (z) z.textContent = (sichtbar + 1) + "/" + schritte.length;
+  if (z) z.textContent = "Schritt " + (sichtbar + 1) + " von " + schritte.length;
 });
 
 /* ---------- Einstellungen ---------- */

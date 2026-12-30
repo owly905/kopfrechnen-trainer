@@ -611,8 +611,8 @@ details.lex-zeile summary {
   border: 1px solid var(--rand);
   overflow-wrap: anywhere;
 }
-.ekl-falsch { border-color: var(--falsch); text-decoration: line-through; }
-.ekl-falsch .ekl-zeichen { color: var(--falsch); font-weight: 700; text-decoration: none; display: inline-block; }
+.ekl-falsch { border-color: var(--falsch); }
+.ekl-falsch .ekl-zeichen { color: var(--falsch); font-weight: 700; display: inline-block; }
 .ekl-richtig { border-color: var(--ok); }
 .ekl-richtig .ekl-zeichen { color: var(--ok); font-weight: 700; }
 
@@ -673,6 +673,15 @@ details.lex-zeile summary {
 .bild, .bild * { max-width: 100%; }
 .bild-zahlenstrahl { width: 100%; height: auto; display: block; }
 .bild-zahlenstrahl svg, .bild svg { max-width: 100%; height: auto; }
+
+/* Q2 Punkt 1: die Zahlenstrahl-SVGs sind für helles Papier gezeichnet
+   (#222 Grundlinien und Zahlen, #c0392b Pfeile und Sprung-Texte). Im
+   dunklen Design umgemappt — CSS schlägt SVG-Präsentationsattribute,
+   erklaerungen.js bleibt unverändert. */
+.bild svg [stroke="#222"] { stroke: var(--text); }
+.bild svg [fill="#222"] { fill: var(--text); }
+.bild svg [stroke="#c0392b"] { stroke: var(--akzent2); }
+.bild svg [fill="#c0392b"] { fill: var(--akzent2); }
 .bild-schritte { display: block; }
 .bild-schritt[hidden] { display: none !important; }
 .bild-schritt { overflow-wrap: anywhere; }

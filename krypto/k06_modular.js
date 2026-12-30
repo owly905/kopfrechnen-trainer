@@ -665,16 +665,16 @@ KRYPTO_KATS.push({
           /* a = q2·r1 + 1 → 1 = a − q2·r1; r1 = n − q1·a einsetzen:
              1 = (1 + q1·q2)·a − q2·n */
           schritte.push({ text: `Nach dem Rest umstellen: 1 = ${a} − ${q2} × ${r1}.` });
-          schritte.push({ text: `Mit ${r1} = ${n} − ${q1} × ${a} — 1 = ${a} − ${q2} × (${n} − ${q1} × ${a}).` });
+          schritte.push({ text: `Für ${r1} setzen wir ${n} − ${q1} × ${a} ein: 1 = ${a} − ${q2} × (${n} − ${q1} × ${a}).` });
           schritte.push({ text: `Zusammenfassen: 1 = ${mul(x, a)} − ${mul(q2, n)}.` });
         } else {
           /* r1 = q3·r2 + 1 → 1 = r1 − q3·r2; r2 = a − q2·r1 und
              r1 = n − q1·a einsetzen: 1 = (1+q2·q3)·n − ((1+q2·q3)·q1+q3)·a */
           const c = 1 + q2 * q3, mFac = c * q1 + q3;
           schritte.push({ text: `Nach dem Rest umstellen: 1 = ${r1} − ${q3} × ${r2}.` });
-          schritte.push({ text: `Mit ${r2} = ${a} − ${q2} × ${r1} — 1 = ${r1} − ${q3} × (${a} − ${q2} × ${r1}).` });
+          schritte.push({ text: `Für ${r2} setzen wir ${a} − ${q2} × ${r1} ein: 1 = ${r1} − ${q3} × (${a} − ${q2} × ${r1}).` });
           schritte.push({ text: `Zusammenfassen: 1 = ${mul(c, r1)} − ${mul(q3, a)}.` });
-          schritte.push({ text: `Mit ${r1} = ${n} − ${q1} × ${a} — 1 = ${mul(c, `(${n} − ${q1} × ${a})`)} − ${mul(q3, a)}.` });
+          schritte.push({ text: `Für ${r1} setzen wir ${n} − ${q1} × ${a} ein: 1 = ${mul(c, `(${n} − ${q1} × ${a})`)} − ${mul(q3, a)}.` });
           schritte.push({ text: `Zusammenfassen: 1 = ${mul(c, n)} − ${mFac} × ${a}.` });
           schritte.push({ text: `Negativer Faktor: −${mFac} + ${n} = ${x}.` });
         }
@@ -807,7 +807,7 @@ KRYPTO_KATS.push({
           schritte.push({ text: `Ja — ${g2} teilt ${b}.` });
         } else {
           schritte.push({ text: Math.floor(b / g2) === 0
-            ? `Unter ${g2} — 0 × ${g2} = 0, ${b} − 0 = ${b % g2} — Rest ${b % g2}, geht nicht auf.`
+            ? `Unter ${g2} — kein Vielfaches passt: 0 × ${g2} = 0, ${b} − 0 = ${b % g2} — Rest ${b % g2}, geht nicht auf.`
             : `${g2} × ${Math.floor(b / g2)} = ${g2 * Math.floor(b / g2)}, ${b} − ${g2 * Math.floor(b / g2)} = ${b % g2} — Rest ${b % g2}, geht nicht auf.` });
           schritte.push({ text: `Nein — ${g2} teilt ${b} nicht.` });
         }

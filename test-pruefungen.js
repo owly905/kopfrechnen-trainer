@@ -774,6 +774,11 @@ const PRUEF = (() => {
       const lauf = texte.filter((x) => !x.ort.endsWith(".tex"));
       let hier = 0;
       for (const { s, ort } of lauf) {
+        /* Q2-Punkt 8: „—" zwischen Ziffern sieht aus wie Minus — verboten */
+        const stelle = s.search(/\d\s*—\s*\d/);
+        if (stelle >= 0) {
+          fehler.push(`Technik ${nr} (${ort}): Gedankenstrich zwischen Ziffern („…${s.slice(Math.max(0, stelle - 12), stelle + 26)}…")`);
+        }
         formelPruefen(s).fehler.forEach((f) => fehler.push(`Technik ${nr} (${ort}): ${f}`));
         try {
           formelGleichungen(s).forEach((it) => {
@@ -821,6 +826,10 @@ const PRUEF = (() => {
     let unlesbarAnzahl = 0;
     let unlesbarVariabel = 0;
     const unlesbarBeispiele = [];
+    /* Q2-Punkt 8: Ziffer—Ziffer-Gedankenstriche in schritte — Befund, kein Fehler */
+    let strichAnzahl = 0;
+    const strichGesehen = new Set();
+    const strichBeispiele = [];
     function meldUnlesbar(g, stufe, detail) {
       unlesbarAnzahl++;
       const key = `${g.name}|${stufe}|${detail.slice(0, 80)}`;
@@ -911,6 +920,16 @@ const PRUEF = (() => {
                 }
                 const p = textSauber(s.text, `Schritt ${i + 1}`);
                 if (p) { meld(g, stufe, "schritte", p); schritteOk = false; }
+                /* Q2-Punkt 8: Befund „Ziffer — Ziffer" (Prüfer entscheidet) */
+                if (/\d\s*—\s*\d/.test(s.text)) {
+                  strichAnzahl++;
+                  const stempel = (s.text.match(/.{0,26}\d\s*—\s*\d.{0,26}/) || [""])[0].trim();
+                  const schluessel = `${g.name}|${stempel}`;
+                  if (!strichGesehen.has(schluessel)) {
+                    strichGesehen.add(schluessel);
+                    if (strichBeispiele.length < 5) strichBeispiele.push(`${g.name}/S${stufe}: ${stempel}`);
+                  }
+                }
                 if (s.nr != null) {
                   if (!Number.isInteger(s.nr) || !LP_TECHNIKEN[s.nr]) {
                     meld(g, stufe, "schritte", `Schritt ${i + 1}: nr ${JSON.stringify(s.nr)} ist keine Lernpfad-Technik`);
@@ -1025,6 +1044,8 @@ const PRUEF = (() => {
       schritteGeprueft,
       schritteTech: schritteTech.size,
       bildGeprueft,
+      strichAnzahl,
+      strichBeispiele,
       erklGleichungen,
       unlesbar: { anzahl: unlesbarAnzahl, variabel: unlesbarVariabel, beispiele: unlesbarBeispiele },
       fehler,
@@ -1044,6 +1065,10 @@ const PRUEF = (() => {
     L.push(`Unabhängig nachgerechnet: ${z(rep.nachgerechnet)} — nicht prüfbar: ${z(rep.nichtNachgerechnet)}`);
     L.push(`Schritte geprüft (fertige Stationen): ${z(rep.schritteGeprueft)} Aufgaben in ${rep.schritteTech} Techniken` +
       ` — bild nachgerechnet: ${z(rep.bildGeprueft)} Schritte`);
+    if (rep.strichAnzahl > 0) {
+      L.push(`Gedankenstrich „—" zwischen Ziffern in schritte (Befund, kein Fehler): ${z(rep.strichAnzahl)}` +
+        (rep.strichBeispiele.length ? ` — z. B. ${rep.strichBeispiele.slice(0, 3).join(" | ")}` : ""));
+    }
     if (rep.erklGleichungen != null) {
       L.push(`Erklärungen (P4): ${z(rep.erklGleichungen)} Zahlen-Gleichungen aus erklaerungen.js nachgerechnet`);
     }

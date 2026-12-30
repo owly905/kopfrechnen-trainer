@@ -453,6 +453,93 @@ async function lexikonVerhalten(cdp, meld) {
   return fehler;
 }
 
+/* Q2 Punkt 1/2: Kette kumulativ mit Zähler „Schritt k von n" (Technik
+   113) und Zahlenstrahl-Foto von Technik 1 im dunklen Design bei 360 px
+   (die Sichtbarkeit sehe ich anhand des Fotos selbst an). */
+async function q2Pruefungen(cdp, meld) {
+  let fehler = 0;
+  await klick(cdp, 'header button[data-nav="lexikon"]').catch(() => {});
+  await sleep(500);
+  await klick(cdp, '#lexikonUmschalter button[data-ansicht="station"]').catch(() => {});
+  await sleep(400);
+
+  /* Technik 113: Kette — Zähler „Schritt k von n", frühere Zeilen bleiben.
+     Weg wie technikOeffnen: Gruppe der Station 7 (Index 6) + Zeile öffnen. */
+  const kette = (await cdp.send("Runtime.evaluate", {
+    expression: `(() => {
+      const g = document.querySelector('#lexikonInhalt details.lex-gruppe[data-station="6"]');
+      const tr = document.querySelector('#lexikonInhalt details.lex-zeile[data-tech="113"]');
+      if (!g || !tr) return { fehlt: "Station 7/Zeile 113" };
+      g.open = true;
+      tr.open = true;
+      tr.scrollIntoView({ block: "start" });
+      const bild = tr.querySelector(".bild");
+      if (!bild) return { fehlt: ".bild" };
+      const schritte = [...bild.querySelectorAll(".bild-schritt[data-bildschritt]")];
+      const z = bild.querySelector(".bild-zaehler");
+      return { anzahl: schritte.length, zaehler: z ? z.textContent : null,
+        sichtbar: schritte.map((s) => !s.hidden) };
+    })()`,
+    returnByValue: true,
+  })).result.value;
+  if (kette.fehlt) {
+    meld(`Q2 Kette 113: ${kette.fehlt} fehlt`);
+    fehler++;
+  } else if (kette.anzahl === 4 && kette.zaehler === "Schritt 1 von 4"
+    && JSON.stringify(kette.sichtbar) === JSON.stringify([true, false, false, false])) {
+    meld("Q2 Kette: Zähler Schritt 1 von 4, Anfangsstand ok");
+  } else {
+    meld(`Q2 Kette: ${kette.anzahl} Schritte, Zähler "${kette.zaehler}", sichtbar ${kette.sichtbar}`);
+    fehler++;
+  }
+
+  await klick(cdp, '#lexikonInhalt details.lex-zeile[data-tech="113"] .bild-btn[data-bild-richtung="weiter"]').catch(() => {});
+  await sleep(300);
+  const weiter = (await cdp.send("Runtime.evaluate", {
+    expression: `(() => {
+      const bild = document.querySelector('#lexikonInhalt details.lex-zeile[data-tech="113"] .bild');
+      const schritte = [...bild.querySelectorAll(".bild-schritt[data-bildschritt]")];
+      return { zaehler: bild.querySelector(".bild-zaehler").textContent,
+        sichtbar: schritte.map((s) => !s.hidden) };
+    })()`,
+    returnByValue: true,
+  })).result.value;
+  if (weiter.zaehler === "Schritt 2 von 4"
+    && JSON.stringify(weiter.sichtbar) === JSON.stringify([true, true, false, false])) {
+    meld("Q2 Kette: nach Weiter kumulativ (Schritte 1 und 2 stehen, Zähler Schritt 2 von 4)");
+  } else {
+    meld(`Q2 Kette nach Weiter: Zähler "${weiter.zaehler}", sichtbar ${weiter.sichtbar} (soll kumulativ [true,true,false,false])`);
+    fehler++;
+  }
+
+  /* Technik 1: Zahlenstrahl-Foto bei 360 px (dunkles Design) */
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width: 360, height: 800, deviceScaleFactor: 1, mobile: true });
+  await sleep(400);
+  const fotoOk = (await cdp.send("Runtime.evaluate", {
+    expression: `(() => {
+      const g = document.querySelector('#lexikonInhalt details.lex-gruppe[data-station="0"]');
+      const tr = document.querySelector('#lexikonInhalt details.lex-zeile[data-tech="1"]');
+      if (!g || !tr) return "Station 1/Zeile 1 fehlt";
+      g.open = true;
+      tr.open = true;
+      const svg = tr.querySelector(".bild-zahlenstrahl");
+      if (!svg) return "Zahlenstrahl fehlt";
+      svg.scrollIntoView({ block: "center" });
+      return "ok";
+    })()`,
+    returnByValue: true,
+  })).result.value;
+  await sleep(400);
+  if (fotoOk === "ok") {
+    await foto(cdp, "q2-zahlenstrahl-360.png");
+    meld("Q2 Zahlenstrahl: Foto tools-temp q2-zahlenstrahl-360.png gespeichert (Sichtbarkeitsprüfung manuell)");
+  } else {
+    meld(`Q2 Zahlenstrahl: ${fotoOk}`);
+    fehler++;
+  }
+  return fehler;
+}
+
 /* ---------- Ablauf ---------- */
 async function main() {
   const beginn = Date.now();
@@ -572,13 +659,16 @@ async function main() {
   /* Q1.3–Q1.5: Verhalten */
   const verhaltenFehler = await lexikonVerhalten(cdp, meld);
 
+  /* Q2: Kette kumulativ + Zahlenstrahl-Foto */
+  const q2Fehler = await q2Pruefungen(cdp, meld);
+
   edgeBeenden();
   srv.close();
 
   const duplikate = [...new Set(konsoleFehler)].slice(0, 5);
   console.log(`Konsole: ${konsoleFehler.length} Fehler${duplikate.length ? " — " + duplikate.join(" | ") : ""}`);
   const okRand = befunde.filter((b) => b.includes("ÜBER-RAND")).length === 0 && kartenFehler === 0;
-  const gesamt = konsoleFehler.length === 0 && okRand && pfeilGesamt === 0 && verhaltenFehler === 0
+  const gesamt = konsoleFehler.length === 0 && okRand && pfeilGesamt === 0 && verhaltenFehler === 0 && q2Fehler === 0
     && befunde.some((b) => b.startsWith("Runde: läuft durch"))
     && befunde.some((b) => b.startsWith("Lexikon: geht auf"));
   console.log(gesamt ? "UI-TEST: BESTANDEN" : "UI-TEST: FEHLER");
