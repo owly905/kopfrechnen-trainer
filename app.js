@@ -1335,7 +1335,10 @@ function swUpdatePruefen() {
   letztesSWUpdate = jetzt;
   if (!("serviceWorker" in navigator) || !location.protocol.startsWith("http")) return;
   navigator.serviceWorker.getRegistration().then((reg) => {
-    if (reg) reg.update();
+    /* N7 (AUFTRAG 234): das Promise von update() zurückgeben, damit der
+       Catch darunter auch offline-Schläge von update() selbst bekommt —
+       sonst steht der Fehler unhandled in der Konsole. */
+    if (reg) return reg.update();
   }).catch(() => { /* offline: nichts tun */ });
 }
 

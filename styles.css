@@ -146,7 +146,7 @@ h3 { font-size: 1.1rem; color: var(--gedimmt); }
 .feedback .schritt-bild {
   margin: 2px 0 0; flex: 0 0 auto;
   font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
-  font-size: 1em; line-height: 1.3; overflow-x: auto;
+  font-size: 1em; line-height: 1.3; overflow-x: auto; overflow-y: clip;
 }
 .feedback .schritt-text { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 480px) {
@@ -357,7 +357,11 @@ details.trick[open] summary { margin-bottom: 8px; }
 
 /* Zu breite Formel: sie schiebt sich seitlich — aber nur in ihrem
    eigenen Container, nie die ganze Seite (overflow-x: auto; senkrecht
-   wachsen diese Blöcke automatisch, nichts wird abgeschnitten). */
+   wachsen diese Blöcke automatisch, nichts wird abgeschnitten).
+   N7 (M): overflow-x: auto rechnet overflow-y still auf auto um —
+   die unsichtbaren KaTeX-Teile bauen dann eigene kleine Rollbalken
+   nach oben und unten. overflow-y: clip rollt senkrecht nichts und
+   schneidet nur die unsichtbaren Teile ab (der Block wächst mit). */
 .aufgabe,
 .feedback .weg,
 .feedback .schritte,
@@ -370,6 +374,7 @@ details.trick summary,
 .balken-label,
 #summaryText {
   overflow-x: auto;
+  overflow-y: clip;
 }
 
 /* Schriftrechnung als KaTeX-array in der Schritt-Zeile (statt <pre>) */
