@@ -594,7 +594,7 @@ KRYPTO_KATS.push({
            (φ(p^k) = p^k − p^(k−1), siehe Titel/html der 149). */
         const einz = b.zerl.length === 1 ? b.zerl[0] : null;
         const schritte = [{ text: einz
-          ? `${n} = ${b.faktorText}; mit der Regel aus 149: φ(${einz[0]}^${einz[1]}) = ${einz[0] ** (einz[1] - 1)} · ${einz[0] - 1} = ${ph}.`
+          ? `${n} = ${b.faktorText}; nur eine Primzahlpotenz — die Regel aus 149 zählt die Vielfachen von ${einz[0]}; also ${n} − ${einz[0]} = ${ph}.`
           : `${n} = ${b.faktorText}; für teilerfremde Faktoren multiplizieren sich die Einzel-φ.`, nr: 151 }];
         schritte.push({ text: `Einzeln: ${b.einzeln.join(", ")}.` });
         if (b.zerl.length > 1) schritte.push({ text: `${b.produkt} = ${ph}.` });
