@@ -55,7 +55,10 @@ function start(anzahl) {
   const st3 = stationTech(2);
   /* NACHT 30.12.: allgemeine Schritt-Regeln gelten für ALLE fertigen
      Stationen — die Liste wächst je fertiger Station (0-basiert). */
-  const FERTIGE_STATIONEN = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+  const FERTIGE_STATIONEN = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 13];
+   /* 13 = Station 14 (Kombinatorik, Paket 10): die allgemeinen
+      Schritt-Regeln gelten jetzt auch für 221–238; die Antworten werden
+      unabhängig in tools/test-k12.js durch Aufzählen nachgerechnet. */
   const fertigTech = (() => {
     const s = new Set();
     FERTIGE_STATIONEN.forEach((i) => stationTech(i).forEach((n) => s.add(n)));

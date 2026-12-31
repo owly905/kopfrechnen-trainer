@@ -66,6 +66,7 @@ const LERNPFAD_STATIONEN = [
   { titel: "Potenzen modulo, Gruppen", tech: [141, 142, 143, 144, 151, 152, 153, 145, 148, 146, 149, 150, 147, 154, 155, 156, 157, 159, 160, 161, 163] },
   { titel: "Polynome und Körper", tech: [188, 189, 194, 195, 192, 193, 187, 190, 196, 197, 198, 199, 201, 202, 203, 204, 205] },
   { titel: "Elliptische Kurven", tech: [206, 207, 208, 209, 212, 210, 211, 213, 214, 215, 216, 217, 218, 219, 220] },
+  { titel: "Kombinatorik", tech: [221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238] },
 ];
 
 /* Direkte Voraussetzungen pro Technik (meist 0–3), immer aus derselben
@@ -130,6 +131,13 @@ const LERNPFAD_VORAUS = {
   212: [112, 207], 210: [209, 212], 211: [212], 213: [209, 210],
   214: [164, 210, 211], 215: [214], 216: [214], 217: [216],
   218: [159, 206], 219: [218], 220: [215],
+  /* Station 14 — 237/238 holen die Wahrscheinlichkeits-Seite auch aus
+     Station 10: 60 (multiplizieren), 62 (Gegenwahrscheinlichkeit), 58. */
+  221: [], 222: [], 223: [221], 224: [223], 225: [223],
+  226: [221], 227: [225, 224], 228: [227], 229: [228], 230: [228],
+  231: [228], 232: [226], 233: [222], 234: [],
+  235: [232], 236: [34, 15],
+  237: [60, 62, 228], 238: [58, 60, 227],
 };
 
 /* Stufen-Sperren: Technik -> Stufe -> nötige Techniken (beherrscht).

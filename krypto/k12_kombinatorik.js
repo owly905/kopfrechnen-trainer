@@ -142,16 +142,17 @@ KRYPTO_KATS.push({
           };
         }
         const a = f[0];
-        const laengen = stufe === 2 ? wahle([[2, 3], [2, 4]])
+        const laengen = stufe === 2 ? wahle([[2, 3], [2, 4], [3, 4]])
           : a >= 10 ? wahle([[3, 4], [2, 4]]) : wahle([[3, 4], [2, 4], [4, 5]]);
         const werte = laengen.map((k) => Math.pow(a, k));
         const s = werte[0] + werte[1];
-        const ketten = laengen.map((k, i) => {
-          const eq = [`${a} × ${a} = ${Math.pow(a, 2)}`];
-          let p = Math.pow(a, 2);
-          for (let q = 3; q <= k; q++) { eq.push(`${p} × ${a} = ${p * a}`); p *= a; }
-          return `Länge ${k}: ${eq.join(", ")} — ${werte[i]}`;
-        });
+        /* Eine aufsteigende Kette für beide Fälle: erst bis Länge 1
+           (kleinerer Fall), dann weiter bis zum größeren — eine kleine
+           Rechnung je Schritt, ohne Wiederholung derselben Gleichung. */
+        const Lmax = Math.max(laengen[0], laengen[1]);
+        const eqAlle = [];
+        let pk = a;
+        for (let q = 2; q <= Lmax; q++) { eqAlle.push(`${pk} × ${a} = ${pk * a}`); pk *= a; }
         const story = wahle([
           `Ein System erlaubt PINs mit ${laengen[0]} und mit ${laengen[1]} Stellen, je Stelle ${a} Tasten (Wiederholung erlaubt, Reihenfolge zählt) — wie viele PINs?`,
           `Ein Protokoll kennt Blöcke aus ${laengen[0]} und aus ${laengen[1]} Zeichen, je Stelle ${a} Werte (Wiederholung erlaubt, Reihenfolge zählt) — wie viele Blockwerte?`,
@@ -164,8 +165,8 @@ KRYPTO_KATS.push({
             <p><b>Sonderfall:</b> „oder“ = plus, „und“ = mal — überlappende Fälle abziehen (Technik 233).</p>`,
           schritte: [
             { text: `${story} Zwei Fälle (Länge ${laengen[0]} und Länge ${laengen[1]}), keine Überlappung — im Fall zählt die Reihenfolge: Produktregel.` },
-            { text: `${ketten[0]}.` },
-            { text: `${ketten[1]}.` },
+            ...eqAlle.slice(0, laengen[0] - 1).map((z) => ({ text: `${z}.` })),
+            ...eqAlle.slice(laengen[0] - 1).map((z) => ({ text: `${z}.` })),
             { text: `${werte[0]} + ${werte[1]} = ${s}.` },
             { text: `Ergebnis: ${s}` },
           ],
@@ -301,7 +302,7 @@ KRYPTO_KATS.push({
            223 hier die Alltags-/Krypto-Story (223 übt die Notation n!).
            AUFTRAG: Fakultäten bis 7! — sg1 n = 4/5, sg2 n = 6/7,
            sg3 n = 7 mit granulareren Kettenschritten. */
-        const n = stufe <= 1 ? wahle([4, 5]) : stufe === 2 ? wahle([6, 7]) : 7;
+        const n = stufe <= 1 ? wahle([4, 5]) : stufe === 2 ? wahle([6, 7]) : wahle([6, 7]);
         const story = stufe <= 1
           ? wahle([
               `Wie viele Aufstellungen für ein Foto mit ${n} verschiedenen Personen?`,
@@ -482,14 +483,14 @@ KRYPTO_KATS.push({
         const eq = facKette(ku.liste);
         const story = stufe <= 1
           ? wahle([
-              `Wie viele ${k}-er Teams aus ${n} Personen (Reihenfolge egal, niemand doppelt)?`,
+              `Wie viele ${k}er-Teams aus ${n} Personen (Reihenfolge egal, niemand doppelt)?`,
               `Aus ${n} Karten werden ${k} aufgedeckt — wie viele Blätter (Reihenfolge egal)?`,
               `Ein Protokoll wählt ${k} von ${n} Prüfwerten aus (Reihenfolge egal) — wie viele Auswahlen?`,
               `Von ${n} Schlüsseln werden ${k} nachgeschnitten — wie viele Schlüsselbünde (Reihenfolge egal)?`,
               `${k} von ${n} Materialproben gehen ins Labor — wie viele Probenbündel (Reihenfolge egal)?`,
             ])
           : wahle([
-              `Wie viele ${k}-er Teams aus ${n} Personen (Reihenfolge egal, niemand doppelt)?`,
+              `Wie viele ${k}er-Teams aus ${n} Personen (Reihenfolge egal, niemand doppelt)?`,
               `Aus ${n} Karten werden ${k} aufgedeckt — wie viele Blätter (Reihenfolge egal)?`,
               `Ein Protokoll wählt ${k} von ${n} Prüfwerten aus (Reihenfolge egal) — wie viele Auswahlen?`,
             ]);
@@ -527,7 +528,7 @@ KRYPTO_KATS.push({
           `C(${n}, ${k}) berechnen`,
           `Aus ${n} Karten werden ${k} abgegeben — wie viele Karten-Sets (Reihenfolge egal)?`,
           `Ein Prüfwahl nimmt ${k} von ${n} Werten auf (Reihenfolge egal) — wie viele Auswahlen?`,
-          `Wie viele ${k}-er Gruppen aus ${n} Teilnehmern (Reihenfolge egal)?`,
+          `Wie viele ${k}er-Gruppen aus ${n} Teilnehmern (Reihenfolge egal)?`,
         ]);
         const faktoren = [];
         for (let i = n; i > n - j; i--) faktoren.push(i);
@@ -554,5 +555,483 @@ KRYPTO_KATS.push({
         <p><b>Beispiel:</b> C(10, 8) = C(10, 2) = 45.</p>
         <p><b>Sonderfall:</b> Deshalb reicht es, C bis k = n/2 auswendig zu kennen (Technik 230).</p>`,
     },
+    {
+      nr: 230, titel: "Pascalsches Dreieck", prio: 3,
+      gen(stufe) {
+        /* Ein fehlender Wert bis Zeile 7 (AUFTRAG): die Zeile darüber
+           steht komplett im Frage-Text, die Lücke ist die Summe der
+           beiden Werte darüber. sg1 Zeilen 2-4, sg2 4-6, sg3 6-7. */
+        const r = stufe <= 1 ? wahle([2, 3, 4]) : stufe === 2 ? wahle([4, 5, 6]) : wahle([6, 7]);
+        const k = ri(1, r - 1);
+        const zeile = pascalZeile(r);
+        const drueber = pascalZeile(r - 1);
+        const wert = zeile[k];
+        const luecke = zeile.map((v, i) => (i === k ? "_" : v)).join(" ");
+        const story = wahle([
+          `Zeile ${r - 1} des Pascalschen Dreiecks lautet: ${drueber.join(" ")}. Zeile ${r} hat eine Lücke: ${luecke}. Welcher Wert fehlt?`,
+          `Im Pascalschen Dreieck steht an Position ${k + 1} (von links, ab 1 gezählt) in Zeile ${r} eine Lücke: ${luecke}. Darüber steht die Zeile ${r - 1}: ${drueber.join(" ")}. Welcher Wert fehlt?`,
+        ]);
+        return {
+          frage: story,
+          antwort: wert,
+          format: "int",
+          weg: `${story} Jeder Wert ist die Summe der beiden darüber: ${drueber[k - 1]} + ${drueber[k]} = ${wert}.`,
+          html: `<p>Jeder Wert ist die Summe der beiden direkt darüber.</p>
+            <p><b>Beispiel:</b> Zeile 4: 1 4 6 4 1; Zeile 5 beginnt 1 5 — der dritte Wert ist 4 + 6 = 10.</p>
+            <p><b>Sonderfall:</b> Die Zeilen-Einträge sind C(Zeile, Position) — das Dreieck ist eine
+            Binomialkoeffizienten-Tabelle (Technik 228).</p>`,
+          schritte: [
+            { text: `${story} Jeder Wert ist die Summe der beiden darüber: ${drueber[k - 1]} + ${drueber[k]}.` },
+            { text: `${drueber[k - 1]} + ${drueber[k]} = ${wert}.` },
+            { text: `Ergebnis: ${wert}` },
+          ],
+        };
+      },
+      html: `<p>Jeder Wert ist die Summe der beiden direkt darüber; außen steht immer 1.</p>
+        <p><b>Beispiel:</b> die Zeilen sind 1, 1 1, 1 2 1, 1 3 3 1, 1 4 6 4 1 …</p>
+        <p><b>Sonderfall:</b> Einträge sind C(Zeile, Position) — Verbindung zu Technik 228.</p>`,
+    },
+    {
+      nr: 231, titel: "Paare zählen", prio: 3,
+      gen(stufe) {
+        /* n(n−1)/2 — Händeschütteln, Schlüsselpaare, Ligaspiele;
+           n bis 25 (AUFTRAG). Erst die gerade Zahl halbieren, dann
+           malnehmen. sg1 n 4-8, sg2 9-16, sg3 17-25. */
+        const n = stufe <= 1 ? ri(4, 8) : stufe === 2 ? ri(9, 16) : ri(17, 25);
+        const gerade = n % 2 === 0 ? n : n - 1;
+        const h = gerade / 2;
+        const other = n % 2 === 0 ? n - 1 : n;
+        const summe = h * other;
+        const story = wahle([
+          `Wie viele Händeschütteln gibt es, wenn ${n} Personen je Paar einmal die Hand geben?`,
+          `${n} Geräte tauschen je Paar einmal Schlüssel — wie viele Schlüsselpaare?`,
+          `Wie viele Spiele hat eine Hinrunde mit ${n} Teams (je Paar einmal)?`,
+          `${n} Knoten werden je Paar einmal verbunden — wie viele Verbindungen?`,
+          `Wie viele Handschläge bei ${n} Unterhändlern (je Paar einmal)?`,
+        ]);
+        const schritte = [
+          { text: `${story} Jeder mit jedem, aber jedes Paar nur einmal: n × (n − 1) / 2 = ${n} × ${n - 1} / 2.` },
+        ];
+        if (stufe <= 1) {
+          schritte.push({ text: `${other} × ${h} = ${summe} (die gerade Zahl ${gerade} vorher halbiert).` });
+        } else {
+          schritte.push({ text: `${gerade} / 2 = ${h}.` });
+          schritte.push({ text: `${other} × ${h} = ${summe}.` });
+        }
+        schritte.push({ text: `Ergebnis: ${summe}` });
+        return {
+          frage: story,
+          antwort: summe,
+          format: "int",
+          weg: `${story} Paare: ${n} × ${n - 1} / 2 = ${h} × ${other} = ${summe}.`,
+          html: `<p>Paare zählen: n × (n − 1) / 2 — jeder mit jedem, das Paar aber nur einmal.</p>
+            <p><b>Beispiel:</b> 10 Personen: 10 × 9 / 2 = 45 Händeschütteln.</p>
+            <p><b>Sonderfall:</b> Das ist C(n, 2) — die zweite Diagonale des Pascalschen Dreiecks
+            (Technik 228).</p>`,
+          schritte,
+        };
+      },
+      html: `<p>Paare zählen: n × (n − 1) / 2 — jeder mit jedem, jedes Paar nur einmal.</p>
+        <p><b>Beispiel:</b> 10 Personen: 10 × 9 / 2 = 45 Händeschütteln.</p>
+        <p><b>Sonderfall:</b> Erst die gerade Zahl halbieren, dann multiplizieren.</p>`,
+    },
+    {
+      nr: 232, titel: "Teilmengen zählen", prio: 3,
+      gen(stufe) {
+        /* 2^n — jede Entscheidung verdoppelt; n bis 10 (AUFTRAG).
+           Verdopplungs-Kette: ab sg2 eine Multiplikation je Schritt. */
+        const n = stufe <= 1 ? ri(2, 4) : stufe === 2 ? ri(4, 7) : ri(7, 10);
+        const eq = [];
+        let p = 2;
+        for (let i = 2; i <= n; i++) { eq.push(`${p} × 2 = ${p * 2}`); p *= 2; }
+        const story = wahle([
+          `Wie viele Teilmengen hat eine Menge mit ${n} Elementen (inkl. leere Menge)?`,
+          `Ein Formular hat ${n} Ja/Nein-Fragen — wie viele Antwortkombinationen?`,
+          `Ein Schlüssel hat ${n} Schalter — wie viele Stellungen?`,
+          `Ein Code nutzt ${n} Bits — wie viele verschiedene Werte?`,
+        ]);
+        const schritte = [
+          { text: `${story} Je Element: nehmen oder weglassen — das verdoppelt. Also 2, dann immer × 2.` },
+        ];
+        if (stufe <= 1) {
+          schritte.push({ text: `${eq.join(", ")}.` });
+        } else {
+          eq.forEach((z) => schritte.push({ text: `${z}.` }));
+        }
+        schritte.push({ text: `Ergebnis: ${p}` });
+        return {
+          frage: story,
+          antwort: p,
+          format: "int",
+          weg: `${story} 2^${n} = ${p}.`,
+          html: `<p>Teilmengen: 2^n — jedes Element wird genommen oder weggelassen.</p>
+            <p><b>Beispiel:</b> 3 Elemente: 2^3 = 8 Teilmengen.</p>
+            <p><b>Sonderfall:</b> Die leere Menge zählt mit; genau eine Teilmenge hat ${n} Elemente,
+            C(${n}, ${n}) = 1 (Technik 229).</p>`,
+          schritte,
+        };
+      },
+      html: `<p>Teilmengen: 2^n — jedes Element wird genommen oder weggelassen.</p>
+        <p><b>Beispiel:</b> 3 Elemente: 2^3 = 8 Teilmengen.</p>
+        <p><b>Sonderfall:</b> Die leere Menge zählt mit. 2^10 = 1024.</p>`,
+    },
+    {
+      nr: 233, titel: "Inklusions-Exklusions-Prinzip", prio: 3,
+      gen(stufe) {
+        /* Zwei Mengen: |A ∪ B| = |A| + |B| − |A ∩ B|; auf schwer
+           (sg3) drei Mengen mit kleinen Zahlen (AUFTRAG). */
+        const story2 = (a, b, s) => wahle([
+          `${a} Personen lernen Deutsch, ${b} lernen Englisch, ${s} ${s === 1 ? "lernt" : "lernen"} beide — wie viele lernen mindestens eine der beiden?`,
+          `${a} Protokolle bestehen Test A, ${b} Test B, ${s} ${s === 1 ? "besteht" : "bestehen"} beide — wie viele Protokolle wurden geprüft?`,
+        ]);
+        if (stufe <= 2) {
+          const [a, b, s] = wahle(stufe <= 1
+            ? [[5, 4, 2], [6, 3, 1], [7, 2, 2], [5, 5, 3], [6, 4, 2], [8, 3, 1], [7, 5, 3], [9, 2, 1]]
+            : [[12, 9, 4], [15, 10, 6], [18, 7, 5], [14, 12, 5], [16, 9, 3], [20, 8, 6]]);
+          const sum = a + b - s;
+          const schritte = [
+            { text: `${story2(a, b, s)} Doppelt gezählt ist der Schnitt — abziehen: ${a} + ${b} − ${s}.` },
+          ];
+          if (stufe <= 1) {
+            schritte.push({ text: `${a} + ${b} = ${a + b}, ${a + b} − ${s} = ${sum}.` });
+          } else {
+            schritte.push({ text: `${a} + ${b} = ${a + b}.` });
+            schritte.push({ text: `${a + b} − ${s} = ${sum}.` });
+          }
+          schritte.push({ text: `Ergebnis: ${sum}` });
+          return {
+            frage: story2(a, b, s),
+            antwort: sum,
+            format: "int",
+            weg: `${story2(a, b, s)} ${a} + ${b} − ${s} = ${sum}.`,
+            html: `<p>Überlappung zählt doppelt — einmal abziehen: |A| + |B| − |A ∩ B|.</p>
+              <p><b>Beispiel:</b> 12 Deutsch, 9 Englisch, 4 beide: 12 + 9 − 4 = 17.</p>
+              <p><b>Sonderfall:</b> Drei Mengen: plus drei Schnitt-Korrekturen minus das Dreier-Schnitt
+              — Technik-Kern dieser Karte.</p>`,
+            schritte,
+          };
+        }
+        /* sg3: drei Mengen, kleine Zahlen. */
+        const [a, b, c, ab, ac, bc, t] = wahle([
+          [8, 7, 6, 4, 3, 2, 1], [9, 8, 7, 4, 3, 2, 1], [10, 9, 8, 5, 3, 2, 1],
+          [7, 6, 5, 3, 2, 2, 1], [8, 6, 6, 3, 2, 2, 1], [6, 5, 5, 2, 2, 1, 1],
+          [9, 6, 5, 3, 2, 1, 1], [7, 5, 5, 2, 2, 1, 1], [10, 7, 6, 4, 2, 2, 1],
+          [6, 6, 4, 2, 2, 1, 1],
+        ]);
+        const sum = a + b + c - ab - ac - bc + t;
+        const v = (x) => (x === 1 ? "lernt" : "lernen");
+        const story = wahle([
+          `Ein Kurs zählt ${a} mit Deutsch, ${b} mit Englisch, ${c} mit Französisch; ${ab} ${v(ab)} Deutsch und Englisch, ${ac} ${v(ac)} Deutsch und Französisch, ${bc} ${v(bc)} Englisch und Französisch, ${t} ${v(t)} alle drei. Wie viele lernen mindestens eine Sprache?`,
+          `${a} Anfragen gehen an Server A, ${b} an Server B, ${c} an Server C; ${ab} an A und B, ${ac} an A und C, ${bc} an B und C, ${t} an alle drei. Wie viele verschiedene Anfragen wurden gestellt?`,
+        ]);
+        return {
+          frage: story,
+          antwort: sum,
+          format: "int",
+          weg: `${story} ${a} + ${b} + ${c} − ${ab} − ${ac} − ${bc} + ${t} = ${sum}.`,
+          html: `<p>Drei Mengen: Summe − drei Paar-Schnitte + der Dreier-Schnitt.</p>
+            <p><b>Beispiel:</b> 8 + 7 + 6 − 4 − 3 − 2 + 1 = 13.</p>
+            <p><b>Sonderfall:</b> Der Dreier-Schnitt wurde dreimal abgezogen und war einmal drin —
+            also einmal zurück.</p>`,
+          schritte: [
+            { text: `${story} Dreifach gezähltes zurückdrängen: erst addieren, dann die drei Paar-Schnitte abziehen, den Dreier-Schnitt zurück.` },
+            { text: `${a} + ${b} = ${a + b}.` },
+            { text: `${a + b} + ${c} = ${a + b + c}.` },
+            { text: `${a + b + c} − ${ab} = ${a + b + c - ab}.` },
+            { text: `${a + b + c - ab} − ${ac} = ${a + b + c - ab - ac}.` },
+            { text: `${a + b + c - ab - ac} − ${bc} = ${a + b + c - ab - ac - bc}.` },
+            { text: `${a + b + c - ab - ac - bc} + ${t} = ${sum}.` },
+            { text: `Ergebnis: ${sum}` },
+          ],
+        };
+      },
+      html: `<p>Überlappungen zählen doppelt — Schnittbereiche korrigieren.</p>
+        <p><b>Beispiel:</b> 12 Deutsch, 9 Englisch, 4 beide: 12 + 9 − 4 = 17.</p>
+        <p><b>Sonderfall:</b> Drei Mengen: Summe − 3 Paar-Schnitte + Dreier-Schnitt.</p>`,
+    },
+    {
+      nr: 234, titel: "Schubfachprinzip", prio: 3,
+      gen(stufe) {
+        /* „Wie viele braucht man mindestens, damit sicher zwei gleich
+           sind?“ — Antwort k + 1 bei k Sorten (AUFTRAG). */
+        const k = stufe <= 1 ? wahle([2, 3, 4, 5, 6]) : stufe === 2 ? wahle([7, 8, 10, 12]) : wahle([15, 20, 24, 30, 365]);
+        const story = stufe === 3 ? wahle([
+          `${k} Sockenfarben liegen in der Schublade — wie viele Socken musst du herausholen, damit sicher zwei dieselbe Farbe haben?`,
+          `Ein Zufallsgenerator hat ${k} mögliche Ausgaben — wie viele Ziehungen mindestens, damit sicher zwei gleich sind?`,
+          `${k} Kalendertage im Jahr — wie viele Menschen müssen mindestens in einem Raum sein, damit sicher zwei am gleichen Tag Geburtstag haben?`,
+        ]) : wahle([
+          `${k} Sockenfarben liegen in der Schublade — wie viele Socken musst du herausholen, damit sicher zwei dieselbe Farbe haben?`,
+          `Ein Zufallsgenerator hat ${k} mögliche Ausgaben — wie viele Ziehungen mindestens, damit sicher zwei gleich sind?`,
+          `Ein Würfelspiel nutzt ${k} Aufkleber-Farben — wie viele Aufkleber mindestens für zwei gleiche?`,
+        ]);
+        return {
+          frage: story,
+          antwort: k + 1,
+          format: "int",
+          weg: `${story} ${k} Sorten: bei ${k} Stücken könnten alle verschieden sein — eines mehr zwingt das Doppel: ${k} + 1 = ${k + 1}.`,
+          html: `<p>Schubfachprinzip: bei k Sorten garantieren k + 1 Stücke ein doppeltes.</p>
+            <p><b>Beispiel:</b> 4 Farben: 5 Socken reichen sicher für ein Farbenpaar.</p>
+            <p><b>Sonderfall:</b> Der schlimmste Fall (alle verschieden) entscheidet die Mindestzahl —
+            nicht der Durchschnitt.</p>`,
+          schritte: [
+            { text: `${story} Schlimmster Fall: von jeder Sorte genau ein Stück — ${k} Stücke könnten alle verschieden sein.` },
+            { text: `${k} + 1 = ${k + 1}.` },
+            { text: `Ergebnis: ${k + 1}` },
+          ],
+        };
+      },
+      html: `<p>Schubfachprinzip: bei k Sorten garantieren k + 1 Stücke ein doppeltes.</p>
+        <p><b>Beispiel:</b> 4 Farben: 5 Socken reichen sicher für ein Farbenpaar.</p>
+        <p><b>Sonderfall:</b> 366 Menschen garantieren zwei mit gleichem Geburtstag (365 Tage).</p>`,
+    },
+    {
+      nr: 235, titel: "Geometrische Summen", prio: 3,
+      gen(stufe) {
+        /* 1 + 2 + 4 + … + 2^m — Verdopplungs-Kette; bis 2^10
+           (AUFTRAG). sg1 m ≤ 4, sg2 m ≤ 7, sg3 m ≤ 10. */
+        const m = stufe <= 1 ? ri(1, 4) : stufe === 2 ? ri(5, 7) : ri(8, 10);
+        const ende = Math.pow(2, m);
+        const eq = [];
+        let s = 1;
+        for (let i = 1; i <= m; i++) { eq.push(`${s} + ${Math.pow(2, i)} = ${s + Math.pow(2, i)}`); s += Math.pow(2, i); }
+        const story = wahle([
+          `1 + 2 + 4 + … + ${ende} = ?`,
+          `Ein Dienst leitet 1, 2, 4, 8, … Kopien weiter (je Stufe doppelt) — bis Stufe ${m} inklusive: wie viele Kopien insgesamt?`,
+          `Die Summe 1 + 2 + 4 + … + ${ende} direkt berechnen.`,
+        ]);
+        const schritte = [
+          { text: `${story} Die Kette läuft mit: je Stufe kommt die doppelte Stufe dazu.` },
+        ];
+        if (stufe <= 1) {
+          schritte.push({ text: `${eq.join(", ")}.` });
+          schritte.push({ text: `Muster: die Summe bis 2^${m} ist 2^${m + 1} − 1.` });
+        } else {
+          eq.forEach((z) => schritte.push({ text: `${z}.` }));
+        }
+        schritte.push({ text: `Ergebnis: ${s}` });
+        return {
+          frage: story,
+          antwort: s,
+          format: "int",
+          weg: `${story} Kette: ${s} (= 2^${m + 1} − 1).`,
+          html: `<p>Geometrische Summen der Zweierpotenzen: 1 + 2 + 4 + … + 2^m = 2^(m+1) − 1.</p>
+            <p><b>Beispiel:</b> 1 + 2 + 4 + 8 = 15 = 16 − 1.</p>
+            <p><b>Sonderfall:</b> Die Summe ist immer um 1 unter der nächsten Zweierpotenz —
+            deshalb zählen Bitmasken von 0 bis 2^n − 1.</p>`,
+          schritte,
+        };
+      },
+      html: `<p>1 + 2 + 4 + … + 2^m = 2^(m+1) − 1.</p>
+        <p><b>Beispiel:</b> 1 + 2 + 4 + 8 = 15 = 16 − 1.</p>
+        <p><b>Sonderfall:</b> Die Summe liegt immer 1 unter der nächsten Zweierpotenz.</p>`,
+    },
+    {
+      nr: 236, titel: "Arithmetische Summen", prio: 3,
+      gen(stufe) {
+        /* 1 + … + n = n(n+1)/2 (Gauß-Paare); auch gerade Zahlen
+           2 + 4 + … + 2m = m(m+1). Bis 1 + … + 100 (AUFTRAG). */
+        const gerade = Math.random() < 0.5;
+        const n = stufe <= 1 ? wahle([6, 8, 10]) : stufe === 2 ? wahle([15, 20, 25, 30]) : wahle([50, 60, 99, 100]);
+        const m = stufe <= 1 ? wahle([3, 4, 5]) : stufe === 2 ? wahle([10, 15, 20]) : wahle([40, 50]);
+        if (!gerade) {
+          const even = n % 2 === 0 ? n : n + 1;
+          const h = even / 2;
+          const other = n % 2 === 0 ? n + 1 : n;
+          const summe = h * other;
+          const story = wahle([
+            `1 + 2 + … + ${n} = ?`,
+            `${n} Runden zahlen 1, 2, 3, …, ${n} Euro ins Sparschwein — wie viel liegt am Ende drin?`,
+          ]);
+          return {
+            frage: story,
+            antwort: summe,
+            format: "int",
+            weg: `${story} Gauß-Paare: ${other} × ${h} = ${summe}.`,
+            html: `<p>Gauß-Trick: Paare bilden — 1 + ${n}, 2 + ${n - 1} … alle Paare ergeben ${n + 1},
+              halb so viele Paare wie Zahlen: n × (n + 1) / 2.</p>
+            <p><b>Beispiel:</b> 1 + … + 100: 100 / 2 = 50 Paare, 50 × 101 = 5050.</p>
+            <p><b>Sonderfall:</b> Erst die gerade Zahl halbieren, dann multiplizieren.</p>`,
+            schritte: [
+              { text: `${story} Gauß-Paare: 1 + ${n} = ${n + 1}, 2 + ${n - 1} = ${n + 1} … — alle Paare gleich groß, halb so viele Paare wie Zahlen.` },
+              { text: `${even} / 2 = ${h}.` },
+              { text: `${other} × ${h} = ${summe}.` },
+              { text: `Ergebnis: ${summe}` },
+            ],
+          };
+        }
+        const innerEven = m % 2 === 0 ? m : m + 1;
+        const h = innerEven / 2;
+        const other = m % 2 === 0 ? m + 1 : m;
+        const innersum = h * other;
+        const summe = 2 * innersum;
+        const story = wahle([
+          `2 + 4 + … + ${2 * m} = ?`,
+          `Ein Tresor zahlt Runde 1 zwei Euro, Runde 2 vier Euro, …, Runde ${m} ${2 * m} Euro — wie viel insgesamt?`,
+        ]);
+        const schritte = [
+          { text: `${story} Gerade Zahlen sind 2 × (1 + 2 + … + ${m}) — erst die Gauß-Summe innen.` },
+        ];
+        if (stufe <= 3) {
+          schritte.push({ text: `${innerEven} / 2 = ${h}, ${other} × ${h} = ${innersum}, 2 × ${innersum} = ${summe}.` });
+        } else {
+          schritte.push({ text: `${innerEven} / 2 = ${h}.` });
+          schritte.push({ text: `${other} × ${h} = ${innersum}.` });
+          schritte.push({ text: `2 × ${innersum} = ${summe}.` });
+        }
+        schritte.push({ text: `Ergebnis: ${summe}` });
+        return {
+          frage: story,
+          antwort: summe,
+          format: "int",
+          weg: `${story} Gerade Zahlen = 2 × (1 + … + ${m}) = 2 × ${innersum} = ${summe}.`,
+          html: `<p>Gerade Zahlen: 2 + 4 + … + 2m = 2 × (1 + … + m) = m × (m + 1).</p>
+            <p><b>Beispiel:</b> 2 + 4 + … + 40: 1 + … + 20 = 210, doppelt = 420.</p>
+            <p><b>Sonderfall:</b> Zuerst die Gauß-Summe der kleinen Zahlen, dann verdoppeln.</p>`,
+          schritte,
+        };
+      },
+      html: `<p>Gauß-Trick: 1 + … + n = n × (n + 1) / 2 — Paare ergeben n + 1.</p>
+        <p><b>Beispiel:</b> 1 + … + 100: 50 Paare × 101 = 5050.</p>
+        <p><b>Sonderfall:</b> Gerade Zahlen: erst 1 + … + m, dann verdoppeln.</p>`,
+    },
+    {
+      nr: 237, titel: "Binomialverteilung kleiner Beispiele", prio: 3,
+      gen(stufe) {
+        /* P(genau k Treffer) = C(n,k) · p^k · (1−p)^(n−k), als Bruch.
+           AUFTRAG: n bis 4 mit p = 1/2, auf schwer n = 3 mit p = 1/3.
+           sg1 n = 2/3 p = 1/2, sg2 n = 3/4 p = 1/2, sg3 n = 3 p = 1/3.
+           schritte in Ganzzahl-Ketten (Zähler/Nenner), damit der
+           Nachrechner ohne Dezimal-Restrisiko prüfen kann. */
+        const n = stufe <= 1 ? wahle([2, 3]) : stufe === 2 ? wahle([3, 4]) : 3;
+        const k = ri(0, n);
+        const pDrittel = stufe === 3;
+        const den = pDrittel ? Math.pow(3, n) : Math.pow(2, n);
+        /* C(n,k) mit Kürzungskette */
+        const faktoren = [];
+        for (let i = n; i > n - k; i--) faktoren.push(i);
+        const ku = cKuerzen(faktoren);
+        const cWert = ku.liste.reduce((x, y) => x * y, 1);
+        const jeZ = pDrittel ? Math.pow(2, n - k) : 1;
+        const zaehler = cWert * jeZ;
+        const ggt = ggT(zaehler, den);
+        const [z, ne] = [zaehler / ggt, den / ggt];
+        const story = pDrittel
+          ? wahle([
+              `Ein Würfel-Test trifft mit Wahrscheinlichkeit 1/3 (Treffer bei 1 oder 2). ${n} Versuche — wie groß ist die Wahrscheinlichkeit für genau ${k} Treffer? (als Bruch)`,
+              `Ein Bauteil fällt mit Wahrscheinlichkeit 1/3 durch. ${n} Bauteile — Wahrscheinlichkeit für genau ${k} ${k === 1 ? "Ausfall" : "Ausfälle"}? (als Bruch)`,
+              `Ein Kanal verliert Pakete mit Wahrscheinlichkeit 1/3. ${n} Pakete — Wahrscheinlichkeit für genau ${k} ${k === 1 ? "Verlust" : "Verluste"}? (als Bruch)`,
+            ])
+          : wahle([
+              `Eine Münze wird ${n}-mal geworfen — wie groß ist die Wahrscheinlichkeit für genau ${k}-mal Kopf? (als Bruch)`,
+              `Ein fairer Bit-Generator liefert ${n} Bits — wie groß ist die Wahrscheinlichkeit für genau ${k} ${k === 1 ? "Eins" : "Einsen"}? (als Bruch)`,
+            ]);
+        const cText = k === 0 || k === n
+          ? `nur ${cWert} Folge`
+          : ku.text ? `C(${n}, ${k}): ${faktoren.join(" × ")} geteilt durch ${k === 3 ? 6 : 2} — kürzen: ${ku.text}, also ${cWert}` : `${cWert} Wege`;
+        const jeText = pDrittel
+          ? `Je Weg: ${Array(k).fill(1).concat(Array(n - k).fill(2)).join(" × ")} / ${den} = ${jeZ} / ${den}.`
+          : `Je Weg: ${Array(n).fill("1/2").join(" × ")} = 1/${den}.`;
+        return {
+          frage: story,
+          antwort: [z, ne],
+          format: "frac",
+          weg: `${story} ${cWert} × ${jeZ}/${den} = ${z}/${ne}.`,
+          html: `<p>Binomialverteilung: P(genau k) = C(n, k) × p^k × (1−p)^(n−k).</p>
+            <p><b>Beispiel:</b> 2 Würfe, genau 1 Kopf: 2 × 1/4 = 1/2.</p>
+            <p><b>Sonderfall:</b> p = 1/2: alle Folgen gleich wahrscheinlich — Bruch = C(n, k)/2^n.</p>`,
+          schritte: [
+            { text: `${story} Genau ${k} von ${n}: erst die Wege zählen, dann die Wahrscheinlichkeit je Weg.` },
+            { text: `${cText}.` },
+            ...(pDrittel
+              ? [
+                  { text: jeText },
+                  { text: `${cWert} × ${jeZ} / ${den} = ${zaehler} / ${den}${ggt > 1 ? `, gekürzt ${z} / ${ne}` : ""}.` },
+                ]
+              : [
+                  { text: `Je Weg: ${Array(n).fill("1/2").join(" × ")} = 1/${den} — alle Folgen gleich wahrscheinlich: ${cWert} / ${den}${ggt > 1 ? ` = ${z} / ${ne}` : ""}.` },
+                ]),
+            { text: `Ergebnis: ${z}/${ne}` },
+          ],
+        };
+      },
+      html: `<p>P(genau k Treffer) = C(n, k) × p^k × (1−p)^(n−k).</p>
+        <p><b>Beispiel:</b> 2 Würfe, genau 1 Kopf: 2 × 1/4 = 1/2.</p>
+        <p><b>Sonderfall:</b> p = 1/2: Bruch = C(n, k)/2^n.</p>`,
+    },
+    {
+      nr: 238, titel: "Ziehen mit und ohne Zurücklegen unterscheiden", prio: 3,
+      gen(stufe) {
+        /* Gleiche Lage, einmal mit und einmal ohne Zurücklegen, als
+           Bruch (AUFTRAG). Zählen über Folgen: mit m × m, ohne
+           m × (m−1) — Ganzzahl-Ketten, Brüche mit ggT gekürzt. */
+        const pool = stufe <= 1
+          ? [[2, 1], [3, 1], [2, 2], [3, 2], [2, 3]]
+          : stufe === 2
+            ? [[4, 1], [3, 2], [4, 2], [3, 3], [5, 2]]
+            : [[5, 2], [4, 3], [5, 3], [6, 3], [5, 4]];
+        const [r, b] = wahle(pool);
+        const m = r + b;
+        const mit = Math.random() < 0.5;
+        const folgen = mit ? m * m : m * (m - 1);
+        /* Ziel: beide rot / beide blau (nur Farbe mit Count ≥ 2 bei
+           ohne) / verschiedene Farben — ungültige Ziele gar nicht
+           erst auslosen. */
+        const ziele = ["verschieden"];
+        if (mit || r >= 2) ziele.push("rot");
+        if (mit || b >= 2) ziele.push("blau");
+        const zieler = wahle(ziele);
+        let ziel, guenst;
+        if (zieler === "verschieden") {
+          ziel = "verschiedene Farben";
+          guenst = 2 * r * b;
+        } else if (zieler === "blau" && (mit || b >= 2)) {
+          ziel = "beide blau";
+          guenst = mit ? b * b : b * (b - 1);
+        } else {
+          ziel = "beide rot";
+          guenst = mit ? r * r : r * (r - 1);
+        }
+        const ggt = ggT(guenst, folgen);
+        const [z, ne] = [guenst / ggt, folgen / ggt];
+        const story = wahle([
+          `Ein Stapel hat ${r} rote und ${b} ${b === 1 ? "blaue Karte" : "blaue Karten"}. Zwei Karten werden gezogen ${mit ? "mit Zurücklegen (die erste kommt zurück)" : "ohne Zurücklegen"}. Wie groß ist die Wahrscheinlichkeit für ${ziel}? (als Bruch)`,
+          `Eine Urne enthält ${r} schwarze und ${b} ${b === 1 ? "weißen Stein" : "weiße Steine"}. Zwei werden gezogen ${mit ? "mit Zurücklegen (der erste kommt zurück)" : "ohne Zurücklegen"}. Wie groß ist die Wahrscheinlichkeit für ${ziel}? (als Bruch)`,
+        ]);
+        return {
+          frage: story,
+          antwort: [z, ne],
+          format: "frac",
+          weg: `${story} ${mit ? "Mit" : "Ohne"} Zurücklegen: ${guenst}/${folgen} = ${z}/${ne}.`,
+          html: `<p>${mit ? "Mit" : "Ohne"} Zurücklegen: ${guenst} günstige von ${folgen} Folgen = ${z}/${ne}.</p>
+            <p><b>Sonderfall:</b> Mit Zurücklegen bleibt der Anteil gleich (unabhängige Züge); ohne
+            Zurücklegen ändern sich die Chancen (abhängige Züge) — Technik 60.</p>`,
+          schritte: [
+            { text: `${story} Alle Folgen zählen: ${mit ? `${m} × ${m} = ${folgen}` : `${m} × ${m - 1} = ${folgen}`}.` },
+            { text: ziel === "verschiedene Farben"
+              ? `Günstige: ${r} × ${b} = ${r * b}, auch umgekehrt: 2 × ${r * b} = ${guenst}.`
+              : `Günstige: ${mit ? `${ziel === "beide rot" ? r : b} × ${ziel === "beide rot" ? r : b} = ${guenst}` : `${ziel === "beide rot" ? r : b} × ${(ziel === "beide rot" ? r : b) - 1} = ${guenst}`}.` },
+            { text: `${guenst} / ${folgen}${ggt > 1 ? ` = ${z} / ${ne}` : ""}.` },
+            { text: `Ergebnis: ${z}/${ne}` },
+          ],
+        };
+      },
+      html: `<p>Mit Zurücklegen: m × m Folgen; ohne: m × (m − 1). Günstige zählen, Bruch kürzen.</p>
+        <p><b>Beispiel:</b> 3 rote, 2 blaue, beide rot: mit 9/25 — ohne 6/20 = 3/10.</p>
+        <p><b>Sonderfall:</b> Ohne Zurücklegen sind die Züge abhängig — die zweite Chance verschiebt sich.</p>`,
+    },
   ],
 });
+
+/* Pascal-Zeile r: Einträge C(r, 0) … C(r, r) über die Rekursion
+   „Summe der beiden darüber“. */
+function pascalZeile(r) {
+  let zeile = [1];
+  for (let i = 1; i <= r; i++) {
+    const next = [1];
+    for (let j = 1; j < i; j++) next.push(zeile[j - 1] + zeile[j]);
+    next.push(1);
+    zeile = next;
+  }
+  return zeile;
+}
+

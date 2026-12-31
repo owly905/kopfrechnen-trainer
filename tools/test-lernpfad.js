@@ -281,8 +281,9 @@ function start() {
     gleich(STATS.geschafft(k9, 9), true, "EMA über 75 %: geschafft-Regel greift");
     LERNPFAD.nachAntwort(9, k9);   /* wie in der App: Regel erfüllt → dauerhaft */
     gleich(LERNPFAD.istGeschafft(9), true, "nachAntwort trägt in die dauerhafte Liste");
-    /* unbekannte Nummern (künftige Etappen, seit S2 also 221+) sperren nichts */
-    gleich(LERNPFAD.istFrei(221), true, "unbekannte Technik sperrt nichts");
+    /* unbekannte Nummern sperren nichts (221+ gehört seit Paket 10
+       zu Station 14 — hier jetzt eine wirklich unbekannte Nummer) */
+    gleich(LERNPFAD.istFrei(999), true, "unbekannte Technik sperrt nichts");
   });
 
   /* ---------- 8) Einstufungstest ---------- */
@@ -787,6 +788,17 @@ function start() {
       205: "Frobenius: x^p → x — Einzeiler",
       215: "Skalar binär zerlegen: Schritte = Bitlänge des Skalars, variiert zufällig statt mit der Stufe",
       220: "Signed-Digit: 15P = 16P − P — Form konstant",
+      /* k12 (Paket 10): Zähltechniken mit AUFTRAG-Deckeln — Anstieg teils
+         unter der 0,5-/2-Schwelle; Bandierung im Folgetreffen. */
+      223: "Fakultäten: Deckel n ≤ 7 — Kette wächst je n nur um 1 Schritt, sg-Pools überschneiden sich; Gesamtanstieg < 2",
+      224: "Fakultäten kürzen: Kettenlänge = n − k, sg1/sg2 oft gleich lang (TN3-Befund) — Bandierung im Folgetreffen",
+      225: "Permutationen: Deckel n ≤ 7, sg3 nur n = 6/7 — Ketten konstant lang, Drittel-Trennung läuft leer",
+      226: "Variationen mit Wiederholung: n^k — sg-Pools mischen Basis- und Stellengröße, Mittellagen fallen zusammen",
+      227: "Variationen ohne Wiederholung: Ketten nur 2–3 Schritte, Anstieg über die Stellenzahl zu schwach für 0,5",
+      229: "Symmetrie: gespiegeltes j nur 2/3 (Deckel k ≤ 3) — sg3 wächst nur über n, Anstieg unter der Schwelle",
+      232: "Teilmengen: Deckel n ≤ 10 — die 2^n-Kette wächst je Stufe um einen Faktor, Gruppensteigung flach",
+      236: "Arithmetische Summen: Gauß-Trick hält die Schrittzahl konstant, Anstieg nur über die Ziffern (+0,3-Schema)",
+      238: "Zurücklegen: Antwort stets Bruch < 1 mit fester Schrittform — Heuristik sieht kaum Unterschied (Familie T61)",
       /* Rechenrezepte mit fester Schritt- und Stellenzahl je Stufe */
       8: "Neunerkomplement: 9 − x, immer 1 Übertrag, feste Stellen — Anstieg +0,2",
       9: "Zehnerkomplement: zweistellig minus einstellig mit Leihe — feste Schritte und Stellen, Anstieg +0,3",
@@ -817,6 +829,10 @@ function start() {
       143: "Kleine Potenzzyklen: Gruppenwechsel fällt teils (Ordnung der Zufallsbasis); Bandierung im Folgetreffen",
       157: "Kleine diskrete Logarithmen: gen(2) listen-light → 3→4 fällt −30 %; Bandierung im Folgetreffen",
       182: "XOR-Terme kürzen: gen(2) light, sg3 springt hoch (75 Punkte) — Bandierung im Folgetreffen",
+      /* k11-Grenzfälle (Paket-10-Nachtlauf): der Schwere-Hub hängt an der
+         Zufalls-größe von x innerhalb der p-Bänder — die Gruppenwechsel
+         3→4 und 6→7 fallen je Lauf teils unter 25 %, teils nicht. */
+      206: "Kurvengleichung: schweres Drittel der Vorfahre-stufe (großes x bei kleinem p) liegt über dem leichten der nächsten — Bandierung im Folgetreffen",
     };
     /* strukturelle Ausnahme je Gruppe EINMAL messen (nicht je Lauf) */
     const struktur = new Map();

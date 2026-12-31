@@ -214,12 +214,23 @@ if (typeof KRYPTO_KATS !== "undefined" && KRYPTO_KATS.some((k) => k.id === "k11"
 }
 console.log(`k11-Nachrechnung: ${k11Rep.anzahl} Draws — FEHLER: ${k11Rep.fehler.length}${k11Rep.meldung ? ` (${k11Rep.meldung})` : ""}`);
 
+/* ---------- k12-Nachrechnung (Paket 10, siehe tools/test-k12.js) ----------
+   Wie k11: läuft NUR, wenn KRYPTO_KATS schon "k12" enthält; start()
+   rechnet je Technik 221–238 und Stufe 30 Draws die Antwort unabhängig
+   nach (Aufzählen/Einsetzen — AUFTRAG Paket 10, Punkt 9). */
+let k12Rep = { anzahl: 0, fehler: [], meldung: "" };
+if (typeof KRYPTO_KATS !== "undefined" && KRYPTO_KATS.some((k) => k.id === "k12")) {
+  k12Rep = require("./test-k12.js").start();
+  k12Rep.fehler.slice(0, 10).forEach((x) => console.log("  [k12] " + x));
+}
+console.log(`k12-Nachrechnung: ${k12Rep.anzahl} Draws — FEHLER: ${k12Rep.fehler.length}${k12Rep.meldung ? ` (${k12Rep.meldung})` : ""}`);
+
 const bestanden =
   rep.fehler.length === 0 && rep.ladefehler.length === 0 &&
   lesRep.fehler.length === 0 &&
   statsRep.fehler.length === 0 && lpRep.fehler.length === 0 &&
   stationRep.fehler.length === 0 && formelRep.fehler.length === 0 &&
   rundeRep.fehler.length === 0 && karteRep.fehler.length === 0 &&
-  k11Rep.fehler.length === 0;
-console.log(`GESAMT (Aufgaben + Statistik + Stationen + Formel + Runde + Karten + k11): ${bestanden ? "BESTANDEN" : "FEHLGESCHLAGEN"}`);
+  k11Rep.fehler.length === 0 && k12Rep.fehler.length === 0;
+console.log(`GESAMT (Aufgaben + Statistik + Stationen + Formel + Runde + Karten + k11 + k12): ${bestanden ? "BESTANDEN" : "FEHLGESCHLAGEN"}`);
 process.exit(bestanden ? 0 : 1);

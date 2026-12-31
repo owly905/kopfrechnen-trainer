@@ -48,11 +48,13 @@ const ROOT = path.resolve(__dirname, "..");
 const NEUE_KARTEN = [1, 4, 34, 113, 117, 134];
 
 /* ---------- Laden ---------- */
+/* Regeln 1–3 laufen über k01–k10 und k12 (Paket 10). k11 bleibt bewusst
+   draußen und wird unten im SN1-Block nur für Regel 4a/4b geladen. */
 const KRYPTO_DATEIEN = [
   "krypto/helpers.js", "krypto/k01_addition.js", "krypto/k02_multiplikation.js",
   "krypto/k03_division.js", "krypto/k04_prozent.js", "krypto/k05_teilbarkeit.js",
   "krypto/k06_modular.js", "krypto/k07_potenzen.js", "krypto/k08_gruppen.js",
-  "krypto/k09_bits.js", "krypto/k10_koerper.js",
+  "krypto/k09_bits.js", "krypto/k10_koerper.js", "krypto/k12_kombinatorik.js",
 ];
 for (const rel of KRYPTO_DATEIEN) {
   vm.runInThisContext(fs.readFileSync(path.join(ROOT, rel), "utf8"), { filename: rel });
@@ -840,13 +842,13 @@ function skip(id, name, erwartet, grund) {
     }
   }
   meldung("4a", "Ergebnis-Zeile der Lernkarte sauber", gezogen,
-    [...zeilenFehler, ...wertFehler], "20 Beispiele je Technik (k01–k11), Formatregeln unabhängig nachgebildet", proben);
+    [...zeilenFehler, ...wertFehler], "20 Beispiele je Technik (k01–k12), Formatregeln unabhängig nachgebildet", proben);
   meldung("4b", "Abstand vor dem Fragezeichen im Kasten", gezogen, kastenFehler, "", []);
 }
 
 /* ---------- Ausgabe ---------- */
 console.log(`Lernkarten-Test — Paket S, Teil SL — ${new Date().toISOString().slice(0, 10)}`);
-console.log(`Grundlage: ${MIT_GEN.length} Techniken mit gen (k01–k10), ${NEUE_KARTEN.length} neue Karten, alle „Beispiel:“-Texte.`);
+console.log(`Grundlage: ${MIT_GEN.length} Techniken mit gen (k01–k12; k11 nur im SN1-Block), ${NEUE_KARTEN.length} neue Karten, alle „Beispiel:“-Texte.`);
 let rot = 0, gruen = 0, skipAnzahl = 0;
 for (const r of regeln) {
   r.status = r.funde.length ? "ROT" : (r.status === "SKIP" ? "SKIP" : "GRÜN");
