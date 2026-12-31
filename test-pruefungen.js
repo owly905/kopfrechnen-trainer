@@ -691,7 +691,9 @@ const PRUEF = (() => {
 
   /* Tippbar: Loesung muss sich mit dem Format-Tastenfeld tippen lassen.
      "−" (U+2212) zaehlt als "-", Leerzeichen braucht keine Taste
-     (Rest "5 R 2" tippt man als "5R2", Paar "5, 7" als "5,7"). */
+     (Rest "5 Rest 2" tippt man als "5R2" oder "5Rest2" — TN5: das Wort
+     „Rest" zahlt als die R-Taste, genau wie bewerte() es liest; Paar
+     "5, 7" als "5,7"). */
   function tippbarProblem(format, erwartet) {
     const layout = LAYOUTS[format];
     if (!layout) return `unbekanntes Format "${format}"`;
@@ -701,7 +703,7 @@ const PRUEF = (() => {
         : `Bool-Lösung "${erwartet}" ist weder "Ja" noch "Nein"`;
     }
     const erlaubt = new Set(layout.filter((t) => t !== "⌫").map((t) => (t === "−" ? "-" : t)));
-    const tipp = String(erwartet).replace(/−/g, "-").replace(/ /g, "");
+    const tipp = String(erwartet).replace(/−/g, "-").replace(/ /g, "").replace(/Rest/i, "R");
     if (tipp.length > 14) return `Lösung "${erwartet}" braucht ${tipp.length} Tasten (> 14)`;
     for (const c of tipp) {
       if (!erlaubt.has(c)) return `Zeichen "${c}" fehlt im Tastenfeld von ${format} (Lösung "${erwartet}")`;

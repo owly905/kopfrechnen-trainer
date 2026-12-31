@@ -779,7 +779,7 @@ function skip(id, name, erwartet, grund) {
       case "hex": return { art: "text", text: String(soll).toUpperCase() };
       case "faktoren": { const f = [...soll].sort((x, y) => x - y); return { art: "faktoren", text: f.join("×"), f }; }
       case "paar": return { art: "paar", text: `(${soll[0]}, ${soll[1]})`, f: soll };
-      case "rest": return { art: "rest", text: `${soll[0]} R ${soll[1]}`, f: soll };
+      case "rest": return { art: "rest", text: `${soll[0]} Rest ${soll[1]}`, f: soll };
       case "bool": return { art: "bool", text: soll ? "Ja" : "Nein", ja: !!soll };
       default: return { art: "zahl", text: String(soll), zahl: Number(soll), tol: 0 };
     }

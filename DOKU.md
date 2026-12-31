@@ -130,7 +130,10 @@ Aufgabe zwei Punktreihen: **„Stufe"**
 (9 Punkte, Strich nach dem 4. — der erste volle Punkt hinter dem Strich,
 Stufe 5, heißt „geschafft") und **„Punkte"** (was bis zur nächsten
 Stufe fehlt); volle und leere Punkte unterscheiden sich auch ohne Farbe
-(●/○), Screenreader lesen „Stufe 3 von 9, 3 von 8 Punkten". Dieselbe
+(●/○), Screenreader lesen „Stufe 3 von 9, 3 von 8 Punkten". Die Reihen
+sind rund anderthalbmal so groß wie bisher (TN5.1) — wird der Kopf zu
+breit (kleines Handy), brechen die zwei Reihen in zwei Zeilen um; der
+Strich sitzt genau in der Mitte zwischen Punkt 4 und 5. Dieselbe
 Stufen-Reihe steht im Feedback, Lexikon und auf den Stations-Karten;
 nach einem Auf- oder Abstieg benennt der Feedback-Satz die Änderung.
 Manche Stufen brauchen späteres Material (Technik 2, 35, 36 ab Stufe 7
@@ -143,12 +146,16 @@ oft ein Trick drankommt, nicht mehr die Stufe. Bei der Umstellung
 behalten alte Bestände ihre bisher klassifikationsbasierte Stufe
 (sicher → 7, ok → 4, schwach → 1, nie geübt → 1).
 
-**Ziehen und Wiederholungen (TN2, TN1):** je Stufe zieht die App aus dem
+**Ziehen und Wiederholungen (TN2, TN1, TN3):** je Stufe zieht die App aus dem
 Drittel des Generator-Pools, das zur Stufe passt (Stufe 1/4/7 das
 leichteste, 2/5/8 das mittlere, 3/6/9 das schwerste). Bei kleinen
 Vorräten übernimmt ein gleitendes Fenster (die leichtesten bzw.
 schwersten Aufgaben, mittlere Stufe alles), solange es mindestens 8
-verschiedene Aufgaben hergibt — darunter der ganze Pool. **Die letzten
+verschiedene Aufgaben hergibt — darunter der ganze Pool. **Stufe 1
+bleibt wirklich leicht** (TN3): höchstens 2 kleine Rechnungen, kleine
+Zahlen, bei Plus/Minus höchstens ein Zehnerübergang — messbar als
+höchstens 4 Lösungsschritte; Techniken, die das mit `gen(1)` nicht
+schaffen, bekommen einen eigenen `einstieg`-Generator (oben). **Die letzten
 8 Fragen je Technik bleiben im Kopf** (auch über Runden hinweg) und
 werden nicht wieder gestellt, solange es andere gibt; „Statistik
 zurücksetzen" leert das Gedächtnis mit. **Ja/Nein-Fragen losen die
@@ -184,8 +191,16 @@ Techniken mit Feinstufen (bisher Technik 1) nehmen zusätzlich
 `gen(stufe, fein)` mit `fein` ∈ 1–9 an — ohne zweiten Parameter ziehen
 sie selbst passend zur Stufe.
 
+**`einstieg(sg)` (TN3):** Techniken, deren `gen(1)` zu schwer für
+Stufe 1 bleibt (die Methode braucht mehr als 4 Schritte), tragen
+zusätzlich einen Einstiegs-Generator. Auf Stufe 1 zieht die App daraus
+(ganzer Pool — alle einstieg-Aufgaben sind schon leicht), auf den
+Stufen 2–9 wie gewohnt aus `gen`. `einstieg` braucht ≥ 8 verschiedene
+Fragen und liefert dasselbe Objekt-Format wie `gen`.
+
 Formate: `int` (exakt), `dec` (Toleranz), `frac`, `paar` („x, y"),
-`rest` („q R r"), `faktoren` („x×y"), `bin`, `hex`, `bool` (Ja/Nein).
+`rest` (Anzeige „q Rest r", eintippen „qRr" oder „q Rest r"), `faktoren`
+(„x×y"), `bin`, `hex`, `bool` (Ja/Nein).
 Techniken ohne `gen` sind nur Theorie (nur im Lexikon, z. B. 158, 162, 200).
 Antworten müssen eindeutig sein (bei mehreren Lösungen die kleinste verlangen).
 

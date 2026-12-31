@@ -689,7 +689,9 @@ function bewerte(a) {
       break;
     }
     case "rest": {
-      const m = roh.match(/(\d+)\s*R\s*(\d+)/i);
+      /* TN5.2: die Anzeige heißt jetzt „8 Rest 1" — die Eingabe nimmt
+         beides: „8R1" und „8 Rest 1" (R mit Wortgrenze). */
+      const m = roh.match(/(\d+)\s*(?:Rest|R)\s*(\d+)/i);
       ok = !!m && Number(m[1]) === soll[0] && Number(m[2]) === soll[1];
       break;
     }
@@ -718,7 +720,7 @@ function antwortText(a) {
     case "hex": return String(soll).toUpperCase();
     case "faktoren": return [...soll].sort((x, y) => x - y).join("×");
     case "paar": return `(${soll[0]}, ${soll[1]})`;
-    case "rest": return `${soll[0]} R ${soll[1]}`;
+    case "rest": return `${soll[0]} Rest ${soll[1]}`;   /* TN5.2: „8 Rest 1" statt „8 R 1" */
     case "bool": return soll ? "Ja" : "Nein";
     default: return String(soll);
   }

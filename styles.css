@@ -95,17 +95,21 @@ h3 { font-size: 1.1rem; color: var(--gedimmt); }
 .fortschritt .technik { font-weight: 700; color: var(--text); }
 
 /* T3: Punktreihen für Stufe und Punkte (●/○ — die Form unterscheidet
-   auch ohne Farbe; der Strich markiert die geschafft-Linie). */
-.pu-gruppe { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-.pu-wort { color: var(--gedimmt); font-size: 0.78rem; }
+   auch ohne Farbe; der Strich markiert die geschafft-Linie). TN5.1:
+   rund anderthalbmal so groß wie vorher (am Handy lesbar); wird der
+   Kopf zu breit, bricht .fortschritt-stufen in zwei Zeilen um. */
+.pu-gruppe { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.pu-wort { color: var(--gedimmt); font-size: 0.85rem; }
 .pu-reihe { display: inline-flex; align-items: center; }
-.pu-punkt { font-size: 0.72rem; line-height: 1; }
+.pu-punkt { font-size: 1.08rem; line-height: 1; }
 .pu-voll { color: var(--text); }
 .pu-leer { color: var(--gedimmt); opacity: 0.55; }
 .pu-strich {
   align-self: stretch;
   width: 1px;
-  margin: 0 3px 0 2px;
+  /* TN5.1: symmetrische Ränder — der Strich sitzt genau in der Mitte
+     zwischen Punkt 4 und 5. */
+  margin: 0 4px;
   background: var(--gedimmt);
   opacity: 0.6;
 }
