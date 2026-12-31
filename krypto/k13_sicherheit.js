@@ -744,9 +744,9 @@ KRYPTO_KATS.push({
         const poly = `${vor ? vor + " · " : ""}n^${k}`;
         const story = expFragt
           ? wahle([
-              `Überwiegt für große n — beim Wachstum, nicht an einer festen Stelle — die Zweierpotenz 2^n gegenüber n^${k}?`,
-              `Liegt für große n die Zweierpotenz 2^n vorn gegenüber n^${k}? (Es geht ums Wachstum.)`,
-              `Welcher Term überwiegt für große n — 2^n oder n^${k}? Überwiegt die Zweierpotenz? (Wachstumsfrage)`,
+              `Überwiegt für große n — beim Wachstum, nicht an einer festen Stelle — die Zweierpotenz 2^n gegenüber ${poly}?`,
+              `Liegt für große n die Zweierpotenz 2^n vorn gegenüber ${poly}? (Es geht ums Wachstum.)`,
+              `Welcher Term überwiegt für große n — 2^n oder ${poly}? Überwiegt die Zweierpotenz? (Wachstumsfrage)`,
             ])
           : wahle([
               `Überwiegt für große n — beim Wachstum, nicht an einer festen Stelle — der Polynomterm ${poly} gegenüber 2^n?`,
@@ -908,10 +908,10 @@ KRYPTO_KATS.push({
           wurzel: {
             ja: true,
             s1: `Der Exponent ist die Wurzel aus n — er wächst langsamer als n, aber ohne jede Grenze.`,
-            s2: `Irgendwann überholt 2 hoch die Wurzel aus n jede feste Potenz — der Bruch fällt exponentiell.`,
+            s2: `Irgendwann überholt 2 hoch die Wurzel aus n jede feste Potenz — der Bruch fällt unter jeden polynomiellen Bruch.`,
             probe: `Probe: bei n = 10000 ist die Wurzel aus n gleich 100 — der Bruch liegt bei 1/2^100, mit der Merkregel rund 1/10^30 — winzig.`,
-            anw: `Anwendung: auch eine langsam wachsende Hochzahl reicht — Hauptsache, sie wächst ohne Grenze.`,
-            erg: `Ergebnis: Ja — auch diese Funktion fällt exponentiell.`,
+            anw: `Anwendung: entscheidend ist, unter welchen polynomiellen Brüchen der Wert fällt — auch eine langsam wachsende Hochzahl schafft das, solange sie ohne Grenze wächst.`,
+            erg: `Ergebnis: Ja — auch diese Funktion ist vernachlässigbar.`,
           },
           log: {
             ja: false,
@@ -952,13 +952,14 @@ KRYPTO_KATS.push({
           weg: {
             zwei: `${story} Der Nenner 2^n wächst exponentiell — 1/2^n fällt unter jeden polynomiellen Bruch: Ja.`,
             prod: `${story} n^5 · 1/2^n fällt exponentiell — die Zweierpotenz überwiegt: Ja.`,
-            wurzel: `${story} Die Hochzahl wächst wie die Wurzel aus n — trotzdem exponentiell: Ja.`,
+            wurzel: `${story} Die Hochzahl wächst wie die Wurzel aus n — der Wert fällt unter jeden polynomiellen Bruch: Ja.`,
             log: `${story} 2 hoch log₂(n) ist wieder n — der Bruch ist 1/n: Nein.`,
             zehn: `${story} n^10 wächst nur polynomiell: Nein.`,
             konst: `${story} 0,001 fällt gar nicht: Nein.`,
           }[typ],
-          html: `<p>Vernachlässigbar = fällt exponentiell: der Nenner muss mit einer
-            Zweierpotenz wachsen, deren Hochzahl ohne Grenze steigt.</p>
+          html: `<p>Vernachlässigbar = der Wert fällt unter jeden polynomiellen
+            Bruch — exponentielle Nenner schaffen das, auch eine langsam
+            wachsende Hochzahl wie die Wurzel aus n.</p>
             <p><b>Beispiel:</b> 1/2^n fällt exponentiell — Ja; 1/n^10 fällt nur
             polynomiell — Nein.</p>
             <p><b>Sonderfall:</b> n^5 · 1/2^n bleibt vernachlässigbar — die
@@ -1009,7 +1010,7 @@ KRYPTO_KATS.push({
                 : `${story} ${wort} gleiche Brüche heißen ${fak} · 1/2^${b}.` },
               { text: logk === 1
                 ? `Ein Verdoppeln senkt die Hochzahl: ${b} − 1 = ${e}.`
-                : `${wort} = 2^${logk} — ${klein} Verdopplungen senken die Hochzahl: ${b} − ${logk} = ${e}.` },
+                : `${wort} = 2^${logk} — ${logk} Verdopplungen senken die Hochzahl: ${b} − ${logk} = ${e}.` },
               { text: `Ergebnis: ${e}` },
             ];
         return {

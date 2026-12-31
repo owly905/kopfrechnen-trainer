@@ -236,6 +236,18 @@ if (typeof KRYPTO_KATS !== "undefined" && KRYPTO_KATS.some((k) => k.id === "k13"
 }
 console.log(`k13-Nachrechnung: ${k13Rep.anzahl} Draws — FEHLER: ${k13Rep.fehler.length}${k13Rep.meldung ? ` (${k13Rep.meldung})` : ""}`);
 
+/* ---------- k14-Nachrechnung (Paket 12, siehe tools/test-k14.js) ----------
+   Wie k11/k12/k13: läuft NUR, wenn KRYPTO_KATS schon "k14" enthält;
+   start() rechnet je Technik 259-268 und Stufe 30 Draws die Antwort
+   unabhängig nach (Terme aus der Frage gezogen und numerisch
+   ausgewertet, ggT per Schleife — AUFTRAG Paket 12). */
+let k14Rep = { anzahl: 0, fehler: [], meldung: "" };
+if (typeof KRYPTO_KATS !== "undefined" && KRYPTO_KATS.some((k) => k.id === "k14")) {
+  k14Rep = require("./test-k14.js").start();
+  k14Rep.fehler.slice(0, 10).forEach((x) => console.log("  [k14] " + x));
+}
+console.log(`k14-Nachrechnung: ${k14Rep.anzahl} Draws — FEHLER: ${k14Rep.fehler.length}${k14Rep.meldung ? ` (${k14Rep.meldung})` : ""}`);
+
 const bestanden =
   rep.fehler.length === 0 && rep.ladefehler.length === 0 &&
   lesRep.fehler.length === 0 &&
@@ -243,6 +255,6 @@ const bestanden =
   stationRep.fehler.length === 0 && formelRep.fehler.length === 0 &&
   rundeRep.fehler.length === 0 && karteRep.fehler.length === 0 &&
   k11Rep.fehler.length === 0 && k12Rep.fehler.length === 0 &&
-  k13Rep.fehler.length === 0;
-console.log(`GESAMT (Aufgaben + Statistik + Stationen + Formel + Runde + Karten + k11 + k12 + k13): ${bestanden ? "BESTANDEN" : "FEHLGESCHLAGEN"}`);
+  k13Rep.fehler.length === 0 && k14Rep.fehler.length === 0;
+console.log(`GESAMT (Aufgaben + Statistik + Stationen + Formel + Runde + Karten + k11 + k12 + k13 + k14): ${bestanden ? "BESTANDEN" : "FEHLGESCHLAGEN"}`);
 process.exit(bestanden ? 0 : 1);
