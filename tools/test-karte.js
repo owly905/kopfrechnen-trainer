@@ -64,7 +64,7 @@ function start() {
   const s0Pfeile = LERNPFAD_STATIONEN.map((st, i) =>
     st.tech.reduce((s, t) => s + (LERNPFAD_VORAUS[t] || []).filter((v) => stationVon(v) === i).length, 0));
   anzahl++;
-  if (s0Pfeile.length !== s0Soll.length + 2 ||
+  if (s0Pfeile.length !== s0Soll.length + 3 ||
       s0Pfeile.slice(0, s0Soll.length).join(",") !== s0Soll.join(",")) {
     meld("S0 Daten", `Pfeile je Station aus Daten: ${s0Pfeile.join(", ")} — AUFTRAG sagt (St. 1-12): ${s0Soll.join(", ")}`);
   }
@@ -83,6 +83,13 @@ function start() {
   for (let n = 221; n <= 238; n++) for (const v of LERNPFAD_VORAUS[n] || []) if (stationVon(v) === 13) s14Direkt++;
   if (s0Pfeile[13] !== s14Direkt) {
     meld("S0 Daten", `Station 14: Pfeile ${s0Pfeile[13]} über Stationsliste, ${s14Direkt} direkt über VORAUS 221-238 — widersprüchlich`);
+  }
+  /* Station 15 (k13): gleiche zweite Zählung direkt über VORAUS 239-254. */
+  anzahl++;
+  let s15Direkt = 0;
+  for (let n = 239; n <= 254; n++) for (const v of LERNPFAD_VORAUS[n] || []) if (stationVon(v) === 14) s15Direkt++;
+  if (s0Pfeile[14] !== s15Direkt) {
+    meld("S0 Daten", `Station 15: Pfeile ${s0Pfeile[14]} über Stationsliste, ${s15Direkt} direkt über VORAUS 239-254 — widersprüchlich`);
   }
 
   /* ---------- KARTE vorhanden ---------- */

@@ -5,7 +5,7 @@
    (AUFTRAG Paket 11, Punkt 6): exakte Zahlenidentitäten (2^a · 2^b
    numerisch multipliziert), exakte Bitlängen über eine while-Schleife
    und Vernünftigkeits-Fenster für die ≈-Näherungen — nicht dieselbe
-   Merkregel wie der Generator. Je Technik 239–246 und Stufe 30 Draws.
+   Merkregel wie der Generator. Je Technik 239–254 und Stufe 30 Draws.
    Aufruf wie test-k12.js: Hook in test.js läuft NUR, wenn KRYPTO_KATS
    schon "k13" enthält; Standalone lädt selbst. */
 
@@ -125,6 +125,102 @@ const CHECKS = {
     if (Math.pow(2, qe) / Math.pow(2, n) !== Math.pow(2, qe - n)) return `2^${qe}/2^${n} ≠ 2^${qe - n}`;
     return gleich(t, qe - n, "Union Bound");
   },
+  /* Birthday: n-Bit-Hash → Aufwand ≈ 2^(n/2). Direkt: n aus
+     „<n>-Bit-Hash“, Antwort n/2. Umkehrung: erste Hochzahl e im Text,
+     Antwort 2e (Wurzel rückwärts). */
+  247(t, fr) {
+    const m = /(\d+)-Bit-Hash/.exec(fr);
+    if (m) {
+      const n = +m[1];
+      if (n % 2 !== 0) return `n = ${n} ist ungerade`;
+      return gleich(t, n / 2, "Birthday");
+    }
+    const e = /2\^(\d+)/.exec(fr);
+    if (!e) return fehl("2^(n/2)");
+    return gleich(t, 2 * +e[1], "Birthday-Umkehr");
+  },
+  /* √(2^e) = 2^(e/2): numerisch — 2^h mal sich selbst ergibt 2^e. */
+  248(t, fr) {
+    const m = /2\^(\d+)/.exec(fr);
+    if (!m) return fehl("2^e");
+    const e = +m[1];
+    if (e % 2 !== 0) return `e = ${e} ist ungerade`;
+    if (Math.pow(2, t) * Math.pow(2, t) !== Math.pow(2, e)) return `2^${t} · 2^${t} ≠ 2^${e}`;
+    return null;
+  },
+  /* log₂(2^a · 2^b [· 2^c]) = a + b [+ c]: Produkt numerisch
+     multipliziert, das Ergebnis muss 2^t sein. */
+  249(t, fr) {
+    const f = [...fr.matchAll(/2\^(\d+)/g)].map((x) => +x[1]);
+    if (f.length < 2) return fehl("Faktoren");
+    let produkt = 1;
+    for (const a of f) produkt *= Math.pow(2, a);
+    if (produkt !== Math.pow(2, t)) return `Produkt der Faktoren (${f.join(", ")}) = 2^${Math.round(Math.log2(produkt))}, nicht 2^${t}`;
+    return null;
+  },
+  /* log₂(2^a / 2^b) = a − b: Quotient numerisch. */
+  250(t, fr) {
+    const f = [...fr.matchAll(/2\^(\d+)/g)].map((x) => +x[1]);
+    if (f.length < 2) return fehl("Hochzahlen");
+    const q = Math.pow(2, f[0]) / Math.pow(2, f[1]);
+    if (q !== Math.pow(2, t)) return `2^${f[0]}/2^${f[1]} = 2^${Math.round(Math.log2(q))}, nicht 2^${t}`;
+    return null;
+  },
+  /* Min-Entropie: −log₂(p_max) — Denominator n aus „1/n“, geprüft
+     wird 2^t = n (t = log₂ n, numerisch). */
+  251(t, fr) {
+    const m = /1\/(\d+)/.exec(fr);
+    if (!m) return fehl("p_max");
+    const n = +m[1];
+    if (Math.pow(2, t) !== n) return `−log₂(1/${n}) = ${t} falsch (2^${t} ≠ ${n})`;
+    return null;
+  },
+  /* Gleichverteilung: log₂(N) — geprüft wird 2^t = N. */
+  252(t, fr) {
+    const m = /(\d+) (?:gleichwahrscheinliche|Werte, alle gleich)/.exec(fr);
+    if (!m) return fehl("N");
+    const n = +m[1];
+    if (Math.pow(2, t) !== n) return `log₂(${n}) = ${t} falsch (2^${t} ≠ ${n})`;
+    return null;
+  },
+  /* Shannon: die Wahrscheinlichkeiten der Frage (mit deutschen
+     Vervielfältigungs-Wörtern) lesen und −Σ (k/n)·log₂ n exakt
+     summieren — Zweierbrüche sind in Fließkomma exakt. */
+  253(t, fr) {
+    const wort = { zwei: 2, vier: 4, acht: 8 };
+    const teile = [];
+    const re = /(?:(zwei|vier|acht)mal )?1\/(\d+)/g;
+    let m;
+    while ((m = re.exec(fr))) teile.push([wort[m[1]] || 1, +m[2]]);
+    if (!teile.length) return fehl("Wahrscheinlichkeiten");
+    let summe = 0;
+    for (const [k, n] of teile) summe += k * (1 / n) * Math.log2(n);
+    if (Math.abs(summe - t) > 1e-9) return `−Σ p log₂ p = ${summe}, nicht ${t}`;
+    return null;
+  },
+  /* Wissenschaftliche Notation: Zahl = a · 10^t mit 1 ≤ a < 10 —
+     a/x per Dividier-Schleife ermittelt (nicht per Textlänge). */
+  254(t, fr) {
+    const p1 = /\((\d+) · 10\^(\d+)\) · \((\d+) · 10\^(\d+)\)/.exec(fr);
+    const p2 = p1 ? null : /Mantissen (\d+) und (\d+), Zehnerpotenzen 10\^(\d+) und 10\^(\d+)/.exec(fr);
+    if (p1 || p2) {
+      const p = p1 || p2;
+      /* p1: (a · 10^e1) · (b · 10^e2) — p2: Mantissen a und b, … */
+      const a = p1 ? +p[1] : +p[1], e1 = p1 ? +p[2] : +p[3];
+      const b = p1 ? +p[3] : +p[2], e2 = p1 ? +p[4] : +p[4];
+      const mErg = a * b;
+      if (!(mErg >= 1 && mErg < 10)) return `Mantisse ${mErg} nicht in [1, 10)`;
+      if (a * Math.pow(10, e1) * (b * Math.pow(10, e2)) !== mErg * Math.pow(10, t)) return `Hochzahl ${t} passt nicht zum Produkt`;
+      return null;
+    }
+    const m = /(?:Zahl|von) (\d+)/.exec(fr);
+    if (!m) return fehl("Zahl");
+    const n = +m[1];
+    let a = n, x = 0;
+    while (a >= 10) { a /= 10; x++; }
+    if (!(a >= 1 && a < 10)) return `Mantisse ${a} nicht in [1, 10)`;
+    return gleich(t, x, "Notation");
+  },
 };
 
 /* ---------- Start ---------- */
@@ -136,7 +232,7 @@ function start() {
   const kat = kats.find((k) => k.id === "k13");
   if (!kat) return { anzahl: 0, fehler: ["k13 nicht geladen"], meldung: "k13 fehlt" };
   const techs = new Map(kat.techniken.map((x) => [x.nr, x]));
-  for (let nr = 239; nr <= 246; nr++) {
+  for (let nr = 239; nr <= 254; nr++) {
     const tech = techs.get(nr);
     if (!tech || typeof tech.gen !== "function") { fehler.push(`T${nr}: fehlt oder ohne gen`); continue; }
     const check = CHECKS[nr];

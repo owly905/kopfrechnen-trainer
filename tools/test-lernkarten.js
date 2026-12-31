@@ -48,13 +48,15 @@ const ROOT = path.resolve(__dirname, "..");
 const NEUE_KARTEN = [1, 4, 34, 113, 117, 134];
 
 /* ---------- Laden ---------- */
-/* Regeln 1–3 laufen über k01–k10 und k12 (Paket 10). k11 bleibt bewusst
-   draußen und wird unten im SN1-Block nur für Regel 4a/4b geladen. */
+/* Regeln 1–3 laufen über k01–k10, k12 (Paket 10) und k13 (Paket 11).
+   k11 bleibt bewusst draußen und wird unten im SN1-Block nur für
+   Regel 4a/4b geladen. */
 const KRYPTO_DATEIEN = [
   "krypto/helpers.js", "krypto/k01_addition.js", "krypto/k02_multiplikation.js",
   "krypto/k03_division.js", "krypto/k04_prozent.js", "krypto/k05_teilbarkeit.js",
   "krypto/k06_modular.js", "krypto/k07_potenzen.js", "krypto/k08_gruppen.js",
   "krypto/k09_bits.js", "krypto/k10_koerper.js", "krypto/k12_kombinatorik.js",
+  "krypto/k13_sicherheit.js",
 ];
 for (const rel of KRYPTO_DATEIEN) {
   vm.runInThisContext(fs.readFileSync(path.join(ROOT, rel), "utf8"), { filename: rel });
@@ -70,7 +72,8 @@ const titelVon = (nr) => (ALLE_TECHNIKEN.find((t) => t.nr === nr) || {}).titel |
 /* ---------- SN1: app.js im Node laden (nur für Regel 4a/4b) ----------
    Shims wie tools/test.js; danach formel.js, stats.js, karte.js,
    lernpfad.js, k11_kurven.js und app.js (k11 zählt zu den Lernkarten,
-   aber NUR Regel 4a/4b benutzt es — Regeln 1–3 bleiben k01–k10). */
+   aber NUR Regel 4a/4b benutzt es zusätzlich — k01–k10, k12 und k13
+   sind oben schon geladen). */
 const phantome = { insertBefore(c) { return c; }, appendChild(c) { return c; }, contains() { return false; } };
 function elementStub() {
   return {
