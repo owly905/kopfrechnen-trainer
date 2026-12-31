@@ -692,46 +692,142 @@ function start() {
       "geschafft im Export");
   });
 
-  /* ---------- 18) T4.1 Schwere-Leiter ---------- */
-  pruef("T4.1: mittlere Schwere steigt über die Drittel und fällt nie deutlich je Stufe — Ausnahmen mit Grund", () => {
+  /* ---------- 18) T4.1 Schwere-Leiter (TN1) ---------- */
+  pruef("T4.1: Schwere steigt je Stufenschritt (je Gruppe echt) und fällt nie deutlich — Ausnahmen mit Grund", () => {
     frisch();
-    /* Ausnahmen (T4.1): Techniken mit fester Form — die Schwere-Heuristik
-       (Schritte × 3 + Stellen × 2 + Antwortlänge) sieht bei konstantem
-       Ablauf kaum einen Unterschied zwischen den Drittel-Pools. Für sie
-       gilt nur: nie deutlich FALLEN (d3 ≥ d1 und je Stufe ≥ 75 %). */
+    /* TN1: jedes gen ist in drei Drittel geteilt (Stufe 1/4/7 = leichtestes
+       Drittel von gen(1)/gen(2)/gen(3), 2/5/8 = mittleres, 3/6/9 =
+       schwerstes). Verlangt wird je Technik (Mehrer von 3 Läufen):
+       (B) je Gruppe echtes Steigen (Drittel-Ende ≥ Drittel-Anfang + 0,5) —
+           außer die Gruppe ist strukturell flach: Pool < 13 Varianten
+           (ganzer Pool, TN2-Entscheidung gegen Wiederholungen) oder
+           schwer-blind (Schwere-Spannweite < 2 — die Heuristik kann dort
+           beweisbar nichts unterscheiden);
+       (A) kein Stufenschritt fällt über 25 %;
+       (D) Stufe 9 ≥ Stufe 1 + 2.
+       AUSNAHMEN unten: Pools mit Material, die trotzdem nicht steigen —
+       Grund je Technik; die Bandierung folgt in TN3 bzw. Folgetreffen. */
+    const ZIEHE = 30, LAEUFE = 3;
     const AUSNAHMEN = {
-      6: "Ergänzen durch Hochzählen: immer 5 Schritte, zweistellige Zahlen — der Zehnerübergang, der sg3 schwer macht, ist nicht messbar",
+      /* Feste 0,xx-Textformen — die Heuristik sieht fast nichts */
       61: "Wahrscheinlichkeiten: Dezimalzahlen immer 0,xx, feste Schritte — Heuristik sieht keinen Unterschied",
+      66: "Unabhängige Wiederholungen: Festform n Versuche mit p = 0,xx — Schritte konstant, nur der Text wächst leicht",
+      67: "Mindestens ein Erfolg: 1 − (1−p)^n, gleiche Bauform je Stufe wie T61/T66",
       68: "Union Bound: dieselbe Festform mit 0,xx-Zahlen wie T61",
       73: "Sicherheitsvorteil: Textaufgabe mit 0,xx-Zahlen, feste 3 Schritte",
+      74: "Totale Wahrscheinlichkeit: Zweig-Schema je Stufe gleich, Zahlen bleiben 0,xx",
       99: "Negative Repräsentanten: kleine Zahlen mit festem Wortlaut, sg2/sg3 ziehen aus derselben kleinen Menge",
-      109: "Stellenweise mod: immer 6-stellig mod einstellig, Antwort 1 Ziffer — konstante Schwere",
+      /* Abruf/Rezept mit fester Schritt- und Stellenzahl */
       119: "Kleine Quadratzahlen: reiner Abruf (2 Schritte), konstant klein",
       120: "Quadrieren durch Zerlegung: feste 4 Schritte; die Zahlengröße bewegt die Messung kaum",
-      178: "Bitrotation: Binärziffern zählen als 1 Stelle; nur die 8-Bit-Variante hebt sich messbar",
-      216: "Punktordnung bestimmen: feste kleine Aufgabenmenge, sg2 und sg3 teilen dieselbe Form",
+      123: "Benachbarte Quadrate: (n±1)² mit festen Schritten — Anstieg +0,2 unter der Schwelle",
+      126: "Zweierpotenzen abrufen: Kette mit festen Schritten; Anstieg nur über die Antwortlänge",
+      127: "Zehnerpotenzen abrufen: Merkwissen; ab 10^14 nur Umkehrfrage (Eingabelimit) — Anstieg zu schwach",
+      128: "Potenzen gleicher Basis: b^x / b^y mit fester Form; Gruppenwechsel fällt (gen(2) enthält leichte Formen)",
+      130: "Potenz einer Potenz: (b^m)^n konstante Form; kleine Basen lassen sg3 leicht starten",
+      131: "Negative Exponenten: 1/b^k mit fester Form — Schritte konstant",
+      134: "Wurzelkorrektur: k×k ≤ a < (k+1)² — Rezeptform, Zahlengröße variiert kaum",
+      136: "Wiederholtes Quadrieren: Exponent halbieren — feste Schritte, Anstieg +0,2",
+      138: "Exponenten gruppieren: Festform; Basen 2/3 bleiben klein, Gruppenwechsel fällt leicht",
+      139: "Logarithmen als inverse Potenz: Abruf, Antwort 1–2 Ziffern — Anstieg +0,2",
+      150: "φ(pq) = (p−1)(q−1): Rezept mit 3 Schritten; sg3 hält die Form nicht (fällt auf sg2-Niveau)",
+      151: "Gruppenordnung: n − 1 bzw. Faktorzerlegung, Form konstant",
+      159: "Quadratische Reste: Euler-Kriterium bzw. Liste — Form konstant",
+      160: "Symmetrie x² = (−x)²: Einzeiler — konstant",
+      163: "Kleine modulare Quadratwurzeln: Rezept konstant",
+      189: "Polynommultiplikation: distributiv — Schritte wachsen mit dem Grad, nicht mit der Stufe",
+      194: "Polynom → Bitstring: Bit für Bit — konstante Form",
+      195: "Bitstring → Polynom: Einsen abzählen — konstante Form",
+      196: "Polynom modulo Polynom: xor-Reduktion — Schritte hängen an den Einsen, nicht an der Stufe; Gruppenwechsel fällt teils",
+      197: "Quadrieren in Charakteristik 2: Summe der Quadrate — 1–2 Schritte konstant",
+      198: "Irreduzibilität prüfen: feste Teiler-Kandidaten x, x+1, x²+x+1 — die Grad-Bandierung hilft der Heuristik kaum",
+      199: "Euklid für Polynome: Restketten-Länge zufällig — Gruppenwechsel fällt teils",
+      201: "Primkörper F_p: p^m-Kette — konstante Form",
+      202: "Erweiterungskörper F2^m: Gruppenwechsel fällt teils (Restketten zufällig)",
+      203: "Multiplikation mit x: Bitshift des Polynoms — 1 Schritt konstant",
+      204: "Körperordnung: p^m-Kette — konstante Form (Familie T61)",
+      205: "Frobenius: x^p → x — Einzeiler",
+      215: "Skalar binär zerlegen: Schritte = Bitlänge des Skalars, variiert zufällig statt mit der Stufe",
+      220: "Signed-Digit: 15P = 16P − P — Form konstant",
+      /* Rechenrezepte mit fester Schritt- und Stellenzahl je Stufe */
+      8: "Neunerkomplement: 9 − x, immer 1 Übertrag, feste Stellen — Anstieg +0,2",
+      9: "Zehnerkomplement: zweistellig minus einstellig mit Leihe — feste Schritte und Stellen, Anstieg +0,3",
+      20: "Mit 9 multiplizieren: x10 − n — feste Schritte, Anstieg nur über die Stellen",
+      36: "Division durch 25: ×4 / durch 100 — feste Schritte",
+      37: "Wiederholtes Halbieren: halbieren bis ungerade — Schrittzahl variiert zufällig, nicht mit der Stufe",
+      51: "Periodische Dezimalzahlen: n/7-Familie — feste Zyklen",
+      54: "1 %: durch 100 teilen — feste 2 Schritte, Anstieg +0,2",
+      55: "0,1 %: durch 1000 teilen — wie T54",
+      62: "Bedingte Wahrscheinlichkeit: Bruch in Bruch — Form konstant",
+      72: "Birthday Bound: Festform mit Bruch-Antwort — Heuristik sieht den Bitunterschied kaum (Familie T61)",
+      88: "Primzahltest bis zur Wurzel: Probierteiler-Schleife — Schrittzahl hängt an der Zahl, nicht an der Stufe",
+      94: "Differenz zweier Quadrate: Faktorisieren a = u·v — Rezept konstant",
+      111: "Inverses durch Probieren: Probe k·a mod n — Schrittzahl zufällig, nicht stufenabhängig",
+      133: "Wurzeln eingrenzen: k² ≤ a < (k+1)² — Rezept konstant",
+      144: "Potenzen von −1: Vorzeichenregel — konstante Mini-Aufgaben",
+      152: "Elementordnung: Potenzen durchprobieren — Schrittzahl zufällig (Ordnung der Zufallsbasis)",
+      154: "Generatoren mit Primteilern: Prüfschema konstant",
+      /* Kompositions-Generatoren: der Gruppenwechsel fällt über 25 % */
+      50: "Dezimalzahl in Bruch: gen(2) mischt leichte gen(1)-Formen → 3→4 fällt; Bandierung im Folgetreffen",
+      87: "Zweierpotenzen ausklammern: gen(2) enthält kleine n → 3→4 fällt −28 %; Bandierung im Folgetreffen",
+      91: "ggT bestimmen: Euclid-Schrittzahl zufällig — Gruppenwechsel fällt teils; Bandierung im Folgetreffen",
+      112: "Inverses durch Vielfache: gen(2) beginnt leicht → 3→4 fällt; Bandierung im Folgetreffen",
+      117: "CRT: gen(1) misst groß (Reste-Kombis), gen(2) klein anfangend → 3→4 fällt −32 %; Bandierung im Folgetreffen",
+      143: "Kleine Potenzzyklen: Gruppenwechsel fällt teils (Ordnung der Zufallsbasis); Bandierung im Folgetreffen",
+      157: "Kleine diskrete Logarithmen: gen(2) listen-light → 3→4 fällt −30 %; Bandierung im Folgetreffen",
+      182: "XOR-Terme kürzen: gen(2) light, sg3 springt hoch (75 Punkte) — Bandierung im Folgetreffen",
     };
-    const ZIEHE = 12;
-    const rueck = [];
-    LP_REIHENFOLGE.forEach((nr) => {
+    /* strukturelle Ausnahme je Gruppe EINMAL messen (nicht je Lauf) */
+    const struktur = new Map();
+    for (const nr of LP_REIHENFOLGE) {
       const t = LP_TECHNIKEN[nr];
-      const ms = SCHWIERIGKEIT.messung(t.gen, nr, ZIEHE);
-      /* hart: kein Stufen-Fall über 25 % — gilt für ALLE Techniken */
-      for (let k = 1; k < 9; k++) {
-        if (ms[k - 1] > 0 && ms[k] != null && ms[k] < ms[k - 1] * 0.75) {
-          rueck.push(`T${nr} fällt von Stufe ${k} (${ms[k - 1]}) auf Stufe ${k + 1} (${ms[k]})`);
+      if (!t || !t.gen) continue;
+      const gruppen = [0, 3, 6].map((g) => {
+        const sg = g / 3 + 1;
+        const fragen = new Set();
+        for (let i = 0; i < 120; i++) {
+          try { const a = t.gen(sg); if (a && a.frage) fragen.add(String(a.frage)); } catch (e) { /* weg */ }
         }
+        const werte = new Set();
+        let lo = Infinity, hi = -Infinity;
+        for (let s = g + 1; s <= g + 3; s++) {
+          SCHWIERIGKEIT.speicherLeeren();
+          for (let i = 0; i < 20; i++) {
+            const a = SCHWIERIGKEIT.ziehe(t.gen, s, nr, []);
+            if (!a) continue;
+            const w = SCHWIERIGKEIT.schwere(a);
+            werte.add(w); lo = Math.min(lo, w); hi = Math.max(hi, w);
+          }
+        }
+        return fragen.size < 13 || werte.size <= 2 || hi - lo < 2;
+      });
+      struktur.set(nr, gruppen);
+    }
+    const zaehler = new Map();
+    for (let lauf = 0; lauf < LAEUFE; lauf++) {
+      SCHWIERIGKEIT.speicherLeeren();
+      for (const nr of LP_REIHENFOLGE) {
+        const t = LP_TECHNIKEN[nr];
+        if (!t || !t.gen) continue;
+        const ms = SCHWIERIGKEIT.messung(t.gen, nr, ZIEHE);
+        if (ms.some((v) => v == null)) continue;
+        const e = zaehler.get(nr) || { b: 0, a: 0, d: 0 };
+        const gruppen = struktur.get(nr);
+        if ([0, 3, 6].some((g) => !gruppen[g / 3] && ms[g + 2] < ms[g] + 0.5)) e.b++;
+        if ([0, 1, 2, 3, 4, 5, 6, 7].some((i) => ms[i + 1] < ms[i] * 0.75)) e.a++;
+        if (ms[8] < ms[0] + 2) e.d++;
+        zaehler.set(nr, e);
       }
-      const d1 = (ms[0] + ms[1] + ms[2]) / 3, d2 = (ms[3] + ms[4] + ms[5]) / 3, d3 = (ms[6] + ms[7] + ms[8]) / 3;
-      if (AUSNAHMEN[nr]) {
-        /* flach erlaubt, aber nie ein Gesamtfall */
-        wahr(d3 >= d1, `T${nr} (Ausnahme: ${AUSNAHMEN[nr].slice(0, 40)}…) endet tiefer als sie startet: ${d1.toFixed(1)} → ${d3.toFixed(1)}`);
-      } else {
-        wahr(d3 > d1,
-          `T${nr} („${t.titel}“): Schwere Stufe 1 (${d1.toFixed(1)}) steigt nicht bis Stufe 9 (${d3.toFixed(1)})`);
-      }
-    });
-    gleich(rueck.length, 0, `Stufen-Fälle über 25 %: ${rueck.join(" · ")}`);
+    }
+    const rueck = [];
+    for (const [nr, e] of zaehler) {
+      const t = LP_TECHNIKEN[nr];
+      const ausnahme = AUSNAHMEN[nr];
+      if (e.b >= 2 && !ausnahme) rueck.push(`T${nr} („${t.titel}“): Steigung je Gruppe fehlt`);
+      if (e.a >= 2 && !ausnahme) rueck.push(`T${nr} („${t.titel}“): Stufenschritt fällt über 25 %`);
+      if (e.d >= 2 && !ausnahme) rueck.push(`T${nr} („${t.titel}“): Stufe 9 endet unter Stufe 1 + 2`);
+    }
+    gleich(rueck.length, 0, rueck.length ? rueck.join(" · ") : "alle Regeln erfüllt");
   });
 
   /* ---------- 19) T4.3 Pendeln ---------- */

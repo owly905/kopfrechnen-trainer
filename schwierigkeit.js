@@ -1,13 +1,16 @@
 "use strict";
 
-/* T1: Neun feine Stufen. Die Generatoren behalten gen(1..3) — sie werden
-   in drei Drittel zerlegt: Stufe 1–3 = leicht (unteres Drittel der
-   gen(1)-Schwere), 4–6 = normal (mittleres Drittel der gen(2)), 7–9 =
-   schwer (oberes Drittel der gen(3)). Generatoren dürfen einen zweiten
-   Parameter annehmen: gen(sg, fein) für feste Feinstufen-Bereiche
-   (Vorbild Technik 1, TN2.1). Alle Zahlen, die Auf- und Abstieg
-   steuern, stehen oben benannt (T2.9) — Anzeige, Texte und Tests lesen
-   sie von hier. */
+/* T1: Neun feine Stufen. Die Generatoren behalten gen(1..3) — TN1 teilt
+   JEDES gen in drei Teile: Stufe 1/4/7 = leichtestes Drittel von
+   gen(1)/gen(2)/gen(3), Stufe 2/5/8 = mittleres, Stufe 3/6/9 = schwerstes
+   (Drittel-Index (stufe − 1) % 3). Kleine Vorräte: 11–14 Varianten
+   ziehen über gleitende Fenster (leichteste/schwerste zwei Drittel,
+   mittlere Stufe alles), darunter ganzer Pool — ein Fenster darf nur
+   stehen, wenn es mindestens 8 verschiedene Aufgaben hergibt (TN2.3).
+   Generatoren dürfen einen zweiten Parameter annehmen: gen(sg, fein)
+   für feste Feinstufen-Bereiche (Vorbild Technik 1, TN2.1). Alle Zahlen,
+   die Auf- und Abstieg steuern, stehen oben benannt (T2.9) — Anzeige,
+   Texte und Tests lesen sie von hier. */
 
 const SCHWIERIGKEIT = (() => {
 
@@ -39,16 +42,40 @@ const SCHWIERIGKEIT = (() => {
 
   function speicherLeeren() { letzteFragen.clear(); }
 
-  /* Schwere-Heuristik (T1.2): Zahl der Schritte dominiert, dazu Größe
-     der Zahlen in der Frage und Länge der Antwort. Kein Technik-Wissen
-     nötig — schritte haben alle Stationen (Paket R/Q/S). */
+  /* Schwere-Heuristik (T1.2, TN1.3): Schritte dominieren, dazu Größe
+     der Zahlen in der Frage (Summe der Stellen, nicht nur das Maximum),
+     Überträge/Leihen bei a + b und a − b, Länge der Antwort. Kein
+     Technik-Wissen nötig — schritte haben alle Stationen (Paket R/Q/S). */
   function schwere(auf) {
     if (!auf || !auf.frage) return 0;
     const schritte = Array.isArray(auf.schritte) ? auf.schritte.length : 0;
     const zahlen = String(auf.frage).match(/\d+/g) || [];
-    const maxStellen = zahlen.reduce((m, z) => Math.max(m, z.length), 0);
+    const stellen = zahlen.reduce((s, z) => s + z.length, 0);
     const antwort = String(Array.isArray(auf.antwort) ? auf.antwort.join(",") : auf.antwort);
-    return schritte * 3 + maxStellen * 2 + antwort.length;
+    return schritte * 3 + stellen * 2 + 2 * uebertraege(String(auf.frage)) + antwort.length;
+  }
+
+  /* TN1.3: Überträge bei a + b, Leihen bei a − b — das erste Muster im
+     Fragentext. 69 + 18 (1 Übertrag) ist schwerer als 62 + 31 (keiner). */
+  function uebertraege(text) {
+    const m = text.match(/(\d+) ?([+−\-–]) ?(\d+)/);
+    if (!m) return 0;
+    const a = m[1], b = m[3];
+    const L = Math.max(a.length, b.length);
+    if (m[2] === "+") {
+      let n = 0, carry = 0;
+      for (let i = 1; i <= L; i++) {
+        const da = +a[a.length - i] || 0, db = +b[b.length - i] || 0;
+        if (da + db + carry >= 10) { n++; carry = 1; } else carry = 0;
+      }
+      return n;
+    }
+    let n = 0, borrow = 0;
+    for (let i = 1; i <= L; i++) {
+      const da = (+a[a.length - i] || 0) - borrow, db = +b[b.length - i] || 0;
+      if (da < db) { n++; borrow = 1; } else borrow = 0;
+    }
+    return n;
   }
 
   function sgVon(stufe) { return stufe <= 3 ? 1 : stufe <= 6 ? 2 : 3; }
@@ -69,13 +96,29 @@ const SCHWIERIGKEIT = (() => {
     return html;
   }
 
-  /* T1.2: etwa 15 Aufgaben ziehen, nach Schwere sortieren, ein Drittel
-     nehmen. Gleiche Aufgaben (frage) nicht wiederholen — auch nicht
-     gegen die vermeide-Liste (zweite Aufgabe derselben Technik in der
-     Runde). Ja/Nein bleibt, wie der Generator es mischt. */
+  /* TN1.4: Ja/Nein erst auslosen, dann aus dieser Hälfte ziehen.
+     Enthält die Liste Ja/Nein-Aufgaben (format „bool"), wird die
+     Antwort per Münzwurf gewählt und nur aus dieser Hälfte gezogen —
+     sonst ist auf einer Stufe fast immer dieselbe Antwort richtig und
+     man kann raten. Nicht-bool-Aufgaben bleiben unangetastet. */
+  function boolHalbe(liste) {
+    const bools = liste.filter((a) => a.format === "bool");
+    if (!bools.length) return liste;
+    const wunsch = Math.random() < 0.5;
+    let quelle = bools.filter((a) => !!a.antwort === wunsch);
+    if (!quelle.length) quelle = bools.filter((a) => !!a.antwort !== wunsch);
+    return liste.filter((a) => a.format !== "bool").concat(quelle);
+  }
+
+  /* T1.2/TN1: etwa 15 Aufgaben ziehen, nach Schwere ordnen (gleiche
+     Schwere zufällig gemischt), das Drittel der Stufe nehmen. Kleine
+     Vorräte über Fenster/ganzen Pool (siehe Kopf). Gleiche Aufgaben
+     (frage) nicht wiederholen — auch nicht gegen die vermeide-Liste
+     (zweite Aufgabe derselben Technik in der Runde). */
   function ziehe(gen, stufe, nr, vermeide) {
     const sg = sgVon(stufe);
-    const drittel = stufe <= 3 ? 0 : stufe <= 6 ? 1 : 2;
+    /* TN1.1: Drittel-Index je Stufe — 1/4/7 → 0, 2/5/8 → 1, 3/6/9 → 2. */
+    const drittel = (stufe - 1) % 3;
     /* TN2.2: vermeide (diese Runde) und das Frage-Gedächtnis der
        Technik (letzte 8, über Runden hinweg) zusammen verbieten. */
     const bekannt = nr != null ? letzteFragen.get(nr) || [] : [];
@@ -102,24 +145,39 @@ const SCHWIERIGKEIT = (() => {
       }
       return null;
     }
-    pool.sort((x, y) => schwere(x) - schwere(y));
-    const n = pool.length;
-    /* TN2.3: Pool unter 15 (der Generator hat weniger Varianten) —
-       Drittel wären dort sinnlos (1–2 Aufgaben je Stufe, der Nutzer
-       sähe immer dieselben); alle Stufen des Bereichs ziehen aus dem
-       ganzen Pool. Das frisst den Stufen-Unterschied bei kleinen
-       Vorräten — im TN1-Test als Ausnahme mit Grund. */
+    /* TN1.3: nach Schwere ordnen, gleiche Schwere zufällig mischen
+       (sort ist stabil — ohne Zufalls-Remis würde die Reihenfolge des
+       Generators durchschimmern). */
+    const geordnet = pool
+      .map((a) => ({ a, s: schwere(a), z: Math.random() }))
+      .sort((x, y) => x.s - y.s || x.z - y.z)
+      .map((e) => e.a);
+    const n = geordnet.length;
+    let liste;
     if (n < 15) {
-      const auf = pool[Math.floor(Math.random() * pool.length)];
-      merken(nr, auf.frage);
-      return auf;
+      /* TN2.3/TN1: kleine Vorräte — harte Drittel wären dort 3–4
+         Aufgaben (der Nutzer sähe immer dieselben). Gleitende Fenster
+         mit Größe ⌈n/2⌉ + 1: Stufe 1 = die leichtesten, Stufe 3 = die
+         schwersten, Stufe 2 = alles; das Fenster überlappt nur knapp,
+         die Trennung ist fast so scharf wie bei harten Dritteln. Aber
+         nur, wenn jedes Fenster mindestens 8 verschiedene Aufgaben
+         hergibt (n ≥ 13), sonst ganzer Pool — flach innerhalb der
+         Gruppe, im T4.1-Test strukturell ausgenommen. */
+      const fenster = Math.ceil(n / 2) + 1;
+      liste = n >= 13 && fenster >= 8
+        ? (drittel === 0 ? geordnet.slice(0, fenster)
+          : drittel === 1 ? geordnet
+          : geordnet.slice(n - fenster, n))
+        : geordnet;
+    } else {
+      const drittelGrenzen = [Math.max(1, Math.floor(n / 3)), Math.max(1, Math.floor(2 * n / 3))];
+      liste = drittel === 0 ? geordnet.slice(0, drittelGrenzen[0])
+        : drittel === 1 ? geordnet.slice(drittelGrenzen[0], drittelGrenzen[1])
+        : geordnet.slice(drittelGrenzen[1], n);
     }
-    const drittelGrenzen = [Math.max(1, Math.floor(n / 3)), Math.max(1, Math.floor(2 * n / 3))];
-    const liste = drittel === 0 ? pool.slice(0, drittelGrenzen[0])
-      : drittel === 1 ? pool.slice(drittelGrenzen[0], drittelGrenzen[1])
-        : pool.slice(drittelGrenzen[1], n);
-    const auswahl = liste.length ? liste : pool;
-    const auf = auswahl[Math.floor(Math.random() * auswahl.length)];
+    /* TN1.4: Ja/Nein erst auslosen, dann aus dieser Hälfte ziehen. */
+    liste = boolHalbe(liste);
+    const auf = liste[Math.floor(Math.random() * liste.length)];
     merken(nr, auf.frage);
     return auf;
   }
