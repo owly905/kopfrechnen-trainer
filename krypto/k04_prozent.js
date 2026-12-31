@@ -758,9 +758,14 @@ KRYPTO_KATS.push({
         /* P1-Prüfer: m ≥ 4 (q ≥ 16) — bei q = 4 zählt q²/2 = 8 Paare, wo
            nur 6 existieren (+34 %); ab q = 16 liegt die Überschätzung
            bei höchstens +7 %, auf S1 deshalb Bitzahlen ab 10. */
-        const b = wahle(stufe <= 1 ? [10, 12, 14, 16] : stufe === 2 ? [16, 20, 24] : [32, 64]);
-        const m = ri(Math.max(4, Math.ceil((b - 9) / 2)), Math.floor((b - 2) / 2));
-        const d = b - 2 * m + 1;
+        /* TN2: Bandierung je Stufe — vorher zog jede Stufe dieselben
+           d-Werte (Bruch-Feinheit), die Texte waren gleich lang → flach.
+           Jetzt: sg1 grobe Brüche (1/8..1/32) mit kleinem q (m 4–6),
+           sg3 feine Brüche (1/128..1/1024) mit großem q (m 10–16);
+           b = d + 2m − 1 passt sich an. P1.6 bleibt: d ≥ 3, m ≥ 4. */
+        const m = stufe <= 1 ? ri(4, 6) : stufe === 2 ? ri(6, 10) : ri(10, 16);
+        const d = stufe <= 1 ? ri(3, 5) : stufe === 2 ? ri(5, 7) : ri(7, 10);
+        const b = d + 2 * m - 1;
         const alsBruch = Math.random() < 0.5;
         const schritte = [
           { text: `2^${m} Zufallswerte (q) — Paare statt Versuche zählen.`, nr: 72 },

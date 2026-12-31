@@ -9,7 +9,7 @@ KRYPTO_KATS.push({
     {
       nr: 119, titel: "Kleine Quadratzahlen abrufen", prio: 3,
       gen(stufe) {
-        const n = stufe <= 1 ? ri(11, 15) : stufe === 2 ? ri(16, 20) : ri(21, 30);
+        const n = stufe <= 1 ? ri(11, 18) : stufe === 2 ? ri(16, 25) : ri(21, 30);
         return {
           frage: `${n}²`,
           antwort: n * n,
@@ -97,7 +97,7 @@ KRYPTO_KATS.push({
       gen(stufe) {
         /* T1.5: Stufe 7–9 quadriert zweistellige Zehner+5 (205² bis 695²) —
            a·(a+1) ist dann zweistellig × zweistellig. */
-        const a = stufe <= 1 ? ri(1, 5) : stufe === 2 ? ri(6, 12) : ri(20, 69);
+        const a = stufe <= 1 ? ri(1, 9) : stufe === 2 ? ri(6, 19) : ri(20, 69);
         const n = a * 10 + 5;
         return {
           frage: `${n}²`,
@@ -175,7 +175,7 @@ KRYPTO_KATS.push({
     {
       nr: 125, titel: "Kleine Kubikzahlen abrufen", prio: 2,
       gen(stufe) {
-        const n = stufe <= 1 ? ri(2, 6) : stufe === 2 ? ri(7, 10) : ri(11, 14);
+        const n = stufe <= 1 ? ri(2, 9) : stufe === 2 ? ri(6, 13) : ri(9, 16);
         return {
           frage: `${n}³`,
           antwort: n ** 3,
@@ -191,19 +191,26 @@ KRYPTO_KATS.push({
           ],
         };
       },
-      html: `<p>Kubikzahlen bis ~14³ wissen: 11³=1331, 12³=1728, 13³=2197.</p>
+      html: `<p>Kubikzahlen bis ~16³ wissen: 11³=1331, 12³=1728, 13³=2197.</p>
         <p><b>Beispiel:</b> 12³ = 1728.</p>
         <p><b>Sonderfall:</b> 1728 = 12³ taucht in Beispielen für Körper-Erweiterungen auf.</p>`,
     },
     {
       nr: 126, titel: "Zweierpotenzen abrufen", prio: 3,
       gen(stufe) {
-        const k = stufe <= 1 ? ri(4, 8) : stufe === 2 ? ri(9, 12) : ri(13, 16);
-        const umgekehrt = stufe === 3 && Math.random() < 0.5;
+        const k = stufe <= 1 ? ri(1, 9) : stufe === 2 ? ri(7, 15) : ri(12, 18);
+        const umgekehrt = stufe >= 2 && Math.random() < 0.5;
         if (umgekehrt) {
           const teile = [];
           let v = 2 ** k;
           while (v > 1024) { teile.push(`${v} / 2 = ${v / 2}`); v /= 2; }
+          /* TN2: umgekehrt jetzt auch auf sg2 (k kann ≤ 10 sein) — die
+             Kettenglieder gibt es nur oberhalb des 1024-Ankers. */
+          const schritte = [
+            { text: `${2 ** k} liegt auf der Zweierpotenz-Kette — das ist 2^${k}.`, nr: 126 },
+          ];
+          if (teile.length) schritte.push({ text: teile.join(", ") });
+          schritte.push({ text: `Ergebnis: ${k}` });
           return {
             frage: `${2 ** k} = 2^?`,
             antwort: k,
@@ -211,11 +218,7 @@ KRYPTO_KATS.push({
             weg: `2^${k} = ${2 ** k} (Kette: 1024 → 2048 → … )`,
             html: `<p>Die Kette rückwärts: 1, 2, 4, 8, … 2^${k} = ${2 ** k}.
               Merkpunkte: 2^10 = 1024 ≈ 10³, 2^16 = 65536.</p>`,
-            schritte: [
-              { text: `${2 ** k} liegt auf der Zweierpotenz-Kette — das ist 2^${k}.`, nr: 126 },
-              { text: teile.join(", ") },
-              { text: `Ergebnis: ${k}` },
-            ],
+            schritte,
           };
         }
         const teile = [];
@@ -245,10 +248,10 @@ KRYPTO_KATS.push({
     {
       nr: 127, titel: "Zehnerpotenzen abrufen", prio: 3,
       gen(stufe) {
-        const k = stufe <= 1 ? ri(3, 6) : stufe === 2 ? ri(7, 12) : ri(13, 18);
+        const k = stufe <= 1 ? ri(1, 8) : stufe === 2 ? ri(6, 13) : ri(12, 18);
         /* Befund B.127: 10^14 und größer sprengen das Eingabelimit (14
            Stellen) → ab 10^14 nur die Umkehrfrage stellen */
-        const umgekehrt = stufe === 3 && (k >= 14 || Math.random() < 0.5);
+        const umgekehrt = stufe >= 2 && (k >= 14 || Math.random() < 0.5);
         if (umgekehrt) {
           return {
             frage: `${"1" + "0".repeat(k)} = 10^?`,
@@ -384,8 +387,9 @@ KRYPTO_KATS.push({
           };
         }
         const b = stufe <= 1 ? 2 : wahle([2, 3, 5]);
-        const paare = [[2, 2], [2, 3], [3, 2], [3, 3]].filter(([mm, nn]) => b ** (mm * nn) <= 15625);
-        const [m, n] = wahle(paare);
+        /* TN2.3: generative Paare statt der 4er-Liste — mehr Vorrat. */
+        let m = ri(2, 4), n = ri(2, 4);
+        while (b ** (m * n) > 15625) { m = ri(2, 4); n = ri(2, 4); }
         const total = m * n;
         return {
           frage: `(${b}^${m})^${n}`,
@@ -411,7 +415,7 @@ KRYPTO_KATS.push({
       nr: 131, titel: "Negative Exponenten", prio: 3,
       gen(stufe) {
         const ziehen = () => {
-          const b = stufe <= 1 ? 2 : stufe === 2 ? wahle([2, 3, 5]) : wahle([2, 3, 5, 10]);
+          const b = stufe <= 2 ? wahle([2, 3, 5]) : wahle([2, 3, 5, 10]);
           const k = stufe <= 1 ? ri(1, 4) : stufe === 2 ? ri(2, 5) : ri(3, 6);
           return [b, k];
         };
@@ -440,7 +444,7 @@ KRYPTO_KATS.push({
       nr: 132, titel: "Gebrochene Exponenten", prio: 3,
       gen(stufe) {
         if (stufe <= 1) {
-          const w = ri(4, 12);
+          const w = ri(4, 17);
           return {
             frage: `${w * w}^(1/2)`,
             antwort: w,
@@ -456,7 +460,7 @@ KRYPTO_KATS.push({
           };
         }
         if (stufe === 2) {
-          const w = ri(2, 7);
+          const w = ri(2, 9);
           return {
             frage: `${w ** 3}^(1/3)`,
             antwort: w,
@@ -601,8 +605,8 @@ KRYPTO_KATS.push({
     {
       nr: 136, titel: "Wiederholtes Quadrieren", prio: 3,
       gen(stufe) {
-        const k = stufe <= 1 ? 2 : stufe === 2 ? 3 : (Math.random() < 0.5 ? 3 : 4);
-        const a = k === 2 ? ri(2, 5) : k === 3 ? ri(2, 4) : 2;
+        const k = stufe <= 1 ? 2 : stufe === 2 ? (Math.random() < 0.5 ? 2 : 3) : (Math.random() < 0.5 ? 3 : 4);
+        const a = k === 2 ? ri(2, 9) : k === 3 ? ri(2, 7) : (Math.random() < 0.5 ? 2 : 3);
         const kette = [a];
         for (let i = 1; i <= k; i++) kette.push(kette[i - 1] ** 2);
         const erg = kette[k];
@@ -701,7 +705,7 @@ KRYPTO_KATS.push({
       nr: 138, titel: "Exponenten gruppieren", prio: 3,
       gen(stufe) {
         const b = stufe <= 2 ? 2 : wahle([2, 3]);
-        const cap = b === 3 ? 6 : (stufe <= 1 ? 6 : stufe === 2 ? 10 : 20);
+        const cap = b === 3 ? 6 : (stufe <= 1 ? 12 : 20);
         const m = ri(2, Math.min(4, cap / 2));
         const n = ri(2, Math.floor(cap / m));
         const total = m * n;
@@ -729,9 +733,9 @@ KRYPTO_KATS.push({
       nr: 139, titel: "Logarithmen als inverse Potenz", prio: 3,
       gen(stufe) {
         const basis = stufe <= 1 ? 2 : stufe === 2 ? wahle([2, 3]) : wahle([2, 3, 10]);
-        const k = basis === 2 ? (stufe <= 1 ? ri(3, 8) : stufe === 2 ? ri(9, 12) : ri(13, 16))
-          : basis === 3 ? (stufe <= 2 ? ri(2, 4) : ri(4, 6))
-          : ri(3, 7);
+        const k = basis === 2 ? (stufe <= 1 ? ri(1, 10) : stufe === 2 ? ri(8, 14) : ri(12, 16))
+          : basis === 3 ? (stufe <= 2 ? ri(2, 6) : ri(4, 8))
+          : ri(2, 9);
         return {
           frage: `log${basis === 10 ? "₁₀" : basis === 2 ? "₂" : "₃"}(${basis ** k})`,
           antwort: k,

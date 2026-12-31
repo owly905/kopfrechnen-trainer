@@ -512,10 +512,12 @@ KRYPTO_KATS.push({
     {
       nr: 149, titel: "φ(p^k) = p^k − p^(k−1)", prio: 3,
       gen(stufe) {
-        /* Q3-Aufbesserung: p ∈ {2,3,5,7,11}, k ≤ 3 — 10 Kombinationen je
-           Stufe (vorher 6/6/8 frage-Varianten in der 400er-Stichprobe). */
-        const p = wahle([2, 3, 5, 7, 11]);
-        const k = ri(2, 3);
+        /* Q3-Aufbesserung: 10 Kombinationen je Stufe (vorher 6/6/8
+           frage-Varianten). TN2: Bandierung je Stufe — vorher zog JEDE
+           Stufe dieselbe Liste (Pool < 15 → ganzer Pool → flach); jetzt
+           kleine Basen vorne, große hinten, Vorrat je Band ≥ 8. */
+        const p = wahle(stufe <= 1 ? [2, 3, 5, 7] : stufe === 2 ? [5, 7, 11, 13] : [11, 13, 17, 19]);
+        const k = stufe <= 2 ? ri(2, 3) : ri(2, 4);
         const n = p ** k;
         const pk1 = p ** (k - 1);
         /* Q3: die p-Vielfachen zeigen, dann abziehen. */
@@ -786,9 +788,12 @@ KRYPTO_KATS.push({
     {
       nr: 155, titel: "Anzahl der Generatoren: φ(n)", prio: 2,
       gen(stufe) {
-        /* Q3-Aufbesserung: alle 10 Primzahlen ≤ 31 (vorher 3/4/5), Ziel
-           ≥ 10 frage-Varianten je Stufe. */
-        const p = wahle([3, 5, 7, 11, 13, 17, 19, 23, 29, 31]);
+        /* TN2: Bandierung je Stufe (vorher dieselbe 10er-Liste überall,
+           Vorrat 10 < 15 → ganzer Pool → flach). Je Band 8 Primzahlen,
+           Vorbild-Leiter weiter steigend. */
+        const p = wahle(stufe <= 1 ? [3, 5, 7, 11, 13, 17, 19, 23]
+          : stufe === 2 ? [17, 19, 23, 29, 31, 37, 41, 43]
+          : [31, 37, 41, 43, 47, 53, 59, 61]);
         const erg = phi(p - 1);
         /* Q3: Ordnung faktorisieren, Einzel-φ multiplizieren. */
         const b = phiBausteine(p - 1);

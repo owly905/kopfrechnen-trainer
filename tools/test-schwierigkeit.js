@@ -1,7 +1,8 @@
 "use strict";
 
-/* T1-Test: benannte Werte, Stufen-Leiter (Vorbild Technik 1), Drittel-
-   Ziehung, Schwere-Messung (T1.5). Aufruf: node tools/test-schwierigkeit.js
+/* T1/TN-Test: benannte Werte, Technik 1 in Bereichen statt fester Leiter
+   (TN2.1), Drittel-Ziehung, Frage-Gedächtnis (TN2.2), Vorrat je Stufe
+   (TN2.3), Schwere-Messung (T1.5). Aufruf: node tools/test-schwierigkeit.js
    Exit 0 = bestanden. Die Messungs-Liste landet im Bericht. */
 
 const fs = require("fs"), path = require("path"), vm = require("vm");
@@ -32,17 +33,35 @@ if (W.stufeBeherrscht !== 7) fehler.push(`stufeBeherrscht ${W.stufeBeherrscht} s
 if (W.tageAbstieg !== 14) fehler.push(`tageAbstieg ${W.tageAbstieg} statt 14`);
 if (W.stufeBeherrscht < W.stufeGeschafft) fehler.push("beherrscht < geschafft");
 
-/* 2. Technik-1-Leiter: je Feinstufe genau die Vorbild-Aufgabe */
-const L = ["9 + 6", "19 + 5", "29 + 34", "58 + 57", "99 + 64",
-  "59 + 542", "398 + 75", "297 + 468", "689 + 578"];
+/* 2. TN2.1: Technik 1 ohne feste Leiter — je Feinstufe 1..9 ein
+   Zahlenbereich nach dem Vorbild (9+6 · 19+5 · 29+34 · 58+57 · 99+64 ·
+   59+542 · 398+75 · 297+468 · 689+578), mindestens 8 verschiedene
+   Aufgaben je Feinstufe, Rechnung stimmt, es fehlen d = 10 − a%10 ∈ 1..4. */
 const t1 = find(1);
-for (let s = 1; s <= 9; s++) {
-  const a = SCHWIERIGKEIT.ziehe(t1.gen, s, 1, []);
-  if (!a || a.frage !== L[s - 1]) {
-    fehler.push(`Leiter Technik 1 Stufe ${s}: "${a && a.frage}" statt "${L[s - 1]}"`);
-  } else if (a.antwort !== evalFrage(a.frage)) {
-    fehler.push(`Leiter Technik 1 Stufe ${s}: Antwort ${a.antwort} stimmt nicht`);
+const t1Mittel = [];
+for (let f = 1; f <= 9; f++) {
+  const gesehen = new Set();
+  let summe = 0, n = 0;
+  for (let i = 0; i < 30; i++) {
+    const a = t1.gen(1, f);
+    if (!a || !a.frage) { fehler.push(`Technik 1 fein ${f}: kein Ergebnis`); break; }
+    const m = String(a.frage).match(/^(\d+) \+ (\d+)$/);
+    if (!m) { fehler.push(`Technik 1 fein ${f}: Format "${a.frage}"`); break; }
+    const x = +m[1], y = +m[2];
+    if (a.antwort !== x + y) fehler.push(`Technik 1 fein ${f}: Antwort ${a.antwort} statt ${x + y}`);
+    const d = 10 - x % 10;
+    if (d < 1 || d > 4) fehler.push(`Technik 1 fein ${f}: a=${x} (d=${d}) außer 1..4`);
+    if ((10 - y % 10) % 10 < d) fehler.push(`Technik 1 fein ${f}: b=${y} liegt näher an rund als a=${x}`);
+    gesehen.add(a.frage);
+    summe += a.antwort;
+    n++;
   }
+  if (gesehen.size < 8) fehler.push(`Technik 1 fein ${f}: nur ${gesehen.size} verschiedene Aufgaben (mindestens 8)`);
+  t1Mittel.push(n ? Math.round(summe / n) : null);
+}
+if (t1Mittel.some((v) => v == null)) fehler.push("Technik 1: Messung unvollständig");
+else if (t1Mittel[0] >= t1Mittel[4] || t1Mittel[4] >= t1Mittel[8]) {
+  fehler.push(`Technik 1: Mittel steigt über die Feinstufen nicht (${t1Mittel.join(" / ")})`);
 }
 
 /* 3. Drittel-Ziehung generisch: Aufgabe lesbar, vermeide respektiert.
@@ -96,11 +115,50 @@ if (zuFlach.length) {
   zuFlach.forEach((z) => console.log("  " + z));
 }
 
-function evalFrage(f) {
-  const m = String(f).match(/^(\d+) \+ (\d+)$/);
-  return m ? +m[1] + +m[2] : NaN;
+/* 5. TN2.3: Vorrat — je Technik und Stufe mindestens 8 verschiedene
+   Aufgaben (Ziehen mit Frage-Gedächtnis, speicherLeeren je Fall).
+   Ausnahmen, wo die Sache nicht mehr hergibt, stehen in AUSNAHMEN_VORRAT. */
+const AUSNAHMEN_VORRAT = {
+  /* nr: Grund — leer: nach TN2-Verbreiterung erreicht jede Technik 8+ */
+};
+console.log("TN2.3-Vorrat (je Technik und Stufe mindestens 8 verschiedene):");
+const vorratMangel = [];
+for (const t of alle) {
+  for (let s = 1; s <= 9; s++) {
+    SCHWIERIGKEIT.speicherLeeren();
+    const gesehen = new Set();
+    for (let i = 0; i < 40 && gesehen.size < 8; i++) {
+      const a = SCHWIERIGKEIT.ziehe(t.gen, s, t.nr, []);
+      if (a && a.frage) gesehen.add(a.frage);
+    }
+    if (gesehen.size < 8 && !AUSNAHMEN_VORRAT[t.nr]) {
+      vorratMangel.push(`Technik ${t.nr} Stufe ${s}: ${gesehen.size}`);
+    }
+  }
+}
+if (vorratMangel.length) {
+  console.log(`  Vorrat unter 8 verschiedene: ${vorratMangel.length}`);
+  vorratMangel.slice(0, 12).forEach((z) => console.log("  " + z));
+  fehler.push(`Vorrat: ${vorratMangel.length} Fälle unter 8 verschiedene`);
+} else {
+  console.log(`  alle ${alle.length} Techniken: je Stufe mindestens 8 verschiedene Aufgaben`);
 }
 
-console.log(`\nT1-Test: ${fehler.length} Fehler`);
+/* 6. TN2.2: Frage-Gedächtnis — eine Frage kehrt frühestens nach 8
+   anderen zurück (Technik 1, großer Pool, Gedächtnis aktiv). */
+SCHWIERIGKEIT.speicherLeeren();
+const folge = [];
+for (let i = 0; i < 40; i++) {
+  const a = SCHWIERIGKEIT.ziehe(t1.gen, 1, 1, []);
+  if (a && a.frage) folge.push(a.frage);
+}
+for (let j = 1; j < folge.length; j++) {
+  const vor = folge.lastIndexOf(folge[j], j - 1);
+  if (vor >= 0 && j - vor < 9) {
+    fehler.push(`Gedächtnis: "${folge[j]}" kehrt nach ${j - vor} Draws zurück (frühestens 9)`);
+  }
+}
+
+console.log(`\ntest-schwierigkeit: ${fehler.length} Fehler`);
 fehler.slice(0, 12).forEach((f) => console.log("  - " + f));
 process.exitCode = fehler.length ? 1 : 0;

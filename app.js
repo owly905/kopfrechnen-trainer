@@ -950,7 +950,7 @@ byId("weiterBtn").addEventListener("click", weiter);
 
 /* M3: Version der Anzeige — immer zusammen mit CACHE in sw.js erhöhen
    (siehe DOKU.md). Der Test prüft, dass beide dasselbe sagen. */
-const APP_VERSION = "10";
+const APP_VERSION = "11";
 
 function meldungenLaden() {
   try {
@@ -2147,6 +2147,7 @@ byId("resetBtn").addEventListener("click", () => {
   if (confirm("Wirklich die komplette Statistik UND den Lernpfad zurücksetzen? (Fortschritt, Freischaltungen und Einstufungen gehen verloren)")) {
     STATS.zuruecksetzen();
     LERNPFAD.zuruecksetzen();
+    SCHWIERIGKEIT.speicherLeeren();   /* TN2.2: Frage-Gedächtnis mit leeren */
     alert("Statistik und Lernpfad zurückgesetzt.");
   }
 });

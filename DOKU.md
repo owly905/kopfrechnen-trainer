@@ -138,6 +138,16 @@ brauchen Dezimalzahlen = Technik 10): die effektive Stufe bleibt so
 lange gekappt, bis das freigeschaltet ist. Curriculum (Modus 1) behält
 seine alte, klassifikationsbasierte Stufenlogik.
 
+**Ziehen und Wiederholungen (TN2):** je Stufe zieht die App aus dem
+Drittel des Generator-Pools, das zur Stufe passt; hat der Generator
+weniger als 15 verschiedene Aufgaben, ist die Drittel-Teilung sinnlos —
+dann kommt der ganze Pool. **Die letzten 8 Fragen je Technik bleiben im
+Kopf** (auch über Runden hinweg) und werden nicht wieder gestellt,
+solange es andere gibt; „Statistik zurücksetzen" leert das Gedächtnis
+mit. Technik 1 hat **keine feste Leiter** mehr: jede Feinstufe 1–9
+zieht aus einem eigenen Zahlenbereich nach dem Vorbild der alten
+Vorbild-Aufgaben (9 + 6 bis 689 + 578).
+
 **Daten:** Lernpfad-Fortschritt liegt in `kr.lernpfad` (frei, eingestuft,
 gesehene Lernkarten, offene Stationen, Wiederholungs-Zähler, geschafft)
 — getrennt von `kr.stats`. Der **Export enthält `kr.lernpfad` mit**; der
@@ -157,6 +167,10 @@ Jede Technik hat `gen(stufe)` mit `stufe` ∈ 1–3 und liefert:
 ```js
 { frage, antwort, format, weg, html, toleranz?, schritte? }
 ```
+
+Techniken mit Feinstufen (bisher Technik 1) nehmen zusätzlich
+`gen(stufe, fein)` mit `fein` ∈ 1–9 an — ohne zweiten Parameter ziehen
+sie selbst passend zur Stufe.
 
 Formate: `int` (exakt), `dec` (Toleranz), `frac`, `paar` („x, y"),
 `rest` („q R r"), `faktoren` („x×y"), `bin`, `hex`, `bool` (Ja/Nein).

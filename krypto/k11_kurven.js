@@ -865,12 +865,13 @@ KRYPTO_KATS.push({
     {
       nr: 219, titel: "Hasse-Schranke: p+1 ± 2√p", prio: 2,
       gen(stufe) {
-        /* Zahlenwahl (Tester-Fund): mehr Primzahlen bis 101 in den Pool —
-           Hasse ist eine Abschätzung, hier sind größere p erlaubt (anders
-           als bei den Rechen-Techniken); je Stufe bleiben es wenige Aufgaben. */
-        const p = wahle(stufe <= 1 ? [5, 7, 11, 13, 17, 19, 23]
-          : stufe === 2 ? [29, 31, 37, 41, 43, 47, 53]
-          : [59, 61, 67, 71, 73, 79, 83, 89, 97, 101]);
+        /* Zahlenwahl (Tester-Fund): mehr Primzahlen in den Pool — Hasse
+           ist eine Abschätzung, hier sind größere p erlaubt (anders als
+           bei den Rechen-Techniken). TN2.3: Bänder verbreitert (9/9/16),
+           damit je Stufe mindestens 8 verschiedene Aufgaben ziehbar sind. */
+        const p = wahle(stufe <= 1 ? [3, 5, 7, 11, 13, 17, 19, 23, 29]
+          : stufe === 2 ? [31, 37, 41, 43, 47, 53, 59, 61, 67]
+          : [71, 73, 79, 83, 89, 97, 101, 103, 107, 109, 113, 127, 131, 137, 139, 149]);
         const x = Math.floor(2 * Math.sqrt(p));
         /* Weg im Kopf: Ansatz über die nächste Quadratzahl, dann Vergleich
            über 4p (n ≤ 2√p ⟺ n² ≤ 4p) — ohne Dezimalbrüche. */

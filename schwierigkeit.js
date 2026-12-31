@@ -3,9 +3,9 @@
 /* T1: Neun feine Stufen. Die Generatoren behalten gen(1..3) — sie werden
    in drei Drittel zerlegt: Stufe 1–3 = leicht (unteres Drittel der
    gen(1)-Schwere), 4–6 = normal (mittleres Drittel der gen(2)), 7–9 =
-   schwer (oberes Drittel der gen(3)). Ein Generator darf einen zweiten
-   Parameter annehmen: gen(sg, fein) mit fein = 1..9 für feste
-   Stufen-Leitern (Vorbild Technik 1). Alle Zahlen, die Auf- und Abstieg
+   schwer (oberes Drittel der gen(3)). Generatoren dürfen einen zweiten
+   Parameter annehmen: gen(sg, fein) für feste Feinstufen-Bereiche
+   (Vorbild Technik 1, TN2.1). Alle Zahlen, die Auf- und Abstieg
    steuern, stehen oben benannt (T2.9) — Anzeige, Texte und Tests lesen
    sie von hier. */
 
@@ -23,14 +23,21 @@ const SCHWIERIGKEIT = (() => {
     stufeMax: 9,           /* oberste Stufe (T3: 9 Punkte in der Reihe) */
   };
 
-  /* Feste Stufen-Leitern (T1.3/T1.4): nr -> 9 Zahlenpaare/Aufgaben,
-     Stufe 1 ganz leicht bis Stufe 9. Der Generator mit Leiter nutzt
-     gen(sg, fein). Nur Techniken, deren leichtes Drittel zu schwer ist,
-     bekommen eine — Station 1 zuerst. */
-  const LEITER = {
-    1: [[9, 6], [19, 5], [29, 34], [58, 57], [99, 64], [59, 542],
-      [398, 75], [297, 468], [689, 578]],
-  };
+  /* TN2.2: die letzten FRAGEN_IM_KOPF Fragen je Technik merken (auch
+     über Runden hinweg) und nicht wieder stellen, solange es andere
+     gibt. speicherLeeren() beim Statistik-Reset aufrufen. */
+  const FRAGEN_IM_KOPF = 8;
+  const letzteFragen = new Map();
+
+  function merken(nr, frage) {
+    if (nr == null || !frage) return;
+    const liste = (letzteFragen.get(nr) || []).filter((f) => f !== String(frage));
+    liste.push(String(frage));
+    while (liste.length > FRAGEN_IM_KOPF) liste.shift();
+    letzteFragen.set(nr, liste);
+  }
+
+  function speicherLeeren() { letzteFragen.clear(); }
 
   /* Schwere-Heuristik (T1.2): Zahl der Schritte dominiert, dazu Größe
      der Zahlen in der Frage und Länge der Antwort. Kein Technik-Wissen
@@ -68,20 +75,19 @@ const SCHWIERIGKEIT = (() => {
      Runde). Ja/Nein bleibt, wie der Generator es mischt. */
   function ziehe(gen, stufe, nr, vermeide) {
     const sg = sgVon(stufe);
-    const fein = Math.min(9, Math.max(1, Math.round(stufe) || 1));
-    if (nr != null && LEITER[nr]) {
-      try { return gen(sg, fein); } catch (e) { /* fällt unten auf Sampling zurück */ }
-    }
     const drittel = stufe <= 3 ? 0 : stufe <= 6 ? 1 : 2;
+    /* TN2.2: vermeide (diese Runde) und das Frage-Gedächtnis der
+       Technik (letzte 8, über Runden hinweg) zusammen verbieten. */
+    const bekannt = nr != null ? letzteFragen.get(nr) || [] : [];
+    const verboten = new Set((vermeide || []).map(String).concat(bekannt));
     const pool = [];
     const gesehen = new Set();
-    const verboten = new Set((vermeide || []).map(String));
     for (let i = 0; i < 40 && pool.length < 15; i++) {
       let a = null;
       try { a = gen(sg); } catch (e) { a = null; }
       if (!a || !a.frage) continue;
-      const sig = a.frage;
-      if (gesehen.has(sig) || verboten.has(String(sig))) continue;
+      const sig = String(a.frage);
+      if (gesehen.has(sig) || verboten.has(sig)) continue;
       gesehen.add(sig);
       pool.push(a);
     }
@@ -89,18 +95,33 @@ const SCHWIERIGKEIT = (() => {
       /* Alle gezogenen Fragen stehen in vermeide (Technik hat sehr wenige
          Varianten) — lieber eine Wiederholung als keine Aufgabe. */
       for (let i = 0; i < 40; i++) {
-        try { const a = gen(sg); if (a && a.frage) return a; } catch (e) { /* weiter */ }
+        try {
+          const a = gen(sg);
+          if (a && a.frage) { merken(nr, a.frage); return a; }
+        } catch (e) { /* weiter */ }
       }
       return null;
     }
     pool.sort((x, y) => schwere(x) - schwere(y));
     const n = pool.length;
+    /* TN2.3: Pool unter 15 (der Generator hat weniger Varianten) —
+       Drittel wären dort sinnlos (1–2 Aufgaben je Stufe, der Nutzer
+       sähe immer dieselben); alle Stufen des Bereichs ziehen aus dem
+       ganzen Pool. Das frisst den Stufen-Unterschied bei kleinen
+       Vorräten — im TN1-Test als Ausnahme mit Grund. */
+    if (n < 15) {
+      const auf = pool[Math.floor(Math.random() * pool.length)];
+      merken(nr, auf.frage);
+      return auf;
+    }
     const drittelGrenzen = [Math.max(1, Math.floor(n / 3)), Math.max(1, Math.floor(2 * n / 3))];
     const liste = drittel === 0 ? pool.slice(0, drittelGrenzen[0])
       : drittel === 1 ? pool.slice(drittelGrenzen[0], drittelGrenzen[1])
         : pool.slice(drittelGrenzen[1], n);
     const auswahl = liste.length ? liste : pool;
-    return auswahl[Math.floor(Math.random() * auswahl.length)];
+    const auf = auswahl[Math.floor(Math.random() * auswahl.length)];
+    merken(nr, auf.frage);
+    return auf;
   }
 
   /* T1.5-Messung: Mittel-Schwere je Stufe 1..9 (je anzahl Draws). */
@@ -117,5 +138,5 @@ const SCHWIERIGKEIT = (() => {
     return mittel;
   }
 
-  return { WERTE, LEITER, schwere, ziehe, messung, sgVon, reiheHtml };
+  return { WERTE, schwere, ziehe, messung, sgVon, speicherLeeren, reiheHtml };
 })();

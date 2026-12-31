@@ -17,29 +17,33 @@ KRYPTO_KATS.push({
     {
       nr: 1, titel: "Addition durch Ausgleich", prio: 3,
       gen(stufe, fein) {
-        /* T1.4: feste Stufen-Leiter für die 9 Feinstufen (Vorbild) —
-           fein = 1..9, nur gezogen, wenn die Technik eine Leiter hat. */
-        let d, runder, a, b;
-        if (fein >= 1 && fein <= 9) {
-          const leiter = [[9, 6], [19, 5], [29, 34], [58, 57], [99, 64], [59, 542],
-            [398, 75], [297, 468], [689, 578]][fein - 1];
-          a = leiter[0];
-          b = leiter[1];
-          d = 10 - a % 10;
-          runder = a + d;
-        } else {
-          /* Passung: es fehlen nur 1–4 (nie 9 wie „421 → 430"), und a ist
-             die Zahl, die näher an der nächsten runden Zahl liegt — sonst
-             wäre b die zu füllende Zahl (b glatt ausgeschlossen, Abstand 0). */
-          d = ri(1, 4);
-          runder = (stufe <= 2 ? ri(2, 9) : ri(11, 60)) * 10;
-          a = runder - d;
-          do {
-            b = stufe === 1 ? ri(11, 89)
-              : stufe === 2 ? ri(11, 89) * 10 + ri(0, 9)
-              : ri(11, 89);
-          } while ((10 - b % 10) % 10 < d);
-        }
+        /* TN2.1: keine feste Leiter mehr — je Feinstufe 1..9 ein
+           Zahlenbereich nach dem Vorbild (9+6 · 19+5 · 29+34 · 58+57 ·
+           99+64 · 59+542 · 398+75 · 297+468 · 689+578). Ohne fein kommt
+           fein zufällig aus dem Stufen-Drittel, damit die Drittel-
+           Sortierung der Ziehung die Feinstufen trennt. */
+        const f = fein >= 1 && fein <= 9 ? fein
+          : stufe <= 1 ? ri(1, 3) : stufe <= 2 ? ri(4, 6) : ri(7, 9);
+        let a;
+        if (f === 1) a = ri(6, 9);
+        else if (f === 2) a = ri(1, 2) * 10 + ri(6, 9);
+        else if (f === 3) a = ri(2, 3) * 10 + ri(6, 9);
+        else if (f === 4) a = ri(4, 5) * 10 + ri(6, 9);
+        else if (f === 5) a = ri(6, 9) * 10 + ri(6, 9);
+        else if (f === 6) a = ri(3, 7) * 10 + ri(6, 9);
+        else if (f === 7) a = ri(1, 3) * 100 + ri(0, 9) * 10 + ri(6, 9);
+        else if (f === 8) a = ri(2, 3) * 100 + ri(0, 9) * 10 + ri(6, 9);
+        else a = ri(4, 6) * 100 + ri(0, 9) * 10 + ri(6, 9);
+        /* Passung: es fehlen nur d = 10 − a%10 ∈ 1..4, und a liegt näher
+           an der runden Zahl als b — sonst wäre b die zu füllende Zahl
+           (b glatt ausgeschlossen, Abstand 0). */
+        const d = 10 - a % 10;
+        const bMin = f <= 2 ? 3 : f === 7 ? 21 : f === 9 ? 411 : 11;
+        const bMax = f <= 2 ? 9 : f === 3 ? 49 : f === 4 ? 69 : f === 5 ? 89
+          : f === 7 ? 89 : f === 9 ? 689 : 889;
+        let b;
+        do { b = ri(bMin, bMax); } while ((10 - b % 10) % 10 < d);
+        const runder = a + d;
         const gross = runder + b;
         return {
           frage: `${a} + ${b}`,

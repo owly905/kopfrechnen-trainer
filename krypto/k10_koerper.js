@@ -5,6 +5,10 @@
 /* Irreduzible Polynome als Bit-Ints (x^3+x+1 = 1011 usw.) */
 const IRRED_3 = [0b1011, 0b1101];
 const IRRED_4 = [0b10011, 0b11001, 0b11111];
+/* TN2.3: Grad 5 zur Laufzeit gefiltert (keine hand-elisteten Werte) —
+   mehr irreduzible Kandidaten für Technik 198. */
+const IRRED_5 = [];
+for (let v = 0b10000; v <= 0b11111; v++) if (f2irreduzibel(v)) IRRED_5.push(v);
 
 /* Polynom als Text: 1011 → "x³+x+1"
    Befund B/k10: Bit i auslesen mit (a >> i) & 1 — f2bei(i, a) wertet das
@@ -344,7 +348,7 @@ KRYPTO_KATS.push({
     {
       nr: 195, titel: "Bitstring → Polynom", prio: 3,
       gen(stufe) {
-        const grad = stufe <= 1 ? ri(3, 4) : stufe === 2 ? ri(4, 7) : ri(5, 7);
+        const grad = stufe <= 1 ? ri(3, 6) : stufe === 2 ? ri(4, 8) : ri(5, 8);
         let luecke = ri(1, grad - 1);
         const a = 2 ** grad + 2 ** luecke;
         /* Q4: Stellen abzählen; Aufbesserung Grad bis 7 (eine Lücke bleibt —
@@ -440,16 +444,18 @@ KRYPTO_KATS.push({
     {
       nr: 198, titel: "Irreduzibilität kleiner Polynome prüfen", prio: 3,
       gen(stufe) {
-        const irre = stufe <= 2
-          ? wahle([0b1011, 0b1101, 0b111, 0b10011])
-          : wahle([...IRRED_3, ...IRRED_4, 0b111]);
-        const reduzibel = stufe <= 1
-          ? wahle([0b111, 0b1101 ^ 1, f2mul(0b11, 0b11), f2mul(0b11, 0b101)])
-          : (() => {
-            const p = wahle([0b11, 0b101, 0b111, 0b1011]);
-            const q = wahle([0b11, 0b101, 0b111]);
-            return f2mul(p, q);
-          })();
+        /* TN2.3: nach Grad gebändert — sg1 kleine Polynome (Grad 2–4),
+           sg2 gemischt (3–4), sg3 große (4–5); Vorrat je Band ≥ 8. Die
+           reduziblen Produkte behalten q ≤ Grad 2, damit der Weg mit
+           x, x+1, x²+x+1 vollständig bleibt. */
+        const irre = stufe <= 1 ? wahle([...IRRED_3, 0b111])
+          : stufe === 2 ? wahle([...IRRED_3, ...IRRED_4])
+          : wahle([...IRRED_4, ...IRRED_5, 0b111]);
+        const reduzibel = (() => {
+          const p = wahle(stufe <= 1 ? [0b11, 0b101] : [0b11, 0b101, 0b111, 0b1011]);
+          const q = wahle([0b11, 0b101, 0b111]);
+          return f2mul(p, q);
+        })();
         const f = Math.random() < 0.5 ? irre : reduzibel;
         const istIrred = f2irreduzibel(f);
         /* Q4: alle Kandidaten bis halbem Grad mit XOR-Resten prüfen;
@@ -701,9 +707,11 @@ KRYPTO_KATS.push({
       nr: 204, titel: "Körperordnung", prio: 2,
       gen(stufe) {
         const p = stufe <= 1 ? 2 : wahle([2, 3, 5]);
-        const m = stufe <= 1 ? ri(2, 5)
-          : stufe === 2 ? ri(3, 8)
-          : p === 2 ? ri(4, 10) : p === 3 ? ri(4, 5) : 4;
+        /* TN2: gestaffelt nach Größenordnung — sg1 2^m bis 512, sg2 bis
+           5-stellig, sg3 4–6-stellig; Vorrat je Band ≥ 8. */
+        const m = stufe <= 1 ? ri(2, 9)
+          : stufe === 2 ? (p === 2 ? ri(5, 9) : ri(4, 6))
+          : p === 2 ? ri(10, 12) : p === 3 ? ri(6, 8) : ri(4, 6);
         /* Q4: Aufbesserung S1 (m bis 5) und S3 (m je nach p gestaffelt);
            Potenzkette durch Verdoppeln, Merkwissen Station 6. */
         const schritte = [
