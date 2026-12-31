@@ -730,5 +730,307 @@ KRYPTO_KATS.push({
         <p><b>Beispiel:</b> 4500000000 = 4,5 · 10^9.</p>
         <p><b>Sonderfall:</b> Produkte: (3 · 10^4) · (2 · 10^5) = 6 · 10^9.</p>`,
     },
+    {
+      nr: 255, titel: "Dominante Terme erkennen", prio: 3,
+      gen(stufe) {
+        /* Welcher Term überwiegt für große n? Exponentiell schlägt immer
+           polynomiell, auch mit Vorfaktor (AUFTRAG 255). Bei „für große n"
+           steht immer dabei, dass es ums Wachstum geht. sg1 ohne Vorfaktor,
+           sg2 mit Vorfaktor 1000000, sg3 mit 1000000000; Probe ab sg2.
+           Pools je Stufe 12 Varianten (T4.1-Exemption, wie T239). */
+        const k = stufe <= 1 ? wahle([3, 5]) : stufe === 2 ? wahle([10, 20]) : wahle([10, 50]);
+        const vor = stufe <= 1 ? 0 : stufe === 2 ? 1000000 : 1000000000;
+        const expFragt = Math.random() < 0.5;
+        const poly = `${vor ? vor + " · " : ""}n^${k}`;
+        const story = expFragt
+          ? wahle([
+              `Überwiegt für große n — beim Wachstum, nicht an einer festen Stelle — die Zweierpotenz 2^n gegenüber n^${k}?`,
+              `Liegt für große n die Zweierpotenz 2^n vorn gegenüber n^${k}? (Es geht ums Wachstum.)`,
+              `Welcher Term überwiegt für große n — 2^n oder n^${k}? Überwiegt die Zweierpotenz? (Wachstumsfrage)`,
+            ])
+          : wahle([
+              `Überwiegt für große n — beim Wachstum, nicht an einer festen Stelle — der Polynomterm ${poly} gegenüber 2^n?`,
+              `Liegt für große n der Polynomterm ${poly} vorn gegenüber 2^n? (Es geht ums Wachstum.)`,
+              `Welcher Term überwiegt für große n — ${poly} oder 2^n? Überwiegt der Polynomterm? (Wachstumsfrage)`,
+            ]);
+        const schritte = [
+          { text: `${story} Bei „für große n" zählt nur das Wachstum, nicht eine feste Stelle.` },
+          expFragt
+            ? { text: `2^n verdoppelt sich mit jedem Schritt — das überholt jede feste Potenz n^${k}${vor ? `, auch mit dem Vorfaktor ${vor}` : ""}.` }
+            : { text: `n^${k} setzt nur ${k} feste Faktoren an${vor ? ` — auch mit dem Vorfaktor ${vor} bleibt es polynomiell` : ""} — 2^n verdoppelt dagegen unendlich oft.` },
+        ];
+        if (stufe >= 2) {
+          schritte.push({ text: `Probe bei n = 1000 — 2^1000 mit der Merkregel rund 10^300, dagegen 1000^${k} = 10^${3 * k} — die Zweierpotenz liegt vorn.` });
+        }
+        schritte.push({ text: expFragt
+          ? `Ergebnis: Ja — exponentiell wächst schneller als polynomiell.`
+          : `Ergebnis: Nein — für große n überwiegt die Zweierpotenz.` });
+        return {
+          frage: story,
+          antwort: expFragt,
+          format: "bool",
+          weg: `${story} Für große n überwiegt 2^n — exponentiell wächst schneller als jedes feste n^${k}${vor ? `, auch mit dem Vorfaktor ${vor}` : ""}.`,
+          html: `<p>Dominante Terme: für große n überwiegt der exponentielle Term —
+            2^n schlägt jedes feste n^k, auch mit Vorfaktor.</p>
+            <p><b>Beispiel:</b> 2^n gegen n^3 — bei n = 10 liegt 2^10 = 1024 vorn
+            gegen 10^3 = 1000, und der Vorsprung wächst mit jedem n.</p>
+            <p><b>Sonderfall:</b> 1000000 · n^10 bleibt polynomiell — der
+            Vorfaktor verschiebt nur, wo die Zweierpotenz überholt.</p>`,
+          schritte,
+        };
+      },
+      html: `<p>Dominante Terme: exponentiell schlägt polynomiell — für große n überwiegt 2^n gegen jedes feste n^k.</p>
+        <p><b>Beispiel:</b> bei n = 20 liegt 2^20 = 1048576 gegen 20^3 = 8000 weit vorn.</p>
+        <p><b>Sonderfall:</b> „Für große n" meint das Wachstum, nicht eine feste Stelle — bei kleinen n kann n^3 noch vorn liegen.</p>`,
+    },
+    {
+      nr: 256, titel: "Polynomiell gegen exponentiell an einer Stelle", prio: 3,
+      gen(stufe) {
+        /* Vergleich an einer FESTEN Stelle (AUFTRAG 256): n^3 gegen 2^n
+           ausrechnen. Die Wende liegt bei n = 10 (1024 gegen 1000) — sg1
+           vergleicht direkt (2^8/2^9/2^10 aus der Tabelle), sg2/3 bauen
+           2^n über den Anker 2^10 auf, sg3 mit Zwischenstand extra. */
+        const n = stufe <= 1 ? wahle([8, 9, 10]) : stufe === 2 ? wahle([12, 20]) : wahle([16, 20, 24]);
+        const zweierVorn = Math.random() < 0.5;
+        const story = zweierVorn
+          ? wahle([
+              `Vergleich an der festen Stelle n = ${n} — liegt 2^n vorn gegenüber n^3? Rechne beide Terme aus.`,
+              `Bei n = ${n} — liegt die Zweierpotenz 2^n vorn, wenn man den Polynomterm n^3 dagegen hält? Beide Terme ausrechnen.`,
+            ])
+          : wahle([
+              `Vergleich an der festen Stelle n = ${n} — liegt n^3 vorn gegenüber 2^n? Rechne beide Terme aus.`,
+              `Bei n = ${n} — liegt der Polynomterm n^3 vorn, wenn man die Zweierpotenz 2^n dagegen hält? Beide Terme ausrechnen.`,
+            ]);
+        const pot = Math.pow(n, 3), zwei = Math.pow(2, n);
+        const ja = (zwei > pot) === zweierVorn;
+        const schritte = [
+          { text: `${story} Beide Terme ausrechnen:` },
+          { text: `Der Polynomterm: ${n}^3 = ${pot}.` },
+        ];
+        if (stufe <= 1) {
+          schritte.push({ text: `Die Zweierpotenz: 2^${n} = ${zwei}.` });
+          schritte.push({ text: `${Math.max(pot, zwei)} gegen ${Math.min(pot, zwei)}. Ergebnis: ${ja ? "Ja" : "Nein"} — ${zwei > pot ? "die Zweierpotenz" : "der Polynomterm n^3"} liegt vorn.` });
+        } else {
+          const rest = n - 10;
+          schritte.push({ text: `Die Zweierpotenz über den Anker: 2^${n} = 2^10 · 2^${rest} = 1024 · ${Math.pow(2, rest)} = ${zwei}.` });
+          if (stufe >= 3) {
+            schritte.push({ text: `Zwischenstand: der Polynomterm liegt bei ${pot}, die Zweierpotenz bei ${zwei}.` });
+          }
+          schritte.push({ text: `${Math.max(pot, zwei)} gegen ${Math.min(pot, zwei)} — vorn liegt ${zwei > pot ? "die Zweierpotenz" : "der Polynomterm n^3"}.` });
+          schritte.push({ text: `Ergebnis: ${ja ? "Ja" : "Nein"} — ${zwei > pot ? `2^${n} liegt vorn` : `n^3 liegt bei n = ${n} noch vorn`}.` });
+        }
+        return {
+          frage: story,
+          antwort: ja,
+          format: "bool",
+          weg: `${story} ${n}^3 = ${pot} gegen 2^${n} = ${zwei} — vorn liegt ${zwei > pot ? `die Zweierpotenz 2^${n}` : `der Polynomterm n^3`}.`,
+          html: `<p>Fester Vergleich: beide Terme an einer Stelle n ausrechnen —
+            die Wende liegt bei n = 10.</p>
+            <p><b>Beispiel:</b> bei n = 10 liegt 10^3 = 1000 gegen 2^10 = 1024 —
+            die Zweierpotenz vorn.</p>
+            <p><b>Sonderfall:</b> bei n = 8 liegt n^3 = 512 gegen 2^8 = 256 noch
+            vorn — erst ab n = 10 gewinnt 2^n.</p>`,
+          schritte,
+        };
+      },
+      html: `<p>Polynomiell gegen exponentiell an einer festen Stelle: beide Terme ausrechnen und vergleichen.</p>
+        <p><b>Beispiel:</b> bei n = 12 liegt 12^3 = 1728 gegen 2^12 = 4096 — die Zweierpotenz mehr als doppelt so hoch.</p>
+        <p><b>Sonderfall:</b> die Wende liegt bei n = 10 (1000 gegen 1024).</p>`,
+    },
+    {
+      nr: 257, titel: "Vernachlässigbare Funktionen", prio: 3,
+      gen(stufe) {
+        /* Ja/Nein (AUFTRAG 257): Ja = exponentiell fallend (auch mit
+           Polynomfaktor oder Wurzel-Hochzahl), Nein = polynomiell oder
+           konstant. Der Grund steht im letzten Schritt. sg1 zwei Fälle,
+           sg2 vier, sg3 alle sechs; sg2/3 mit Probe, sg3 mit Anwendung. */
+        const typen = stufe <= 1 ? ["zwei", "zehn"]
+          : stufe === 2 ? ["zwei", "prod", "log"]
+          : ["zwei", "prod", "wurzel", "log", "zehn", "konst"];
+        const typ = wahle(typen);
+        const vorlagen = {
+          zwei: [
+            `Ist die Funktion 1/2^n vernachlässigbar?`,
+            `Vernachlässigbar oder nicht: die Funktion 1/2^n?`,
+            `Die Funktion 1/2^n — fällt sie für große n unter jeden polynomiellen Bruch?`,
+            `Kryptographie-Prüfung: ist die Funktion 1/2^n vernachlässigbar?`,
+          ],
+          prod: [
+            `Ist die Funktion n^5 · 1/2^n vernachlässigbar?`,
+            `Vernachlässigbar oder nicht: n^5 · 1/2^n?`,
+            `Die Funktion n^5 · 1/2^n — vernachlässigbar, ja oder nein?`,
+            `Kryptographie-Prüfung: ist n^5 · 1/2^n vernachlässigbar?`,
+          ],
+          wurzel: [
+            `Ist die Funktion mit dem Nenner 2 hoch die Wurzel aus n vernachlässigbar?`,
+            `Vernachlässigbar oder nicht: der Bruch mit dem Nenner 2 hoch die Wurzel aus n?`,
+            `Der Nenner wächst wie 2 hoch die Wurzel aus n — ist der Bruch vernachlässigbar?`,
+            `Kryptographie-Prüfung: der Bruch mit dem Nenner 2 hoch die Wurzel aus n — vernachlässigbar?`,
+          ],
+          log: [
+            `Ist die Funktion 1/n vernachlässigbar?`,
+            `Vernachlässigbar oder nicht: die Funktion 1/n?`,
+            `Die Funktion 1/n — fällt sie für große n unter jeden exponentiellen Bruch?`,
+            `Kryptographie-Prüfung: ist die Funktion 1/n vernachlässigbar?`,
+          ],
+          zehn: [
+            `Ist die Funktion 1/n^10 vernachlässigbar?`,
+            `Vernachlässigbar oder nicht: die Funktion 1/n^10?`,
+            `Die Funktion 1/n^10 — fällt sie für große n unter jeden exponentiellen Bruch?`,
+            `Kryptographie-Prüfung: ist 1/n^10 vernachlässigbar?`,
+          ],
+          konst: [
+            `Ist die Funktion 0,001 vernachlässigbar?`,
+            `Vernachlässigbar oder nicht: die Funktion 0,001?`,
+            `Die Funktion 0,001 — fällt sie für große n überhaupt?`,
+            `Kryptographie-Prüfung: ist die Funktion 0,001 vernachlässigbar?`,
+          ],
+        };
+        /* sg3 nutzt je Fall 2 Vorlagen — Pool 12 (T4.1-Exemption, wie T239). */
+        const story = wahle(stufe >= 3 ? vorlagen[typ].slice(0, 2) : vorlagen[typ]);
+        const kern = {
+          zwei: {
+            ja: true,
+            s1: `Der Nenner 2^n wächst exponentiell — er überholt jedes feste Polynom.`,
+            s2: `Daher fällt 1/2^n für große n unter jeden Bruch 1/p(n).`,
+            probe: `Probe: bei n = 100 liegt der Bruch mit der Merkregel bei rund 1/10^30 — winzig.`,
+            anw: `Anwendung: q = 2^80 Abfragen gegen einen n-Bit-Zielraum enden mit vernachlässigbarer Erfolgswahrscheinlichkeit (Technik 246).`,
+            erg: `Ergebnis: Ja — exponentiell fallen ist vernachlässigbar.`,
+          },
+          prod: {
+            ja: true,
+            s1: `Der Polynomfaktor n^5 wächst — aber viel langsamer, als 2^n wächst.`,
+            s2: `Die Zweierpotenz dominiert: n^5 · 1/2^n fällt exponentiell.`,
+            probe: `Probe bei n = 100 — 100^5 = 10^10, dagegen 2^100 mit der Merkregel rund 10^30 — der Bruch liegt bei rund 1/10^20 — winzig.`,
+            anw: `Anwendung: ein fester Polynomfaktor ändert die Vernachlässigbarkeit nicht — n^5 · 1/2^n fällt wie 1/2^n exponentiell.`,
+            erg: `Ergebnis: Ja — der exponentielle Anteil überwiegt (Technik 255).`,
+          },
+          wurzel: {
+            ja: true,
+            s1: `Der Exponent ist die Wurzel aus n — er wächst langsamer als n, aber ohne jede Grenze.`,
+            s2: `Irgendwann überholt 2 hoch die Wurzel aus n jede feste Potenz — der Bruch fällt exponentiell.`,
+            probe: `Probe: bei n = 10000 ist die Wurzel aus n gleich 100 — der Bruch liegt bei 1/2^100, mit der Merkregel rund 1/10^30 — winzig.`,
+            anw: `Anwendung: auch eine langsam wachsende Hochzahl reicht — Hauptsache, sie wächst ohne Grenze.`,
+            erg: `Ergebnis: Ja — auch diese Funktion fällt exponentiell.`,
+          },
+          log: {
+            ja: false,
+            s1: `Die Zweierpotenz-Schreibweise: der Nenner ist 2 hoch log₂(n) — und diese Zweierpotenz ist wieder n.`,
+            s2: `Der Bruch ist also nur 1/n — polynomiell, nicht exponentiell.`,
+            probe: `Probe: bei n = 1024 ist log₂(1024) = 10, der Nenner also 2^10 = 1024 — der Bruch bleibt 1/n.`,
+            anw: `Anwendung: die Hochzahl log₂(n) wächst zu langsam — die Zweierpotenz entfaltet keine exponentielle Kraft.`,
+            erg: `Ergebnis: Nein — 1/n fällt zu langsam für Vernachlässigbarkeit.`,
+          },
+          zehn: {
+            ja: false,
+            s1: `Der Nenner n^10 wächst nur polynomiell.`,
+            s2: `Exponentiell fallende Brüche überholen ihn für große n — polynomiell fallen ist nicht vernachlässigbar.`,
+            probe: `Probe: bei n = 100 liegt der Bruch bei 1/10^20 — klein, aber 1/2^n liegt mit der Merkregel bei rund 1/10^30 und fällt weiter.`,
+            anw: `Anwendung: eine feste Hochzahl wie 10 reicht nie — die Sicherheit braucht einen Nenner, der mit n wächst.`,
+            erg: `Ergebnis: Nein — nur exponentielles Fallen zählt.`,
+          },
+          konst: {
+            ja: false,
+            s1: `0,001 ist ein fester Wert — er fällt gar nicht.`,
+            s2: `Vernachlässigbar heißt: fällt für große n unter jeden polynomiellen Bruch — ein fester Wert bleibt, wo er ist.`,
+            probe: `Probe: auch 0,000001 wäre nicht vernachlässigbar — der Startwert spielt keine Rolle.`,
+            anw: `Anwendung: ein fester Restfehler bleibt sichtbar, egal wie groß n wird.`,
+            erg: `Ergebnis: Nein — ohne Fallen keine Vernachlässigbarkeit.`,
+          },
+        }[typ];
+        const schritte = [
+          { text: `${story} ${kern.s1}` },
+          { text: kern.s2 },
+        ];
+        if (stufe >= 2) schritte.push({ text: kern.probe });
+        if (stufe >= 3) schritte.push({ text: kern.anw });
+        schritte.push({ text: kern.erg });
+        return {
+          frage: story,
+          antwort: kern.ja,
+          format: "bool",
+          weg: {
+            zwei: `${story} Der Nenner 2^n wächst exponentiell — 1/2^n fällt unter jeden polynomiellen Bruch: Ja.`,
+            prod: `${story} n^5 · 1/2^n fällt exponentiell — die Zweierpotenz überwiegt: Ja.`,
+            wurzel: `${story} Die Hochzahl wächst wie die Wurzel aus n — trotzdem exponentiell: Ja.`,
+            log: `${story} 2 hoch log₂(n) ist wieder n — der Bruch ist 1/n: Nein.`,
+            zehn: `${story} n^10 wächst nur polynomiell: Nein.`,
+            konst: `${story} 0,001 fällt gar nicht: Nein.`,
+          }[typ],
+          html: `<p>Vernachlässigbar = fällt exponentiell: der Nenner muss mit einer
+            Zweierpotenz wachsen, deren Hochzahl ohne Grenze steigt.</p>
+            <p><b>Beispiel:</b> 1/2^n fällt exponentiell — Ja; 1/n^10 fällt nur
+            polynomiell — Nein.</p>
+            <p><b>Sonderfall:</b> n^5 · 1/2^n bleibt vernachlässigbar — die
+            Zweierpotenz überwiegt (Technik 255).</p>`,
+          schritte,
+        };
+      },
+      html: `<p>Vernachlässigbare Funktionen: exponentiell fallen heißt vernachlässigbar, polynomiell oder konstant fällt nicht.</p>
+        <p><b>Beispiel:</b> 1/2^100 ist mit der Merkregel rund 1/10^30 — winzig; 0,001 dagegen bleibt ein fester Wert.</p>
+        <p><b>Sonderfall:</b> 1/n sieht wie ein Zweierpotenz-Bruch aus (Hochzahl log₂(n)), fällt aber nur wie 1/n — Nein.</p>`,
+    },
+    {
+      nr: 258, titel: "Sicherheitsvorteile addieren", prio: 3,
+      gen(stufe) {
+        /* Vorteile addieren als obere Schranke (AUFTRAG 258): k gleiche
+           Vorteile von je 1/2^b senken die Hochzahl um log₂(k); Hybrid:
+           2^s Schritte senken um s (Union Bound, Technik 246). Gefragt ist
+           die Hochzahl der Gesamtschranke (als Zahl). sg1 doppelt, sg2
+           doppelt/vier, sg3 acht/sechzehn/hybrid — Stufe 9 nur hybrid
+           (schwerste Form), damit die Drittel echt steigen (T4.1). */
+        const formen = stufe <= 1 ? ["doppelt"] : stufe === 2 ? ["doppelt", "vier"] : stufe >= 9 ? ["hybrid"] : ["acht", "sechzehn", "hybrid"];
+        const form = wahle(formen);
+        const b = stufe <= 1 ? wahle([40, 50, 60, 80]) : stufe === 2 ? wahle([60, 80, 100]) : wahle([60, 80, 100, 128]);
+        const s = wahle([10, 20]);
+        const wort = { doppelt: "Zwei", vier: "Vier", acht: "Acht", sechzehn: "Sechzehn" }[form];
+        const klein = { doppelt: "zwei", vier: "vier", acht: "acht", sechzehn: "sechzehn" }[form];
+        const logk = { doppelt: 1, vier: 2, acht: 3, sechzehn: 4 }[form];
+        const e = form === "hybrid" ? b - s : b - logk;
+        const story = form === "hybrid"
+          ? wahle([
+              `Ein Angriff mit 2^${s} Schritten, jeder Schritt trifft mit 1/2^${b} — die obere Schranke für den Gesamterfolg (Union Bound) ist eine Zweierpotenz; gefragt ist ihre Hochzahl (als Zahl).`,
+              `2^${s} Versuche, jeder mit Erfolgswahrscheinlichkeit 1/2^${b} — die Summe als obere Schranke ist eine Zweierpotenz (Union Bound); gefragt ist die Hochzahl.`,
+            ])
+          : wahle([
+              `${wort} gleiche Vorteile, jeder 1/2^${b} — die obere Schranke für den Gesamterfolg ist eine Zweierpotenz; gefragt ist ihre Hochzahl (als Zahl).`,
+              `Ein Angriff bündelt ${klein} gleiche Vorteile von je 1/2^${b} — zusammengefasst als obere Schranke eine Zweierpotenz; gefragt ist die Hochzahl.`,
+            ]);
+        const fak = logk === 1 ? 2 : logk === 2 ? 4 : logk === 3 ? 8 : 16;
+        const schritte = form === "hybrid"
+          ? [
+              { text: `${story} Union Bound (Technik 246): die Einzelwahrscheinlichkeiten kommen zusammen — 2^${s} · 1/2^${b}.` },
+              { text: `Die Hochzahl: ${b} − ${s} = ${e} — die Schranke liegt bei 1/2^${e}.` },
+              { text: `Ergebnis: ${e}` },
+            ]
+          : [
+              { text: logk === 1
+                ? `${story} Zusammenzählen heißt Verdoppeln: 1/2^${b} + 1/2^${b} = 2 · 1/2^${b}.`
+                : `${story} ${wort} gleiche Brüche heißen ${fak} · 1/2^${b}.` },
+              { text: logk === 1
+                ? `Ein Verdoppeln senkt die Hochzahl: ${b} − 1 = ${e}.`
+                : `${wort} = 2^${logk} — ${klein} Verdopplungen senken die Hochzahl: ${b} − ${logk} = ${e}.` },
+              { text: `Ergebnis: ${e}` },
+            ];
+        return {
+          frage: story,
+          antwort: e,
+          format: "int",
+          weg: form === "hybrid"
+            ? `${story} 2^${s} · 1/2^${b} — die Schranke liegt bei 1/2^${e} (obere Schranke).`
+            : `${story} ${fak} · 1/2^${b} = 1/2^${e} — die Hochzahl ${e}.`,
+          html: `<p>Vorteile addieren heißt: Hochzahlen abziehen — k gleiche Vorteile
+            von je 1/2^b senken die Hochzahl um log₂(k).</p>
+            <p><b>Beispiel:</b> 1/2^40 + 1/2^40 = 2 · 1/2^40 = 1/2^39 — ein
+            Vorteil dazugeschenkt.</p>
+            <p><b>Sonderfall:</b> Hybrid: 2^10 Schritte von je 1/2^40 zusammen
+            ergeben (Union Bound, Technik 246) die Schranke 1/2^30.</p>`,
+          schritte,
+        };
+      },
+      html: `<p>Sicherheitsvorteile addieren als obere Schranke: gleiche Vorteile senken die Hochzahl um log₂(k), Hybrid-Angriffe um die Schritt-Hochzahl.</p>
+        <p><b>Beispiel:</b> vier gleiche Vorteile von je 1/2^80 — zusammen 4 · 1/2^80 = 1/2^78.</p>
+        <p><b>Sonderfall:</b> 2^20 Abfragen von je 1/2^128 — zusammen (Union Bound) 1/2^108.</p>`,
+    },
   ],
 });

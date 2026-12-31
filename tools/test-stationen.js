@@ -59,7 +59,7 @@ function start(anzahl) {
    /* 13 = Station 14 (Kombinatorik, Paket 10): die allgemeinen
       Schritt-Regeln gelten jetzt auch für 221–238; die Antworten werden
       unabhängig in tools/test-k12.js durch Aufzählen nachgerechnet.
-      14 = Station 15 (Sicherheitsparameter, Paket 11): 239–254, die
+      14 = Station 15 (Sicherheitsparameter, Paket 11): 239–258, die
       Antworten werden in tools/test-k13.js unabhängig nachgerechnet. */
   const fertigTech = (() => {
     const s = new Set();

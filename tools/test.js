@@ -227,7 +227,7 @@ console.log(`k12-Nachrechnung: ${k12Rep.anzahl} Draws — FEHLER: ${k12Rep.fehle
 
 /* ---------- k13-Nachrechnung (Paket 11, siehe tools/test-k13.js) ----------
    Wie k11/k12: läuft NUR, wenn KRYPTO_KATS schon "k13" enthält; start()
-   rechnet je Technik 239–254 und Stufe 30 Draws die Antwort unabhängig
+   rechnet je Technik 239–258 und Stufe 30 Draws die Antwort unabhängig
    nach (Fenster/Bitlängen-Schleife/exakte Identitäten — AUFTRAG Paket 11). */
 let k13Rep = { anzahl: 0, fehler: [], meldung: "" };
 if (typeof KRYPTO_KATS !== "undefined" && KRYPTO_KATS.some((k) => k.id === "k13")) {

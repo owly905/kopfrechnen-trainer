@@ -84,12 +84,12 @@ function start() {
   if (s0Pfeile[13] !== s14Direkt) {
     meld("S0 Daten", `Station 14: Pfeile ${s0Pfeile[13]} über Stationsliste, ${s14Direkt} direkt über VORAUS 221-238 — widersprüchlich`);
   }
-  /* Station 15 (k13): gleiche zweite Zählung direkt über VORAUS 239-254. */
+  /* Station 15 (k13): gleiche zweite Zählung direkt über VORAUS 239-258. */
   anzahl++;
   let s15Direkt = 0;
-  for (let n = 239; n <= 254; n++) for (const v of LERNPFAD_VORAUS[n] || []) if (stationVon(v) === 14) s15Direkt++;
+  for (let n = 239; n <= 258; n++) for (const v of LERNPFAD_VORAUS[n] || []) if (stationVon(v) === 14) s15Direkt++;
   if (s0Pfeile[14] !== s15Direkt) {
-    meld("S0 Daten", `Station 15: Pfeile ${s0Pfeile[14]} über Stationsliste, ${s15Direkt} direkt über VORAUS 239-254 — widersprüchlich`);
+    meld("S0 Daten", `Station 15: Pfeile ${s0Pfeile[14]} über Stationsliste, ${s15Direkt} direkt über VORAUS 239-258 — widersprüchlich`);
   }
 
   /* ---------- KARTE vorhanden ---------- */

@@ -5,7 +5,7 @@
    (AUFTRAG Paket 11, Punkt 6): exakte Zahlenidentitäten (2^a · 2^b
    numerisch multipliziert), exakte Bitlängen über eine while-Schleife
    und Vernünftigkeits-Fenster für die ≈-Näherungen — nicht dieselbe
-   Merkregel wie der Generator. Je Technik 239–254 und Stufe 30 Draws.
+   Merkregel wie der Generator. Je Technik 239–258 und Stufe 30 Draws.
    Aufruf wie test-k12.js: Hook in test.js läuft NUR, wenn KRYPTO_KATS
    schon "k13" enthält; Standalone lädt selbst. */
 
@@ -221,6 +221,68 @@ const CHECKS = {
     if (!(a >= 1 && a < 10)) return `Mantisse ${a} nicht in [1, 10)`;
     return gleich(t, x, "Notation");
   },
+  /* Dominante Terme: exponentiell überwiegt immer für große n —
+     gefragt nach der Zweierpotenz (Ja) oder dem Polynomterm (Nein). */
+  255(t, fr) {
+    const m = /n\^(\d+)/.exec(fr);
+    if (!m) return fehl("Polynomterm");
+    const k = +m[1];
+    if (![3, 5, 10, 20, 50].includes(k)) return `Potenz ${k} unerwartet`;
+    const frageExp = /Zweierpotenz 2\^n|2\^n vorn|Überwiegt die Zweierpotenz/.test(fr);
+    const s = String(t);
+    if (s !== "true" && s !== "false") return `Antwort ${s} kein Ja/Nein`;
+    return (s === "true") === frageExp ? null : `k = ${k}: Antwort ${s}, erwartet ${frageExp}`;
+  },
+  /* Fester Vergleich: 2^n und n^3 an der Stelle n numerisch ausrechnen
+     (Zweierpotenz per Anker 2^10 · 2^r, nicht per Textlänge). */
+  256(t, fr) {
+    const m = /n = (\d+)/.exec(fr);
+    if (!m) return fehl("Stelle n");
+    const n = +m[1];
+    if (![8, 9, 10, 12, 16, 20, 24].includes(n)) return `Stelle ${n} unerwartet`;
+    const zwei = Math.pow(2, n), pot = Math.pow(n, 3);
+    const frageExp = /liegt 2\^n vorn|liegt die Zweierpotenz 2\^n vorn/.test(fr);
+    const soll = frageExp ? zwei > pot : pot > zwei;
+    const s = String(t);
+    if (s !== "true" && s !== "false") return `Antwort ${s} kein Ja/Nein`;
+    return (s === "true") === soll ? null : `n = ${n}: 2^n = ${zwei}, n^3 = ${pot}, Antwort ${s}, erwartet ${soll}`;
+  },
+  /* Vernachlässigbar: Ja = exponentiell fallend (auch mit Polynomfaktor
+     oder Wurzel-Hochzahl), Nein = polynomiell oder konstant — der
+     Funktionstyp wird aus dem Fragetext klassifiziert. */
+  257(t, fr) {
+    let typ, soll;
+    if (/1\/n\^10/.test(fr)) { typ = "zehn"; soll = false; }
+    else if (/Wurzel aus n/.test(fr)) { typ = "wurzel"; soll = true; }
+    else if (/0,001/.test(fr)) { typ = "konst"; soll = false; }
+    else if (/· 1\/2\^n/.test(fr)) { typ = "prod"; soll = true; }
+    else if (/1\/2\^n/.test(fr)) { typ = "zwei"; soll = true; }
+    else if (/1\/n/.test(fr)) { typ = "log"; soll = false; }
+    else return fehl("Funktion");
+    const s = String(t);
+    if (s !== "true" && s !== "false") return `Antwort ${s} kein Ja/Nein (${typ})`;
+    return (s === "true") === soll ? null : `${typ}: Antwort ${s}, erwartet ${soll}`;
+  },
+  /* Vorteile addieren: k gleiche Vorteile von je 1/2^b senken die
+     Hochzahl um log₂(k) (numerisch: k/2^b = 1/2^(b − log₂ k)); Hybrid
+     2^s Schritte senken um s — beides numerisch verifiziert. */
+  258(t, fr) {
+    const bm = /1\/2\^(\d+)/.exec(fr);
+    if (!bm) return fehl("Vorteil");
+    const b = +bm[1];
+    const hm = /2\^(\d+) (?:Schritten|Versuche)/.exec(fr);
+    if (hm) {
+      if (hm.index > bm.index) return fehl("Reihenfolge Hybrid");
+      const soll = b - +hm[1];
+      if (Math.pow(2, +hm[1]) / Math.pow(2, b) !== Math.pow(2, -soll)) return `Hybrid-Hochzahl ${t} passt nicht zu 2^${hm[1]}/2^${b}`;
+      return gleich(t, soll, "Hybrid");
+    }
+    const km = /(zwei|vier|acht|sechzehn) gleiche/i.exec(fr);
+    if (!km) return fehl("Anzahl");
+    const logk = { zwei: 1, vier: 2, acht: 3, sechzehn: 4 }[km[1].toLowerCase()];
+    if (Math.pow(2, logk) / Math.pow(2, b) !== Math.pow(2, -(b - logk))) return `Summe passt nicht zu ${logk === 1 ? 2 : Math.pow(2, logk)}/2^${b}`;
+    return gleich(t, b - logk, "Summe");
+  },
 };
 
 /* ---------- Start ---------- */
@@ -232,7 +294,7 @@ function start() {
   const kat = kats.find((k) => k.id === "k13");
   if (!kat) return { anzahl: 0, fehler: ["k13 nicht geladen"], meldung: "k13 fehlt" };
   const techs = new Map(kat.techniken.map((x) => [x.nr, x]));
-  for (let nr = 239; nr <= 254; nr++) {
+  for (let nr = 239; nr <= 258; nr++) {
     const tech = techs.get(nr);
     if (!tech || typeof tech.gen !== "function") { fehler.push(`T${nr}: fehlt oder ohne gen`); continue; }
     const check = CHECKS[nr];

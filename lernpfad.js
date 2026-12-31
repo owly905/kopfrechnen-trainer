@@ -67,7 +67,7 @@ const LERNPFAD_STATIONEN = [
   { titel: "Polynome und Körper", tech: [188, 189, 194, 195, 192, 193, 187, 190, 196, 197, 198, 199, 201, 202, 203, 204, 205] },
   { titel: "Elliptische Kurven", tech: [206, 207, 208, 209, 212, 210, 211, 213, 214, 215, 216, 217, 218, 219, 220] },
   { titel: "Kombinatorik", tech: [221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238] },
-  { titel: "Sicherheitsparameter", tech: [239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254] },
+  { titel: "Sicherheitsparameter", tech: [239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258] },
 ];
 
 /* Direkte Voraussetzungen pro Technik (meist 0–3), immer aus derselben
@@ -145,6 +145,9 @@ const LERNPFAD_VORAUS = {
   243: [242], 244: [243], 245: [244], 246: [244],
   247: [126], 248: [126], 249: [244], 250: [249],
   251: [126], 252: [251], 253: [251, 252], 254: [127],
+  /* 255-258: Wachstums-Vergleiche an 239 (2^10 ≈ 10^3) und den
+     Union-Bound/Wurzel/log₂-Techniken der Station selbst. */
+  255: [239], 256: [255, 126], 257: [246, 248, 249], 258: [246, 245],
 };
 
 /* Stufen-Sperren: Technik -> Stufe -> nötige Techniken (beherrscht).
