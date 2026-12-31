@@ -126,7 +126,7 @@ const AUSNAHMEN_VORRAT = {
      8–29) — die Gemeinregel (je Technik über Stufen 1–9, Ausnahmen mit
      Grund) ist erfüllt, die schärfere je-Stufe-Messung nicht. */
   261: "frage-Formen je Stufe 8/4/6 — 17 verschiedene über Stufen 1-9",
-  263: "sg1-Pool 4, sg2/sg3 je 8 — 20 verschiedene über Stufen 1-9",
+  263: "sg1-Pool 4, sg2 8, sg3 10 (bool mit Ja und Nein) — 22 verschiedene über Stufen 1-9",
   264: "Daten-Pools 4/4/4 — 12 verschiedene über Stufen 1-9",
   265: "Daten-Pools 4/4/4 — 12 verschiedene über Stufen 1-9",
   266: "Daten-Pools 4/4/4 — 12 verschiedene über Stufen 1-9",

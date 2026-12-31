@@ -278,8 +278,10 @@ KRYPTO_KATS.push({
         /* k·x ≡ r (mod n): um k kürzen geht nur, wenn ggT(k, n) = 1
            (AUFTRAG 263: 3x ≡ 12 (mod 7) → x ≡ 4). sg1 kürzen mit
            teilerfremden Paaren, sg2 Ja/Nein Erlaubnis (beide Fälle),
-           sg3 größer gemischt. Der Formel-Leser liest ≡ mit (mod m).
-           Pools 4/8/8. */
+           sg3 größer gemischt — bool-Einträge mit Ja und Nein (AUFTRAG
+           Regel 350: halb und halb). Die Ja/Nein-Antwort wird IMMER aus
+           ggT(k, n) = 1 berechnet, nie gespeichert (Prüfer-Fund F2).
+           Der Formel-Leser liest ≡ mit (mod m). Pools 4/8/10. */
         const sg = stufe <= 1 ? 1 : stufe === 2 ? 2 : 3;
         const daten = sg === 1
           ? [{ k: 3, n: 7, r: 12 }, { k: 5, n: 11, r: 10 }, { k: 3, n: 11, r: 9 }, { k: 5, n: 7, r: 20 }]
@@ -287,8 +289,9 @@ KRYPTO_KATS.push({
             ? [{ k: 4, n: 6, r: 2 }, { k: 6, n: 9, r: 3 }, { k: 4, n: 10, r: 6 }, { k: 6, n: 8, r: 4 },
                { k: 3, n: 7, r: 5 }, { k: 5, n: 11, r: 7 }, { k: 2, n: 9, r: 8 }, { k: 3, n: 8, r: 6 }]
             : [{ form: "int", k: 4, n: 13, r: 24 }, { form: "int", k: 6, n: 13, r: 30 }, { form: "int", k: 9, n: 14, r: 27 },
-               { form: "int", k: 8, n: 15, r: 16 }, { form: "bool", k: 5, n: 13, r: 20, ja: true }, { form: "bool", k: 3, n: 14, r: 27, ja: true },
-               { form: "bool", k: 7, n: 15, r: 21, ja: true }, { form: "bool", k: 4, n: 11, r: 9, ja: true }];
+               { form: "int", k: 8, n: 15, r: 16 }, { form: "bool", k: 5, n: 13, r: 20 }, { form: "bool", k: 3, n: 14, r: 27 },
+               { form: "bool", k: 7, n: 15, r: 21 }, { form: "bool", k: 4, n: 11, r: 9 },
+               { form: "bool", k: 6, n: 15, r: 9 }, { form: "bool", k: 6, n: 14, r: 8 }];
         const z = wahle(daten);
         let frage, schritte, weg, antwort, format;
         const ggT = (u, v) => { while (v) { const t = u % v; u = v; v = t; } return u; };
@@ -303,7 +306,7 @@ KRYPTO_KATS.push({
           ];
           weg = `${z.k}x ≡ ${z.r} (mod ${z.n}) → x ≡ ${x} (mod ${z.n}).`;
         } else {
-          const sollJa = sg === 2 ? ggT(z.k, z.n) === 1 : z.ja;
+          const sollJa = ggT(z.k, z.n) === 1;
           const d = ggT(z.k, z.n);
           if (sg === 3 && z.form === "int") {
             const x = z.r / z.k;
@@ -1002,13 +1005,14 @@ KRYPTO_KATS.push({
       gen(stufe) {
         /* Determinante der 2 × 2-Matrix: ad − bc (AUFTRAG 275). sg1
            einstellig positiv, sg2 mit negativer Determinante, sg3
-           zweistellig. Pools 8/6/6. */
+           einstellig gemischt (AUFTRAG 274-276/278: einstellige
+           Zahlen — Prüfer-Hinweis H1). Pools 8/6/6. */
         const sg = stufe <= 1 ? 1 : stufe === 2 ? 2 : 3;
         const daten = sg === 1
           ? [[3, 1, 2, 4], [2, 3, 1, 2], [4, 2, 3, 1], [1, 2, 3, 4], [5, 1, 2, 3], [3, 2, 4, 3], [2, 1, 1, 3], [4, 3, 2, 2]]
           : sg === 2
             ? [[1, 2, 3, 5], [2, 1, 4, 3], [3, 4, 1, 2], [1, 3, 2, 5], [2, 5, 1, 3], [4, 1, 3, 2]]
-            : [[12, 5, 7, 3], [8, 3, 5, 2], [11, 4, 6, 2], [9, 2, 4, 1], [10, 3, 6, 2], [7, 5, 3, 4]];
+            : [[9, 8, 7, 6], [8, 9, 7, 8], [9, 7, 6, 5], [7, 9, 6, 8], [9, 6, 8, 5], [9, 8, 6, 7]];
         const d = wahle(daten);
         const e = d[0] * d[3] - d[1] * d[2];
         const frage = `Determinante der Matrix [[${d[0]}, ${d[1]}], [${d[2]}, ${d[3]}]] = ? (Schaubild ad − bc, gefragt ist die Zahl)`;
@@ -1226,7 +1230,7 @@ KRYPTO_KATS.push({
         <p><b>Sonderfall:</b> negative Einträge — Vorzeichen zählen mit.</p>`,
     },
     {
-      nr: 279, titel: "Pairings", prio: 2,
+      nr: 279, titel: "Pairings", prio: 3,
       gen(stufe) {
         /* e(g^a, h^b) = e(g, h)^(a·b) — bilinear (AUFTRAG 279); auf
            „schwer" zwei Pairings multipliziert: e(g,h)^(ab) · e(g,h)^(cd)
@@ -1416,18 +1420,18 @@ KRYPTO_KATS.push({
                { z: [158, 273, 842, 727], p: [[158, 842], [273, 727]] },
                { z: [217, 348, 456, 783, 652, 544], p: [[217, 783], [348, 652], [456, 544]] }]
             : [{ z: [17, 58, 29, 83, 71, 42], p: [[17, 83], [58, 42], [29, 71]] },
-               { z: [26, 34, 66, 74, 19, 81], p: [[26, 74], [34, 66], [19, 81]] },
-               { z: [47, 23, 53, 77, 35, 65], p: [[47, 53], [23, 77], [35, 65]] },
+               { z: [26, 34, 19, 74, 66, 81], p: [[26, 74], [34, 66], [19, 81]] },
+               { z: [47, 23, 35, 77, 53, 65], p: [[47, 53], [23, 77], [35, 65]] },
                { z: [12, 45, 27, 36, 88, 73, 64, 55], p: [[12, 88], [45, 55], [27, 73], [36, 64]] }];
         const d = wahle(daten);
         const rund = sg === 2 ? 1000 : 100;
         const s = d.p.length * rund;
         const frage = `Geschickt umordnen: ${d.z.join(" + ")} = ? — gefragt ist die Summe.`;
-        const schritte = [
-          { text: `Paare zu ${rund} suchen: ${d.p[0][0]} + ${d.p[0][1]} = ${rund}.` },
-          { text: `${d.p[1][0]} + ${d.p[1][1]} = ${rund}.` },
-        ];
-        if (d.p[2]) schritte.push({ text: `${d.p[2][0]} + ${d.p[2][1]} = ${rund}.` });
+        const schritte = d.p.map((paar, i) => ({
+          text: i === 0
+            ? `Paare zu ${rund} suchen: ${paar[0]} + ${paar[1]} = ${rund}.`
+            : `${paar[0]} + ${paar[1]} = ${rund}.`,
+        }));
         schritte.push({
           text: `${Array(d.p.length).fill(rund).join(" + ")} = ${s}.`,
         });
