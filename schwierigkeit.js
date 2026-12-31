@@ -119,6 +119,16 @@ const SCHWIERIGKEIT = (() => {
     const sg = sgVon(stufe);
     /* TN1.1: Drittel-Index je Stufe — 1/4/7 → 0, 2/5/8 → 1, 3/6/9 → 2. */
     const drittel = (stufe - 1) % 3;
+    /* TN3: einstieg() — Techniken, deren gen(1) zu schwer für Stufe 1
+       ist, können einen eigenen Einstiegs-Generator haben. Auf Stufe 1
+       zieht die App aus IHM (ganzer Pool — alle einstieg-Aufgaben sind
+       schon leicht, ein Drittel würde nur Varietät wegnehmen). Weiche
+       Abhängigkeit: LP_TECHNIKEN ist nicht in jedem Kontext geladen. */
+    let quelle = gen, einstiegAktiv = false;
+    if (stufe === 1 && nr != null && typeof LP_TECHNIKEN !== "undefined" && LP_TECHNIKEN) {
+      const t = LP_TECHNIKEN[nr];
+      if (t && typeof t.einstieg === "function") { quelle = t.einstieg; einstiegAktiv = true; }
+    }
     /* TN2.2: vermeide (diese Runde) und das Frage-Gedächtnis der
        Technik (letzte 8, über Runden hinweg) zusammen verbieten. */
     const bekannt = nr != null ? letzteFragen.get(nr) || [] : [];
@@ -127,7 +137,7 @@ const SCHWIERIGKEIT = (() => {
     const gesehen = new Set();
     for (let i = 0; i < 40 && pool.length < 15; i++) {
       let a = null;
-      try { a = gen(sg); } catch (e) { a = null; }
+      try { a = quelle(sg); } catch (e) { a = null; }
       if (!a || !a.frage) continue;
       const sig = String(a.frage);
       if (gesehen.has(sig) || verboten.has(sig)) continue;
@@ -139,7 +149,7 @@ const SCHWIERIGKEIT = (() => {
          Varianten) — lieber eine Wiederholung als keine Aufgabe. */
       for (let i = 0; i < 40; i++) {
         try {
-          const a = gen(sg);
+          const a = quelle(sg);
           if (a && a.frage) { merken(nr, a.frage); return a; }
         } catch (e) { /* weiter */ }
       }
@@ -154,7 +164,10 @@ const SCHWIERIGKEIT = (() => {
       .map((e) => e.a);
     const n = geordnet.length;
     let liste;
-    if (n < 15) {
+    if (einstiegAktiv) {
+      /* TN3: ganzer einstieg-Pool — alle Aufgaben sind Stufe-1-leicht. */
+      liste = geordnet;
+    } else if (n < 15) {
       /* TN2.3/TN1: kleine Vorräte — harte Drittel wären dort 3–4
          Aufgaben (der Nutzer sähe immer dieselben). Gleitende Fenster
          mit Größe ⌈n/2⌉ + 1: Stufe 1 = die leichtesten, Stufe 3 = die

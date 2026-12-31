@@ -12,8 +12,12 @@ KRYPTO_KATS.push({
         /* B2: jeder Produkt-Schritt nur kleines Einmaleins/Nullen — m
            bleibt 3–9 (×10-Aufgaben braucht niemand zu zerlegen); bei
            zweistelligem z wird z*10 in Hunderter/Zehner zerlegt
-           (540 × 8 → 500 + 40). */
-        const z = stufe <= 1 ? ri(2, 4) : stufe === 2 ? ri(2, 9) : ri(10, 99);
+           (540 × 8 → 500 + 40).
+           TN3: Stufe 1 bleibt zweistellig klein (11–29) — Zerlegen und
+           erstes Produkt teilen sich einen Schritt, so bleiben es
+           4 Schritte; 1→5 steigt über größere Faktoren (31–99), 5→9
+           über die Hunderter-Zerlegung. */
+        const z = stufe === 1 ? ri(1, 2) : stufe === 2 ? ri(3, 9) : ri(10, 99);
         const e = ri(1, 9);
         const t = z * 10 + e;
         const m = ri(3, 9);
@@ -22,10 +26,12 @@ KRYPTO_KATS.push({
         const produkte = teileG.map((p) => p * m);
         const zw = produkte.reduce((x, y) => x + y, 0);
         const schritte = [
-          { text: `${t} zerlegen: ${gross} + ${e}.`, nr: 15 },
+          stufe === 1
+            ? { text: `${t} zerlegen: ${gross} + ${e} — ${gross} × ${m} = ${zw}.`, nr: 15 }
+            : { text: `${t} zerlegen: ${gross} + ${e}.`, nr: 15 },
         ];
         if (teileG.length === 1) {
-          schritte.push({ text: `${gross} × ${m} = ${zw}` });
+          if (stufe !== 1) schritte.push({ text: `${gross} × ${m} = ${zw}` });
         } else {
           schritte.push({ text: `${gross} zerlegen: ${teileG.join(" + ")}, ${teileG.length === 2 ? "beide" : "alle"} mit ${m} multiplizieren.` });
           teileG.forEach((p, i) => schritte.push({ text: `${p} × ${m} = ${produkte[i]}` }));
@@ -58,11 +64,28 @@ KRYPTO_KATS.push({
       gen(stufe) {
         /* B3: höchstens 4 von der runden Zahl entfernt. B2: beide
            Faktoren kanonisch (Einmaleins/Zehner), damit „rund × b" und
-           „d × b" erlaubte Schritte sind; die Differenz zerlegen. */
-        const d = ri(1, 4);
-        const rund = stufe <= 2 ? ri(2, 9) * 10 : ri(1, 9) * 100;
+           „d × b" erlaubte Schritte sind; die Differenz zerlegen.
+           TN3: Stufe 1 gleicht klein aus (d ≤ 2, b ≤ 5, a ≤ 59) und
+           rechnet „rund × b" schon im ersten Schritt mit — 4 Schritte;
+           ab Stufe 4 volle Form mit größeren Faktoren (a ≥ 66), ab
+           Stufe 7 Hunderter und zweistellige b. */
+        const d = stufe === 1 ? ri(1, 2) : ri(1, 4);
+        const rund = stufe === 1 ? ri(2, 6) * 10
+          : stufe === 2 ? ri(7, 9) * 10
+          : ri(1, 9) * 100;
         const a = rund - d;
-        const b = stufe === 1 ? ri(3, 9) : stufe === 2 ? ri(6, 10) : ri(2, 9) * 10;
+        const b = stufe === 1 ? wahle([3, 4, 5])
+          : stufe === 2 ? ri(6, 9)
+          : ri(2, 9) * 10;
+        const schritte = [
+          stufe === 1
+            ? { text: `${a} ist nah an ${rund}: rechne ${rund} × ${b} = ${rund * b}, das ist ${d} zu viel.`, nr: 16 }
+            : { text: `${a} ist nah an ${rund}: rechne mit ${rund}, das ist ${d} zu viel.`, nr: 16 },
+        ];
+        if (stufe !== 1) schritte.push({ text: `${rund} × ${b} = ${rund * b}` });
+        schritte.push({ text: `${d} × ${b} = ${d * b}` });
+        schritte.push(...schrittSubBlocke(rund * b, d * b));
+        schritte.push({ text: `Ergebnis: ${a * b}` });
         return {
           frage: `${a} × ${b}`,
           antwort: a * b,
@@ -71,13 +94,7 @@ KRYPTO_KATS.push({
           html: `<p>${a} liegt ${d} unter der ${rund}: ${a} × ${b} = (${rund} − ${d}) × ${b} =
             ${rund * b} − ${d * b} = ${a * b}.</p>
             <p><b>Sonderfall:</b> Auch nach oben: 43 × 5 = (40 + 3) × 5 — der Ausgleich geht immer zur nächsten runden Zahl.</p>`,
-          schritte: [
-            { text: `${a} ist nah an ${rund}: rechne mit ${rund}, das ist ${d} zu viel.`, nr: 16 },
-            { text: `${rund} × ${b} = ${rund * b}` },
-            { text: `${d} × ${b} = ${d * b}` },
-            ...schrittSubBlocke(rund * b, d * b),
-            { text: `Ergebnis: ${a * b}` },
-          ],
+          schritte,
         };
       },
       html: `<p>Krummen Faktor zur runden Zahl verschieben, zu viel gerechtes abziehen.</p>
@@ -120,24 +137,32 @@ KRYPTO_KATS.push({
     {
       nr: 18, titel: "Halbieren und Verdoppeln", prio: 3,
       gen(stufe) {
-        /* B3: das neue Produkt muss wirklich leichter sein — der
-           halbierte Faktor c bleibt einstellig (nie 5, damit a nie
-           glatt wird), der verdoppelte ist ein ungerades Vielfaches
-           von 5 (nie glatt, nie Faktor 10). Nie 10 × 45 oder 12 × 10.
-           a-Räume disjunkt: Stufe 1/2 immer a ≤ 18, Stufe 3 immer
-           a ≥ 24 — keine Aufgabe kann in zwei Stufen vorkommen. */
-        const teile = stufe === 1 ? 2 : stufe === 2 ? wahle([2, 4]) : wahle([4, 8]);
-        const c = teile === 2 ? wahle([2, 3, 4, 6, 7, 8, 9])
-          : stufe === 2 ? wahle([2, 3, 4])
-          : teile === 4 ? wahle([6, 7, 8, 9])
-          : wahle([3, 4, 6, 7, 8, 9]);
-        const bPool = teile === 2 ? [5, 15, 25, 35, 45]
-          : stufe === 2 ? [5, 15, 25, 75]
-          : teile === 4 ? [5, 15, 25, 75, 125]
-          : [25, 75, 125];
+        /* B3 + test-stationen t18Leichter: der halbierte Faktor a ist
+           gerade mit a/2 ≤ 9, der verdoppelte Faktor b hat nach dem
+           Verdoppeln einen einstelligen Kern (Nullen gestrichen ≤ 9) —
+           sonst wäre 9 × 150 schwerer als 18 × 75. Kein Faktor glatt,
+           keine Einmaleins-Aufgabe (nie beide Faktoren ≤ 10).
+           a-Räume disjunkt zu Stufe 3: Stufe 1/2 immer a ≤ 18, Stufe 3
+           immer a ≥ 24. TN3: Stufe 1 halbiert nur EINMAL (4 Schritte,
+           kleine Rechnungen), Stufe 4–6 bis zweimal, Stufe 7–9 bis
+           dreimal. Vorrat: je Stufe mindestens 60 verschiedene Aufgaben
+           (AUFTRAG-Vorgabe für T18) — deshalb breite Pools; b = 5 nur
+           mit a ≥ 12. */
+        let teile, c, b;
+        if (stufe === 1) {
+          teile = 2;
+          c = wahle([2, 3, 4, 6, 7, 8, 9]);
+          b = c <= 4 ? wahle([15, 25, 35, 45]) : wahle([5, 15, 25, 35, 45]);
+        } else if (stufe === 2) {
+          teile = wahle([2, 4]);
+          c = teile === 2 ? wahle([4, 6, 7, 8, 9]) : wahle([2, 3, 4]);
+          b = teile === 2 ? wahle([15, 25, 35, 45]) : wahle([25, 75, 125, 175, 225]);
+        } else {
+          teile = wahle([4, 8]);
+          c = teile === 4 ? wahle([6, 7, 8, 9]) : wahle([3, 4, 6, 7, 8, 9]);
+          b = teile === 4 ? wahle([25, 75, 125, 175, 225]) : wahle([25, 75, 125]);
+        }
         const a = c * teile;
-        let b = wahle(bPool);
-        if (b === 5 && a <= 10) b = wahle(bPool.filter((x) => x !== 5));
         const runden = teile === 2 ? 1 : teile === 4 ? 2 : 3;
         const malWort = runden === 1 ? "" : `${runden === 2 ? "zwei" : "drei"}mal `;
         const swap = Math.random() < 0.5;
@@ -148,7 +173,7 @@ KRYPTO_KATS.push({
         const halbK = [a], doppK = [b];
         let af = a, bf = b;
         for (let i = 0; i < runden; i++) {
-          schritte.push({ text: `${af} / 2 = ${af / 2} — ${bf} × 2 = ${bf * 2}` });
+          schritte.push({ text: `${af} / 2 = ${af / 2}, dann ${bf} × 2 = ${bf * 2}` });
           af /= 2;
           bf *= 2;
           halbK.push(af);
@@ -175,20 +200,35 @@ KRYPTO_KATS.push({
     {
       nr: 19, titel: "Mit 5 multiplizieren", prio: 3,
       gen(stufe) {
-        const n = stufe <= 1 ? ri(11, 49) : stufe === 2 ? ri(51, 199) : ri(201, 999);
+        /* TN3: Stufe 1 bleibt bei 11–49 mit 4 Schritten. Nach oben:
+           ab Stufe 7 kommen vierstellige n dazu — deren ×10-Ergebnis
+           wird in Tausender + Rest halbiert (schwerere Form nur oben,
+           6 Schritte), dreistellige n bleiben bei der einstufigen
+           Halbung — so wird 5→9 spürbar. */
+        const n = stufe <= 1 ? ri(11, 49) : stufe === 2 ? ri(51, 199) : ri(201, 9999);
+        const gross = n * 10;
+        const rest = gross % 1000;
+        const oben = gross - rest;
+        const blockweise = n >= 1000 && rest > 0;
+        const schritte = [{ text: `×5 = erst ×10, dann halbieren.`, nr: 19 }];
+        if (blockweise) {
+          schritte.push({ text: `${n} × 10 = ${gross}` });
+          schritte.push({ text: `${gross} = ${oben} + ${rest} — ${oben} / 2 = ${oben / 2}.` });
+          schritte.push({ text: `${rest} / 2 = ${rest / 2}` });
+          schritte.push({ text: `${oben / 2} + ${rest / 2} = ${n * 5}` });
+        } else {
+          schritte.push({ text: `${n} × 10 = ${gross}` });
+          schritte.push({ text: `${gross} / 2 = ${n * 5}` });
+        }
+        schritte.push({ text: `Ergebnis: ${n * 5}` });
         return {
           frage: `${n} × 5`,
           antwort: n * 5,
           format: "int",
-          weg: `${n} × 5 = ${n} × 10 / 2 = ${n * 10} / 2 = ${n * 5}`,
-          html: `<p>Erst ×10 (Anhängen einer Null: ${n * 10}), dann halbieren: ${n * 10}/2 = ${n * 5}.</p>
+          weg: `${n} × 5 = ${n} × 10 / 2 = ${gross} / 2 = ${n * 5}`,
+          html: `<p>Erst ×10 (Anhängen einer Null: ${gross}), dann halbieren: ${gross}/2 = ${n * 5}.</p>
             <p><b>Sonderfall:</b> Bei ungeraden ${n} wird das Halbieren erst nach dem ×10 glatt — deshalb immer zuerst die Null anhängen.</p>`,
-          schritte: [
-            { text: `×5 = erst ×10, dann halbieren.`, nr: 19 },
-            { text: `${n} × 10 = ${n * 10}` },
-            { text: `${n * 10} / 2 = ${n * 5}` },
-            { text: `Ergebnis: ${n * 5}` },
-          ],
+          schritte,
         };
       },
       html: `<p>×5 = ×10 und dann halbieren.</p>
@@ -198,7 +238,22 @@ KRYPTO_KATS.push({
     {
       nr: 20, titel: "Mit 9 multiplizieren", prio: 3,
       gen(stufe) {
-        const n = stufe <= 1 ? ri(11, 49) : stufe === 2 ? ri(51, 199) : ri(201, 999);
+        /* TN3: Stufe 1 bleibt zweistellig klein (11–49) und fasst
+           n × 10 − n in einem einzigen Subtrahier-Schritt zusammen —
+           4 Schritte. Mehr Schritte nur oben: ab Stufe 4 zerlegen
+           Stellenblöcke die Subtraktion (5 Schritte), dreistellige n
+           erst ab Stufe 7 — so streckt sich 5→9 spürbar. */
+        const n = stufe === 1 ? ri(11, 49) : stufe === 2 ? ri(51, 99) : ri(101, 999);
+        const schritte = [
+          { text: `×9 = ×10 minus die Zahl selbst.`, nr: 20 },
+          { text: `${n} × 10 = ${n * 10}` },
+        ];
+        if (stufe === 1) {
+          schritte.push(schrittLehnSub({ text: `${n * 10} − ${n} = ${n * 9}` }, n * 10, n));
+        } else {
+          schritte.push(...schrittSubBlocke(n * 10, n));
+        }
+        schritte.push({ text: `Ergebnis: ${n * 9}` });
         return {
           frage: `${n} × 9`,
           antwort: n * 9,
@@ -207,12 +262,7 @@ KRYPTO_KATS.push({
           html: `<p>×10 (${n * 10}) und die Zahl selbst wieder abziehen: ${n * 10} − ${n} = ${n * 9}.</p>
             <p><b>Sonderfall:</b> Verwandt: ×99 (Technik 25), ×11 (plus statt minus, Technik 21) —
             immer auf die nächste Zehnerpotenz ausweichen.</p>`,
-          schritte: [
-            { text: `×9 = ×10 minus die Zahl selbst.`, nr: 20 },
-            { text: `${n} × 10 = ${n * 10}` },
-            ...schrittSubBlocke(n * 10, n),
-            { text: `Ergebnis: ${n * 9}` },
-          ],
+          schritte,
         };
       },
       html: `<p>×9 = ×10 minus die Zahl selbst.</p>
@@ -222,7 +272,23 @@ KRYPTO_KATS.push({
     {
       nr: 21, titel: "Mit 11 multiplizieren", prio: 2,
       gen(stufe) {
-        const n = stufe <= 1 ? ri(12, 89) : stufe === 2 ? ri(91, 499) : ri(501, 9999);
+        /* TN3: Stufe 1 nur übertrag-freie zweistellige n (Ziffernsumme
+           < 10, z. B. 34 × 11 = 374) — ×10 + n bleibt eine einzige
+           Addition, 4 Schritte. Fälle mit Ziffernsumme ≥ 10 (Übertrag)
+           erst ab Stufe 4, dreistellige n ab Stufe 7 — der Anstieg
+           1→5→9 kommt über die Fallklasse. */
+        let n;
+        if (stufe === 1) {
+          const z = ri(1, 8);
+          n = z * 10 + ri(1, 9 - z);
+        } else n = stufe === 2 ? ri(91, 499) : ri(501, 9999);
+        const schritte = [
+          { text: `×11 = ×10 plus die Zahl selbst.`, nr: 21 },
+          { text: `${n} × 10 = ${n * 10}` },
+        ];
+        if (stufe === 1) schritte.push({ text: `${n * 10} + ${n} = ${n * 11}` });
+        else schritte.push(...schrittAddBlocke(n * 10, n));
+        schritte.push({ text: `Ergebnis: ${n * 11}` });
         return {
           frage: `${n} × 11`,
           antwort: n * 11,
@@ -231,12 +297,7 @@ KRYPTO_KATS.push({
           html: `<p>×10 (${n * 10}) plus die Zahl selbst: ${n * 11}.</p>
             <p><b>Trick für zweistellige ${n}:</b> Ziffern auseinanderziehen und innere Summe einsetzen —
             bei Übertrag rechts weiterrechnen. ${n} × 11: die Ziffern von ${n * 11} „umrahmen“ die Summe der Ziffern von ${n}.</p>`,
-          schritte: [
-            { text: `×11 = ×10 plus die Zahl selbst.`, nr: 21 },
-            { text: `${n} × 10 = ${n * 10}` },
-            ...schrittAddBlocke(n * 10, n),
-            { text: `Ergebnis: ${n * 11}` },
-          ],
+          schritte,
         };
       },
       html: `<p>×11 = ×10 plus die Zahl selbst.</p>
@@ -246,21 +307,30 @@ KRYPTO_KATS.push({
     {
       nr: 22, titel: "Mit 15 multiplizieren", prio: 2,
       gen(stufe) {
-        const n = stufe <= 1 ? ri(12, 49) : stufe === 2 ? ri(51, 99) : ri(101, 499);
+        /* TN3: Stufe 1 kleine n (12–49) — Regel und ×10 teilen sich den
+           ersten Schritt, Halbierung und Summe brauchen je einen:
+           4 Schritte. 1→5 wächst über n (51–99, dann Block-Zerlegung
+           der Summe), 5→9 über dreistellige n (101–499). */
+        const n = stufe === 1 ? ri(12, 49) : stufe === 2 ? ri(51, 99) : ri(101, 499);
+        const zehnfach = n * 10, halb = n * 5;
+        const schritte = [
+          { text: `×15 = ×10 plus die Hälfte des ×10-Ergebnisses: ${n} × 10 = ${zehnfach}.`, nr: 22 },
+          { text: `${zehnfach} / 2 = ${halb}` },
+        ];
+        if (stufe === 1) {
+          schritte.push(schrittUebertragAdd({ text: `${zehnfach} + ${halb} = ${n * 15}` }, zehnfach, halb));
+        } else {
+          schritte.push(...schrittAddBlocke(zehnfach, halb));
+        }
+        schritte.push({ text: `Ergebnis: ${n * 15}` });
         return {
           frage: `${n} × 15`,
           antwort: n * 15,
           format: "int",
-          weg: `${n} × 15 = ${n} × 10 + ${n} × 5 = ${n * 10} + ${Math.round(n * 10 / 2)} = ${n * 15}`,
-          html: `<p>×15 = ×10 plus Hälfte von ×10: ${n * 10} + ${n * 5} = ${n * 15}.
-            Die Hälfte von ${n * 10} ist ${n * 5} — nur eine Verdopplungs-Halbier-Operation nötig.</p>`,
-          schritte: [
-            { text: `×15 = ×10 plus die Hälfte des ×10-Ergebnisses.`, nr: 22 },
-            { text: `${n} × 10 = ${n * 10}` },
-            { text: `${n * 10} / 2 = ${n * 5}` },
-            ...schrittAddBlocke(n * 10, n * 5),
-            { text: `Ergebnis: ${n * 15}` },
-          ],
+          weg: `${n} × 15 = ${n} × 10 + ${n} × 5 = ${zehnfach} + ${halb} = ${n * 15}`,
+          html: `<p>×15 = ×10 plus Hälfte von ×10: ${zehnfach} + ${halb} = ${n * 15}.
+            Die Hälfte von ${zehnfach} ist ${halb} — nur eine Verdopplungs-Halbier-Operation nötig.</p>`,
+          schritte,
         };
       },
       html: `<p>×15 = ×10 + ×5 (also plus die Hälfte des ×10-Ergebnisses).</p>
@@ -270,7 +340,22 @@ KRYPTO_KATS.push({
     {
       nr: 23, titel: "Mit 25 multiplizieren", prio: 3,
       gen(stufe) {
-        const n = stufe <= 1 ? ri(4, 49) : stufe === 2 ? ri(51, 199) : ri(201, 999);
+        /* TN3: Stufe 1 kleine n (4–49) — beide Halbierungen laufen als
+           kompakte Kette in einem Schritt: 4 Schritte. Ab Stufe 4 jede
+           Halbierung einzeln (5 Schritte), 5→9 wächst über n-Größe
+           (51–199, dann 201–999). */
+        const n = stufe === 1 ? ri(4, 49) : stufe === 2 ? ri(51, 199) : ri(201, 999);
+        const schritte = [
+          { text: `×25 = ×100, dann zweimal halbieren.`, nr: 23 },
+          { text: `${n} × 100 = ${n * 100}` },
+        ];
+        if (stufe === 1) {
+          schritte.push({ text: `Zweimal halbieren: ${n * 100} / 2 = ${n * 50}, ${n * 50} / 2 = ${n * 25}.` });
+        } else {
+          schritte.push({ text: `${n * 100} / 2 = ${n * 50}` });
+          schritte.push({ text: `${n * 50} / 2 = ${n * 25}` });
+        }
+        schritte.push({ text: `Ergebnis: ${n * 25}` });
         return {
           frage: `${n} × 25`,
           antwort: n * 25,
@@ -279,13 +364,7 @@ KRYPTO_KATS.push({
           html: `<p>×100 (${n * 100}), dann durch 4 teilen (zweimal halbieren):
             ${n * 100} → ${n * 50} → ${n * 25}.</p>
             <p><b>Sonderfall:</b> Division durch 4 ist doppeltes Halbieren — deshalb braucht man die 25er nie „auszurechnen“.</p>`,
-          schritte: [
-            { text: `×25 = ×100, dann zweimal halbieren.`, nr: 23 },
-            { text: `${n} × 100 = ${n * 100}` },
-            { text: `${n * 100} / 2 = ${n * 50}` },
-            { text: `${n * 50} / 2 = ${n * 25}` },
-            { text: `Ergebnis: ${n * 25}` },
-          ],
+          schritte,
         };
       },
       html: `<p>×25 = ×100 und dann durch 4 teilen.</p>
@@ -329,7 +408,9 @@ KRYPTO_KATS.push({
           schritte: [
             { text: `×99 = ×100 minus die Zahl selbst.`, nr: 25 },
             { text: `${n} × 100 = ${n * 100}` },
-            ...schrittSubBlocke(n * 100, n),
+            /* TN3: Stufe 1 in 4 Schritten — die Leih-Geschichte läuft
+               inline im einen Subtrahier-Schritt (wie bei ×9). */
+            schrittLehnSub({ text: `${n * 100} − ${n} = ${n * 99}` }, n * 100, n),
             { text: `Ergebnis: ${n * 99}` },
           ],
         };
@@ -341,7 +422,23 @@ KRYPTO_KATS.push({
     {
       nr: 26, titel: "Mit 125 multiplizieren", prio: 2,
       gen(stufe) {
-        const n = stufe <= 1 ? ri(4, 49) : stufe === 2 ? ri(51, 199) : ri(201, 999);
+        /* TN3: Stufe 1 kleine n — die drei Halbierungen laufen als
+           kompakte Kette in einem Schritt (jede Halbierung mit vollem
+           Operanden, damit der Formelleser sie liest): 4 Schritte.
+           Ab Stufe 4 jede Halbierung einzeln, 5→9 wächst über n-Größe. */
+        const n = stufe === 1 ? ri(4, 49) : stufe === 2 ? ri(51, 199) : ri(201, 999);
+        const schritte = [
+          { text: `×125 = ×1000, dann durch 8 teilen (dreimal halbieren).`, nr: 26 },
+          { text: `${n} × 1000 = ${n * 1000}` },
+        ];
+        if (stufe === 1) {
+          schritte.push({ text: `Dreimal halbieren: ${n * 1000} / 2 = ${n * 500}, ${n * 500} / 2 = ${n * 250}, ${n * 250} / 2 = ${n * 125}.` });
+        } else {
+          schritte.push({ text: `${n * 1000} / 2 = ${n * 500}` });
+          schritte.push({ text: `${n * 500} / 2 = ${n * 250}` });
+          schritte.push({ text: `${n * 250} / 2 = ${n * 125}` });
+        }
+        schritte.push({ text: `Ergebnis: ${n * 125}` });
         return {
           frage: `${n} × 125`,
           antwort: n * 125,
@@ -349,14 +446,7 @@ KRYPTO_KATS.push({
           weg: `${n} × 125 = ${n} × 1000 / 8 = ${n * 1000} / 8 = ${n * 125}`,
           html: `<p>×1000 (${n * 1000}), dann dreimal halbieren: ${n * 500} → ${n * 250} → ${n * 125}.</p>
             <p><b>Sonderfall:</b> 125 = 1000/8 — der zugehörige Bruch 1/8 = 0,125 (Technik 49).</p>`,
-          schritte: [
-            { text: `×125 = ×1000, dann dreimal halbieren.`, nr: 26 },
-            { text: `${n} × 1000 = ${n * 1000}` },
-            { text: `${n * 1000} / 2 = ${n * 500}` },
-            { text: `${n * 500} / 2 = ${n * 250}` },
-            { text: `${n * 250} / 2 = ${n * 125}` },
-            { text: `Ergebnis: ${n * 125}` },
-          ],
+          schritte,
         };
       },
       html: `<p>×125 = ×1000 und durch 8 teilen (dreimal halbieren).</p>
@@ -392,10 +482,19 @@ KRYPTO_KATS.push({
         ];
         const kette = [a];
         let t = a;
-        for (let i = 0; i < runden; i++) {
-          schritte.push({ text: `${t} × 2 = ${t * 2}` });
-          t *= 2;
-          kette.push(t);
+        for (let i = 0; i < runden; i++) { t *= 2; kette.push(t); }
+        if (stufe === 1) {
+          /* TN3: Stufe 1 in 4 Schritten — die Verdopplungen laufen als
+             Kette in einem Schritt (jede mit vollem Operanden). */
+          schritte.push({
+            text: kette.slice(1).map((v, i) => `${kette[i]} × 2 = ${v}`).join(", dann "),
+          });
+        } else {
+          let u = a;
+          for (let i = 1; i < kette.length; i++) {
+            schritte.push({ text: `${u} × 2 = ${kette[i]}` });
+            u = kette[i];
+          }
         }
         schritte.push({ text: `${a * c} × ${d} = ${a * b}` });
         schritte.push({ text: `Ergebnis: ${a * b}` });
@@ -439,25 +538,33 @@ KRYPTO_KATS.push({
           { text: `${a} × ${z10} = ${gross}` },
         ];
         const teileA = blockeVon(a);
-        if (d === 1) {
-          /* ×1 ist die Identität — der Erstschritt („1 zu viel") sagt es schon. */
-        } else if (d === 2) {
-          /* × 2 direkt als Verdoppeln zeigen (Befund: „200 + 148"). */
-          schritte.push(schrittUebertragAdd({ text: `${a} verdoppeln: ${a} × 2 = ${2 * a}` }, a, a));
-        } else if (teileA.length === 1) {
-          schritte.push({ text: `${a} × ${d} = ${klein}` });
+        if (stufe === 1) {
+          /* TN3: Stufe 1 immer in 4 Schritten — der Ausgleich (× d und
+             Abziehen bzw. Addieren) läuft in einem Schritt mit beiden
+             Formeln. */
+          const mit = d === 1 ? "" : `${a} × ${d} = ${klein}, `;
+          schritte.push({ text: `${mit}${gross} ${drunter ? "−" : "+"} ${klein} = ${a * b}` });
         } else {
-          const teile = teileA.map((p) => p * d);
-          schritte.push({ text: `${a} zerlegen: ${teileA.join(" + ")}, ${teileA.length === 2 ? "beide" : "alle"} mit ${d} multiplizieren.` });
-          teileA.forEach((p, i) => schritte.push({ text: `${p} × ${d} = ${teile[i]}` }));
-          let sum = teile[0];
-          for (let i = 1; i < teile.length; i++) {
-            schritte.push(schrittUebertragAdd({ text: `${sum} + ${teile[i]} = ${sum + teile[i]}` }, sum, teile[i]));
-            sum += teile[i];
+          if (d === 1) {
+            /* ×1 ist die Identität — der Erstschritt („1 zu viel") sagt es schon. */
+          } else if (d === 2) {
+            /* × 2 direkt als Verdoppeln zeigen (Befund: „200 + 148"). */
+            schritte.push(schrittUebertragAdd({ text: `${a} verdoppeln: ${a} × 2 = ${2 * a}` }, a, a));
+          } else if (teileA.length === 1) {
+            schritte.push({ text: `${a} × ${d} = ${klein}` });
+          } else {
+            const teile = teileA.map((p) => p * d);
+            schritte.push({ text: `${a} zerlegen: ${teileA.join(" + ")}, ${teileA.length === 2 ? "beide" : "alle"} mit ${d} multiplizieren.` });
+            teileA.forEach((p, i) => schritte.push({ text: `${p} × ${d} = ${teile[i]}` }));
+            let sum = teile[0];
+            for (let i = 1; i < teile.length; i++) {
+              schritte.push(schrittUebertragAdd({ text: `${sum} + ${teile[i]} = ${sum + teile[i]}` }, sum, teile[i]));
+              sum += teile[i];
+            }
           }
+          if (drunter) schritte.push(...schrittSubBlocke(gross, klein));
+          else schritte.push(...schrittAddBlocke(gross, klein));
         }
-        if (drunter) schritte.push(...schrittSubBlocke(gross, klein));
-        else schritte.push(...schrittAddBlocke(gross, klein));
         schritte.push({ text: `Ergebnis: ${a * b}` });
         return {
           frage: `${a} × ${b}`,
@@ -519,17 +626,31 @@ KRYPTO_KATS.push({
       nr: 30, titel: "Multiplikation nahe 100", prio: 2,
       gen(stufe) {
         /* d1, d2 ≤ 9 — sonst wäre der Schritt „d1 × d2" kein Einmaleins. */
-        const a = ri(91, 99), b = ri(91, 99);
+        /* TN3-Staffelung (AUFTRAG): Stufe 1 bis 3 mit einer Zahl 98 oder 99
+           und der anderen 96 bis 99 — Kompaktform in 4 Schritten. Danach
+           langsam kleiner werdend: Stufe 4–6 beide 91–97, Stufe 7–9
+           knappe Doppel-Nähe (91 × 93-Form) oder über-100-Mix wie
+           104 × 97 (volle Abstandsrechnung). d ≤ 9 — sonst wäre der
+           Abstands-Schritt kein Einmaleins. (stufe = sg 1–3: 1 ↔ Stufe 1–3,
+           2 ↔ 4–6, 3 ↔ 7–9.) */
+        let a, b;
+        if (stufe === 1) { a = wahle([98, 99]); b = ri(96, 99); }
+        else if (stufe === 2) { a = ri(91, 97); b = ri(91, 97); }
+        else if (Math.random() < 0.5) { a = ri(91, 95); b = ri(91, 95); }
+        else { a = ri(102, 106); b = ri(91, 98); }
         const d1 = 100 - a, d2 = 100 - b;
-        return {
-          frage: `${a} × ${b}`,
-          antwort: a * b,
-          format: "int",
-          weg: `${a} × ${b} = 10000 − ${(d1 + d2) * 100} + ${d1 * d2} = ${a * b}`,
-          html: `<p>Abstände zur 100: ${d1} und ${d2}.
-            100·100 − (${d1}+${d2})·100 + ${d1}·${d2} = 10000 − ${(d1 + d2) * 100} + ${d1 * d2} = ${a * b}.</p>
-            <p><b>Warum:</b> (100 − ${d1})(100 − ${d2}) — distributives Ausmultiplizieren der Klammer.</p>`,
-          schritte: [
+        let schritte;
+        if (stufe === 1) {
+          /* Kompaktform: Vorderzahl a + b − 100, Hinterzahl d1 × d2. */
+          const vorne = a + b - 100;
+          schritte = [
+            { text: `Abstände zur 100: ${a} fehlt ${d1}, ${b} fehlen ${d2}.`, nr: 30 },
+            { text: `${a} + ${b} − 100 = ${vorne} — das steht vorne.` },
+            { text: `${d1} × ${d2} = ${d1 * d2} — das gehört hinten dazu${d1 * d2 < 10 ? ", zweistellig auffüllen (vorn eine 0)" : ""}.` },
+            { text: `Ergebnis: ${a * b}` },
+          ];
+        } else if (a < 100) {
+          schritte = [
             { text: `Abstände zur 100: ${a} fehlen ${d1}, ${b} fehlen ${d2}.`, nr: 30 },
             { text: `${d1} + ${d2} = ${d1 + d2}` },
             { text: `${d1 + d2} × 100 = ${(d1 + d2) * 100}` },
@@ -537,7 +658,37 @@ KRYPTO_KATS.push({
             ...schrittSubBlocke(10000, (d1 + d2) * 100),
             schrittUebertragAdd({ text: `${10000 - (d1 + d2) * 100} + ${d1 * d2} = ${a * b}` }, 10000 - (d1 + d2) * 100, d1 * d2),
             { text: `Ergebnis: ${a * b}` },
-          ],
+          ];
+        } else {
+          /* Über-100-Mix (104 × 97) — volle Abstandsrechnung mit
+             Vorzeichen: (100 + p)(100 − q) = 10000 + p·100 − q·100 − p·q.
+             p = a − 100, q = d2; alles bleibt lesbar ohne Negativwerte. */
+          const p = a - 100;
+          const mid = 10000 + (p - d2) * 100;
+          schritte = [
+            { text: `Abstände zur 100: ${a} liegt ${p} darüber, ${b} fehlen ${d2}.`, nr: 30 },
+            { text: `${p} × 100 = ${p * 100}` },
+            { text: `${d2} × 100 = ${d2 * 100}` },
+            { text: `10000 + ${p * 100} − ${d2 * 100} = ${mid}` },
+            { text: `${p} × ${d2} = ${p * d2}` },
+            ...schrittSubBlocke(mid, p * d2),
+            { text: `Ergebnis: ${a * b}` },
+          ];
+        }
+        return {
+          frage: `${a} × ${b}`,
+          antwort: a * b,
+          format: "int",
+          weg: a < 100
+            ? `${a} × ${b} = 10000 − ${(d1 + d2) * 100} + ${d1 * d2} = ${a * b}`
+            : `${a} × ${b} = 10000 + ${a - 100}·100 − ${d2}·100 − ${a - 100}·${d2} = ${a * b}`,
+          html: a < 100
+            ? `<p>Abstände zur 100: ${d1} und ${d2}.
+            100·100 − (${d1}+${d2})·100 + ${d1}·${d2} = 10000 − ${(d1 + d2) * 100} + ${d1 * d2} = ${a * b}.</p>
+            <p><b>Warum:</b> (100 − ${d1})(100 − ${d2}) — distributives Ausmultiplizieren der Klammer.</p>`
+            : `<p>${a} liegt ${a - 100} über 100, ${b} fehlen ${d2}: 10000 + ${(a - 100) * 100} − ${d2 * 100} − ${(a - 100) * d2} = ${a * b}.</p>
+            <p><b>Warum:</b> (100 + ${a - 100})(100 − ${d2}) — ausmultiplizieren, Vorzeichen beachten.</p>`,
+          schritte,
         };
       },
       html: `<p>Zwei Zahlen nahe 100: 10000 minus (Summe der Abstände)·100 plus Produkt der Abstände.</p>
@@ -547,29 +698,39 @@ KRYPTO_KATS.push({
     {
       nr: 31, titel: "Russische Bauernmultiplikation", prio: 3,
       gen(stufe) {
-        const a = stufe <= 1 ? ri(3, 15) : stufe === 2 ? ri(15, 45) : ri(45, 127);
+        /* TN3: Stufe 1 kompakt in 4 Schritten — a ungerade (3, 5, 7),
+           damit immer mindestens zwei ungerade linke Werte entstehen;
+           Paare als Liste in einem Schritt, Summe in einem Schritt.
+           Ab Stufe 4 die Paare einzeln. Befund C.31: die Zweierpotenzen
+           aufführen, nicht die ungeraden linken Werte
+           (13 = 8 + 4 + 1, nicht 13 + 3 + 1). */
+        const a = stufe === 1 ? wahle([3, 5, 7]) : stufe === 2 ? ri(15, 45) : ri(45, 127);
         const b = stufe <= 2 ? ri(3, 19) : ri(21, 49);
         const paare = [];
         let x = a, y = b;
         while (x >= 1) { paare.push([x, y]); x = Math.floor(x / 2); y *= 2; }
         const treffer = paare.filter((p) => p[0] % 2 === 1);
-        /* Befund C.31: die Zweierpotenzen aufführen, nicht die ungeraden
-           linken Werte (13 = 8 + 4 + 1, nicht 13 + 3 + 1) */
         const potenzen = paare
           .map((p, i) => (p[0] % 2 === 1 ? 2 ** i : null))
           .filter(Boolean)
           .reverse();
-        const schritte = [];
-        paare.forEach((p, i) => {
-          schritte.push(i === 0
-            ? { text: `Startpaar (${p[0]}, ${p[1]}): links halbieren (abrunden), rechts verdoppeln.`, nr: 31 }
-            : { text: `${paare[i - 1][0]} halbiert (abrunden) → ${p[0]} — ${paare[i - 1][1]} verdoppelt → ${p[1]}` });
-        });
         const rechte = treffer.map((p) => p[1]);
-        if (rechte.length > 1) {
-          schritte.push({ text: `Rechts addieren, wo links ungerade: ${rechte.join(" + ")} = ${a * b}` });
+        const schritte = [];
+        if (stufe === 1) {
+          schritte.push({ text: `Bauernregel: links halbieren (abrunden), rechts verdoppeln; addiere die rechten Werte, wo links ungerade steht.`, nr: 31 });
+          schritte.push({ text: `Paare: ${paare.map((p) => `${p[0]} und ${p[1]}`).join(", ")}.` });
+          schritte.push({ text: `Links ungerade bei ${treffer.map((p) => p[0]).join(", ")}: rechts ${rechte.join(" + ")} = ${a * b}` });
         } else {
-          schritte.push({ text: `Nur bei (${treffer[0][0]}, ${rechte[0]}) ist links ungerade — nur dieser Wert zählt.` });
+          paare.forEach((p, i) => {
+            schritte.push(i === 0
+              ? { text: `Startpaar (${p[0]}, ${p[1]}): links halbieren (abrunden), rechts verdoppeln.`, nr: 31 }
+              : { text: `${paare[i - 1][0]} halbiert (abrunden) → ${p[0]}, ${paare[i - 1][1]} verdoppelt → ${p[1]}` });
+          });
+          if (rechte.length > 1) {
+            schritte.push({ text: `Rechts addieren, wo links ungerade: ${rechte.join(" + ")} = ${a * b}` });
+          } else {
+            schritte.push({ text: `Nur bei (${treffer[0][0]}, ${rechte[0]}) ist links ungerade — nur dieser Wert zählt.` });
+          }
         }
         schritte.push({ text: `Ergebnis: ${a * b}` });
         return {

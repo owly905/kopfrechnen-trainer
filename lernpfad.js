@@ -150,6 +150,9 @@ KRYPTO_KATS.forEach((kat) => {
     if (!t.gen) return;
     LP_TECHNIKEN[t.nr] = {
       nr: t.nr, titel: t.titel, prio: t.prio, gen: t.gen, html: t.html,
+      /* TN3: einstieg() mitkopieren — ziehe() zieht auf Stufe 1 daraus,
+         wenn die Technik einen eigenen Einstiegs-Generator hat. */
+      einstieg: t.einstieg,
       kat: kat.id, key: `${kat.id}:${t.nr}`,
     };
   });

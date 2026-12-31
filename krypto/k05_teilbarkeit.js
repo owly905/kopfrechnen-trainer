@@ -107,15 +107,65 @@ KRYPTO_KATS.push({
   techniken: [
     {
       nr: 75, titel: "Teilbarkeit durch 2", prio: 3,
-      gen(stufe) {
-        return teilbarAufgabe(2, stufe, (n, ja) =>
-          `Endziffer ${n % 10} ist ${ja ? "gerade" : "ungerade"} → ${ja ? "teilbar" : "nicht teilbar"}`,
-          (n, ja) => [
-            { text: `Endziffer von ${n} ansehen: ${n % 10}.`, nr: 75 },
-            ja
-              ? { text: `Ja — Endziffer ${n % 10} ist gerade, also durch 2 teilbar.` }
-              : { text: `Nein — Endziffer ${n % 10} ist ungerade, also nicht durch 2 teilbar.` },
-          ]);
+      /* T4.5/TN3: immer ≤ 4 Ziffern — der Anstieg kommt über Fallklassen:
+         Stufe 1 kleine klare Fälle, später knappe Fälle, bei denen eine
+         andere Teilbarkeits-Regel lockt (Endziffer 5, Quersumme durch 3)
+         und trotzdem nur die Endziffer entscheidet. */
+      gen(sg) {
+        const ja = Math.random() < 0.5;
+        const st = sg === 1 ? ri(2, 3) : sg === 2 ? ri(3, 4) : 4;
+        const min = 10 ** (st - 1);
+        let n = ri(min, min * 10 - 1);
+        if (ja) {
+          n -= n % 2;                        /* Endziffer gerade */
+          if (sg >= 2) {
+            /* Andere Regel lockt: Quersumme durch 3 auf gerader Zahl. */
+            let t = 0, ok = false;
+            do { n = 2 * ri(Math.ceil(min / 2), (min * 10 - 2) / 2); ok = quersumme(n) % 3 === 0; }
+            while (!ok && ++t < 99);
+          }
+        } else {
+          if (n % 2 === 0) n += 1;           /* Endziffer ungerade */
+          if (sg >= 2) {
+            /* Eine andere Regel sagt „fast ja“ — die Endziffer widerspricht. */
+            if (Math.random() < 0.5) {
+              n = 10 * ri(min / 10, min - 1) + 5;
+            } else {
+              let t = 0, ok = false;
+              do { n = 2 * ri(Math.ceil(min / 2), (min * 10 - 2) / 2) + 1; ok = quersumme(n) % 3 === 0; }
+              while (!ok && ++t < 99);
+            }
+          }
+        }
+        const endz = n % 10;
+        const mehr = sg === 1 ? ri(0, 1) : [0, 1, 1, 1, 2][ri(0, 4)];  /* Zusatz-Schritte: Ränder dünn */
+        const schritte = [{ text: `Endziffer von ${n} ansehen: ${endz}.`, nr: 75 }];
+        if (sg === 1) {
+          if (mehr === 1) {
+            schritte.push({ text: "Gerade Endziffern sind 0, 2, 4, 6, 8 — alle anderen nicht." });
+          }
+        } else {
+          if (mehr >= 1) {
+            schritte.push({ text: "Die anderen Ziffern zählen nicht — die Endziffer entscheidet allein." });
+          }
+          if (mehr === 2) {
+            schritte.push({ text: endz === 5
+              ? "Erster Blick trügt: 5 klingt nach durch 5, ist aber ungerade."
+              : `Erster Blick trügt: Quersumme ${quersumme(n)} wäre durch 3 — hier egal.` });
+          }
+        }
+        schritte.push(ja
+          ? { text: `Ja — Endziffer ${endz} ist gerade, also durch 2 teilbar.` }
+          : { text: `Nein — Endziffer ${endz} ist ungerade, also nicht durch 2 teilbar.` });
+        return {
+          frage: `Ist ${n} durch 2 teilbar?`,
+          antwort: ja,
+          format: "bool",
+          weg: `Endziffer ${endz} ist ${ja ? "gerade" : "ungerade"} → ${ja ? "teilbar" : "nicht teilbar"}`,
+          html: `<p>Nur die Endziffer ansehen: ${ja ? "gerade ⇒ teilbar" : "ungerade ⇒ nicht teilbar"}.</p>
+            <p>Regel, Beispiel und Sonderfälle stehen im Lexikon unter dieser Technik.</p>`,
+          schritte,
+        };
       },
       html: `<p>Gerade Endziffer (0, 2, 4, 6, 8) ⇒ durch 2 teilbar.</p>
         <p><b>Beispiel:</b> 346 → ja; 347 → nein.</p>
@@ -123,20 +173,57 @@ KRYPTO_KATS.push({
     },
     {
       nr: 76, titel: "Teilbarkeit durch 3 (Quersumme)", prio: 3,
-      gen(stufe) {
-        return teilbarAufgabe(3, stufe, (n, ja) => {
-          const q = quersumme(n);
-          return `Quersumme von ${n} ist ${q} → ${q % 3 === 0 ? "durch 3 teilbar" : `nicht durch 3 (Rest ${q % 3})`}`;
-        }, (n, ja) => {
-          const z = String(n).split("").map(Number);
-          const q = quersumme(n);
-          return [
-            { text: `Quersumme bilden: ${z.join(" + ")} = ${q}.`, nr: 76 },
-            ja
-              ? { text: `Ja — Quersumme ${q} ist durch 3 teilbar (${q} / 3 = ${q / 3}), also auch ${n}.` }
-              : { text: `Nein — Quersumme ${q} lässt bei 3 den Rest ${q % 3}, also nicht teilbar.` },
-          ];
-        });
+      /* T4.5/TN3: immer ≤ 4 Ziffern; knappe Fälle statt mehr Stellen —
+         Quersumme knapp am Vielfachen, auf den oberen Stufen der
+         Regelkonflikt „gerade/ungerade sagt hier nichts“ (873 ist
+         ungerade und trotzdem durch 3). */
+      gen(sg) {
+        const ja = Math.random() < 0.5;
+        const st = sg === 1 ? ri(2, 3) : sg === 2 ? ri(3, 4) : 4;
+        const min = 10 ** (st - 1);
+        let n;
+        if (ja) {
+          /* sg 2/3 auch mal ungerade Vielfache — der Gerade/Ungerade-Blick täuscht */
+          n = st === 4
+            ? 3 * (2 * ri(168, 1666) + 1)
+            : 3 * ri(Math.ceil((min + 2) / 3), Math.floor((min * 10 - 1) / 3));
+        } else {
+          let t = 0, ok = false;
+          do {
+            n = ri(min, min * 10 - 1);
+            ok = quersumme(n) % 3 !== 0 && (sg === 1 || quersumme(n) >= 12);
+          } while (!ok && ++t < 99);
+        }
+        const z = String(n).split("").map(Number);
+        const q = quersumme(n), rest = q % 3;
+        const mehr = sg === 1 ? ri(0, 1) : [0, 1, 1, 1, 2][ri(0, 4)];  /* Zusatz-Schritte: Ränder dünn */
+        const schritte = [{ text: `Quersumme bilden: ${z.join(" + ")} = ${q}.`, nr: 76 }];
+        if (sg === 1) {
+          if (mehr === 1) {
+            schritte.push({ text: "Für durch 3 zählt die Quersumme, nicht die Endziffer." });
+          }
+        } else {
+          if (mehr >= 1) {
+            schritte.push(rest === 0
+              ? { text: `${q} ist durch 3 teilbar (${q} / 3 = ${q / 3}).` }
+              : { text: `${q} lässt bei 3 den Rest ${rest} (3 × ${Math.floor(q / 3)} = ${q - rest}).` });
+          }
+          if (mehr === 2) {
+            schritte.push({ text: `Erster Blick: ${n} ist ${n % 2 === 0 ? "gerade" : "ungerade"} — bei durch 3 egal.` });
+          }
+        }
+        schritte.push(ja
+          ? { text: `Ja — Quersumme ${q} ist durch 3 teilbar, also auch ${n}.` }
+          : { text: `Nein — Quersumme ${q} lässt bei 3 den Rest ${rest}, also nicht teilbar.` });
+        return {
+          frage: `Ist ${n} durch 3 teilbar?`,
+          antwort: ja,
+          format: "bool",
+          weg: `Quersumme von ${n} ist ${q} → ${rest === 0 ? "durch 3 teilbar" : `nicht durch 3 (Rest ${rest})`}`,
+          html: `<p>Quersumme prüfen: ${q} → ${rest === 0 ? "durch 3 teilbar" : `Rest ${rest}`}. Gerade/ungerade sagt hier nichts.</p>
+            <p>Regel, Beispiel und Sonderfälle stehen im Lexikon unter dieser Technik.</p>`,
+          schritte,
+        };
       },
       html: `<p>Quersumme durch 3 teilbar ⇒ Zahl durch 3 teilbar.</p>
         <p><b>Beispiel:</b> 3465 → 3+4+6+5 = 18 → teilbar.</p>
@@ -144,19 +231,55 @@ KRYPTO_KATS.push({
     },
     {
       nr: 77, titel: "Teilbarkeit durch 4 (letzte zwei Ziffern)", prio: 3,
-      gen(stufe) {
-        return teilbarAufgabe(4, stufe, (n, ja) => {
-          const z = n % 100;
-          return `Letzte zwei Ziffern: ${String(z).padStart(2, "0")} → ${z % 4 === 0 ? "durch 4 teilbar" : `nicht durch 4 (Rest ${z % 4})`}`;
-        }, (n, ja) => {
-          const z = n % 100;
-          return [
-            { text: `Letzte zwei Ziffern von ${n}: ${String(z).padStart(2, "0")}.`, nr: 77 },
-            ja
-              ? { text: `Ja — ${z} ist durch 4 teilbar (${z} / 4 = ${z / 4}), 100 auch, also ${n}.` }
-              : { text: `Nein — ${z} lässt bei 4 den Rest ${z % 4}, also nicht teilbar.` },
-          ];
-        });
+      /* T4.5/TN3: immer ≤ 4 Ziffern; Anstieg über knappe Fälle und den
+         Regelkonflikt „durch 2 ja, durch 4 nein“ (714: 14 ist gerade,
+         lässt aber Rest) — nicht über mehr Stellen. */
+      gen(sg) {
+        const ja = Math.random() < 0.5;
+        const st = sg === 1 ? ri(2, 3) : sg === 2 ? ri(3, 4) : 4;
+        const kopf = st === 2 ? 0
+          : sg === 1 ? (Math.random() < 0.5 ? 0 : 100 * ri(1, 9))
+          : 10 ** (st - 1) * ri(1, 9);
+        /* letzte zwei Ziffern: ja Vielfaches von 4, nein gerade ohne 4 (knapp) */
+        const b = ja
+          ? 4 * ri(sg === 3 ? 1 : 3, 24)
+          : sg === 1 ? 2 * ri(6, 48) + 1
+          : 4 * ri(sg === 2 ? 3 : 0, 24) + 2;
+        const n = kopf + b;
+        const gerade = n % 2 === 0;
+        const schritte = [
+          { text: `Letzte zwei Ziffern von ${n} ansehen: ${String(b).padStart(2, "0")}.`, nr: 77 },
+        ];
+        const mehr = sg === 1 ? ri(0, 1) : [0, 1, 1, 1, 2][ri(0, 4)];  /* Zusatz-Schritte: Ränder dünn */
+        if (sg >= 2) {
+          schritte.push({ text: `Erster Blick: ${n} ist ${gerade ? "gerade" : "ungerade"} — ${gerade ? "hilft nicht, durch 4 fragt die letzten zwei Ziffern" : "ungerade ⇒ nicht durch 4"}.` });
+        }
+        if (sg === 1 && mehr === 1) {
+          schritte.push({ text: "Der Kopf ist immer durch 4 (100, 1000 …) — die letzten zwei Ziffern zählen." });
+        }
+        if (sg >= 2 && mehr >= 1) {
+          schritte.push({ text: "Der Kopf ist durch 4 (100 ist durch 4) — nur die letzten zwei Ziffern zählen." });
+        }
+        if (sg >= 2 && mehr === 2) {
+          schritte.push({ text: `Merke — nur ${b} entscheidet: ${b} ist ${b % 4 === 0 ? "" : "nicht "}durch 4, also ${n} ${b % 4 === 0 ? "auch" : "nicht"}.` });
+        }
+        if (ja) {
+          schritte.push({ text: `${b} ist durch 4 teilbar (${b} / 4 = ${b / 4}).` });
+          schritte.push({ text: `Ja — ${b} ist durch 4, ${kopf ? "100 auch, also " + n : "also " + n}.` });
+        } else {
+          const r = b % 4;
+          schritte.push({ text: `${b} lässt bei 4 den Rest ${r} (4 × ${(b - r) / 4} = ${b - r}).` });
+          schritte.push({ text: `Nein — ${b} lässt Rest ${r} stehen, also ${n} nicht durch 4 teilbar.` });
+        }
+        return {
+          frage: `Ist ${n} durch 4 teilbar?`,
+          antwort: ja,
+          format: "bool",
+          weg: `Letzte zwei Ziffern: ${String(b).padStart(2, "0")} → ${b % 4 === 0 ? "durch 4 teilbar" : `nicht durch 4 (Rest ${b % 4})`}`,
+          html: `<p>Letzte zwei Ziffern: ${String(b).padStart(2, "0")} → ${b % 4 === 0 ? "durch 4 teilbar" : `Rest ${b % 4}`}. Gerade allein reicht nicht.</p>
+            <p>Regel, Beispiel und Sonderfälle stehen im Lexikon unter dieser Technik.</p>`,
+          schritte,
+        };
       },
       html: `<p>Nur die letzten zwei Ziffern prüfen: 100 ist durch 4 teilbar.</p>
         <p><b>Beispiel:</b> 1312 → 12 → teilbar.</p>
@@ -164,15 +287,61 @@ KRYPTO_KATS.push({
     },
     {
       nr: 78, titel: "Teilbarkeit durch 5", prio: 3,
-      gen(stufe) {
-        return teilbarAufgabe(5, stufe, (n, ja) =>
-          `Endziffer ${n % 10}: ${ja ? "0 oder 5 → teilbar" : "weder 0 noch 5 → nicht teilbar"}`,
-          (n, ja) => [
-            { text: `Endziffer von ${n} ansehen: ${n % 10}.`, nr: 78 },
-            ja
-              ? { text: `Ja — Endziffer ${n % 10} passt zur Regel (0 oder 5), also durch 5 teilbar.` }
-              : { text: `Nein — Endziffer ${n % 10} ist weder 0 noch 5, also nicht durch 5 teilbar.` },
-          ]);
+      /* T4.5/TN3: immer ≤ 4 Ziffern; knappe Endziffern (4/6, dann 1/9 —
+         direkt an 0 und 5 dran) und auf Stufe 7+ der Konflikt „durch 3
+         ja, durch 5 nein“ bzw. „durch 2 nein, durch 5 ja“ statt mehr
+         Stellen. */
+      gen(sg) {
+        const ja = Math.random() < 0.5;
+        const st = sg === 1 ? ri(2, 3) : sg === 2 ? ri(3, 4) : 4;
+        let n = 10 * ri(10 ** (st - 2), 10 ** (st - 1) - 1), aside = "";
+        if (ja) {
+          n += [0, 5][ri(0, 1)];
+          if (sg >= 2) {
+            aside = n % 10 === 5
+              ? "5 macht die Zahl ungerade (durch 2 nein) — für durch 5 genau richtig"
+              : "0 passt auch zu durch 2 und durch 10";
+          }
+        } else {
+          n += sg === 1 ? [2, 3, 7, 8][ri(0, 3)] : sg === 2 ? [4, 6][ri(0, 1)] : [1, 9][ri(0, 1)];
+          if (sg >= 2) {
+            if (sg === 3) {
+              /* Andere Regel lockt: Quersumme durch 3, gefragt ist durch 5. */
+              let t = 0, ok = false;
+              do { n = 10 * ri(10 ** (st - 2), 10 ** (st - 1) - 1) + [1, 9][ri(0, 1)]; ok = quersumme(n) % 3 === 0; }
+              while (!ok && ++t < 40);
+              if (ok) aside = `Quersumme ${quersumme(n)} wäre durch 3 — gefragt ist durch 5`;
+            }
+            if (!aside) aside = `knapp an ${sg === 2 ? 5 : 0} dran: ${n % 10} zählt trotzdem nicht`;
+          }
+        }
+        const e = n % 10;
+        const mehr = sg === 1 ? ri(0, 1) : [0, 1, 1, 1, 2][ri(0, 4)];  /* Zusatz-Schritte: Ränder dünn */
+        const schritte = [{ text: `Endziffer von ${n} ansehen: ${e}.`, nr: 78 }];
+        if (sg === 1) {
+          if (mehr === 1) {
+            schritte.push({ text: "Nur 0 und 5 sind erlaubte Endziffern — alle anderen nicht." });
+          }
+        } else {
+          if (mehr >= 1) {
+            schritte.push({ text: "Knapp dran zählt nicht — nur genau 0 oder genau 5." });
+          }
+          if (mehr === 2) {
+            schritte.push({ text: `Erster Blick: ${aside}.` });
+          }
+        }
+        schritte.push(ja
+          ? { text: `Ja — Endziffer ${e} passt zur Regel (0 oder 5), also durch 5 teilbar.` }
+          : { text: `Nein — Endziffer ${e} ist weder 0 noch 5, also nicht durch 5 teilbar.` });
+        return {
+          frage: `Ist ${n} durch 5 teilbar?`,
+          antwort: ja,
+          format: "bool",
+          weg: `Endziffer ${e}: ${ja ? "0 oder 5 → teilbar" : "weder 0 noch 5 → nicht teilbar"}`,
+          html: `<p>Endziffer ${e} — ${ja ? "0 oder 5 ⇒ teilbar" : "weder 0 noch 5 ⇒ nicht teilbar"}.</p>
+            <p>Regel, Beispiel und Sonderfälle stehen im Lexikon unter dieser Technik.</p>`,
+          schritte,
+        };
       },
       html: `<p>Endziffer 0 oder 5 ⇒ durch 5 teilbar.</p>
         <p><b>Beispiel:</b> 375 → ja.</p>
@@ -247,13 +416,12 @@ KRYPTO_KATS.push({
           if (ja && z === 0) {
             schritte.push({ text: `Ja — die letzten drei Ziffern sind 000, also ohne Rest durch 8 teilbar, und 1000 sowieso: ${n} ist teilbar.` });
           } else if (ja) {
-            schritte.push(
-              { text: `${z} / 2 = ${z / 2}` },
-              { text: `${z / 2} / 2 = ${z / 4}` },
-              { text: `${z / 4} / 2 = ${z / 8}` },
-              { text: n < 1000
-                ? `Ja — ${z} lässt sich dreimal glatt halbieren (bis ${z / 8}), also ist ${n} durch 8 teilbar.`
-                : `Ja — ${z} lässt sich dreimal glatt halbieren (bis ${z / 8}), und 1000 ist durch 8 teilbar — also ist ${n} durch 8 teilbar.` },
+            /* TN3: Stufe 1 kompakt — die dreifache Halbierung läuft als
+               Kette in einem Schritt (jeweils mit vollem Operanden). */
+            schritte.push({ text: `${z} / 2 = ${z / 2}, ${z / 2} / 2 = ${z / 4}, ${z / 4} / 2 = ${z / 8}.` });
+            schritte.push({ text: n < 1000
+              ? `Ja — ${z} lässt sich dreimal glatt halbieren (bis ${z / 8}), also ist ${n} durch 8 teilbar.`
+              : `Ja — ${z} lässt sich dreimal glatt halbieren (bis ${z / 8}), und 1000 ist durch 8 teilbar — also ist ${n} durch 8 teilbar.` },
             );
           } else if (z % 2 !== 0) {
             schritte.push({ text: `Nein — ${z} ist ungerade, nicht einmal halbierbar, also ist ${n} nicht durch 8 teilbar.` });
@@ -618,7 +786,7 @@ KRYPTO_KATS.push({
             kette.push({ x, y, q, r });
             x = y; y = r;
           }
-        } while (kette.length > 5 || a === b || kette.some((d) => d.q > 12));
+        } while (kette.length > (stufe <= 1 ? 2 : 5) || a === b || kette.some((d) => d.q > 12));
         const g = kette.length > 1 ? kette[kette.length - 2].r : b;
         /* Letzter Euklid-Zug: Rest 0 — als glatte Division schreiben
            statt „x − x = 0" (liest sich doppelt). */
@@ -663,20 +831,13 @@ KRYPTO_KATS.push({
             kette.push({ x, y, q, r });
             x = y; y = r;
           }
-        } while (u * g * v > 2000 || kette.length > 3 || kette.some((d) => d.q > 12));
+        } while (u * g * v > 2000 || kette.length > (stufe <= 1 ? 2 : 3) || kette.some((d) => d.q > 12));
         const l = u * b;
         /* Letzter Euklid-Zug glatt (wie Technik 91); Einstiegszeile fürs
            Verständnis, welche beiden Zahlen gerechnet werden. */
         const teil = kette.map((d, i) => i === kette.length - 1
           ? `${d.x} : ${d.y} = ${d.q} — geht glatt auf`
           : `${d.y} × ${d.q} = ${d.y * d.q}, ${d.x} − ${d.y * d.q} = ${d.r}, Rest ${d.r}`);
-        const schritte = [{ text: `Größere Zahl zuerst: ${Math.max(a, b)} und ${Math.min(a, b)}.`, nr: 92 }];
-        teil.forEach((t) => schritte.push({ text: `${t}.` }));
-        /* „a : g = u" nur anhängen, wenn der letzte Euklid-Zug nicht
-           schon genau diese Division war (sonst steht sie doppelt). */
-        if (a !== kette[kette.length - 1].x) {
-          schritte.push({ text: `${a} : ${g} = ${u}.` });
-        }
         const rund = Math.round(b / 10) * 10;
         let prod;
         if (b < 10 || rund === b) {
@@ -686,10 +847,26 @@ KRYPTO_KATS.push({
           prod = `${u} × ${b} aufteilen: ${u} × ${rund} = ${u * rund}, ${u} × ${ad} = ${u * ad}, ` +
             `${u * rund} ${s} ${u * ad} = ${l}`;
         }
-        schritte.push({ text: `${prod}.` });
-        schritte.push({ text: `Also ist ${l} das kgV von ${a} und ${b}.` });
+        const schritte = [{ text: `Größere Zahl zuerst: ${Math.max(a, b)} und ${Math.min(a, b)}.`, nr: 92 }];
+        teil.forEach((t) => schritte.push({ text: `${t}.` }));
+        if (stufe <= 1) {
+          /* TN3: Stufe 1 in höchstens 4 Schritten — die Euklid-Kette ist
+             beim Ziehen schon auf 2 Divisionen begrenzt; a : g = u und
+             das Produkt laufen als ein Kettenschritt (nur wenn a : g
+             nicht schon der letzte Euklid-Zug war). */
+          const uSchritt = a !== kette[kette.length - 1].x ? `${a} : ${g} = ${u}, ` : "";
+          schritte.push({ text: `${uSchritt}${u} × ${b} = ${l} — also ist ${l} das kgV von ${a} und ${b}.` });
+        } else {
+          /* „a : g = u" nur anhängen, wenn der letzte Euklid-Zug nicht
+             schon genau diese Division war (sonst steht sie doppelt). */
+          if (a !== kette[kette.length - 1].x) {
+            schritte.push({ text: `${a} : ${g} = ${u}.` });
+          }
+          schritte.push({ text: `${prod}.` });
+          schritte.push({ text: `Also ist ${l} das kgV von ${a} und ${b}.` });
+        }
         return {
-          frage: `kgV(${a}, ${b})`,
+          frage: `kgV(${Math.max(a, b)}, ${Math.min(a, b)})`,
           antwort: l,
           format: "int",
           weg: `${teil.join(" ")} ${a} : ${g} = ${u}. ${prod}. Also kgV(${a}, ${b}) = ${l}.`,
@@ -745,19 +922,30 @@ KRYPTO_KATS.push({
         /* N5: beim ersten gemeinsamen Teiler aufhören — weitere Proben
            sind für die Antwort wertlos. */
         const pruef = [];
+        const pruefKurz = [];
         let treffer = null;
         for (const p of primes) {
           const q = Math.floor(Y / p), pq = p * q, r = Y % p;
           pruef.push(`${p} passt ${q}-mal in ${Y} — ${p} × ${q} = ${pq}, ${Y} − ${pq} = ${r}, Rest ${r} — ${r === 0 ? "geht auf" : "geht nicht auf"}`);
+          /* TN3: Kurzform für den Stufe-1-Schritt (ohne „passt q-mal“-Vorspann). */
+          pruefKurz.push(`${p} × ${q} = ${pq}, ${Y} − ${pq} = ${r} — ${r === 0 ? "geht auf" : "geht nicht auf"}`);
           if (r === 0) { treffer = p; break; }
         }
         const schluss = ja
           ? `Ja — keiner der Primteiler teilt ${Y}, also teilerfremd.`
           : `Nein — ${treffer} teilt beide, also nicht teilerfremd.`;
         const schritte = [{ text: `Kleinere Zahl zuerst: ${X} zerlegen.`, nr: 93 }];
-        for (let i = 0; i < teilTexte.length; i += 2) schritte.push({ text: teilTexte.slice(i, i + 2).join(", ") });
-        schritte.push({ text: `${rest} ist prim.` });
-        pruef.forEach((t) => schritte.push({ text: `${t}.` }));
+        if (stufe <= 1) {
+          /* TN3: Stufe 1 in höchstens 4 Schritten — Zerlegung samt
+             „ist prim" in einem Kettenschritt, die Proben kurz und
+             zusammen in einem weiteren Schritt. */
+          schritte.push({ text: `${teilTexte.join(", dann ")}, ${rest} ist prim.` });
+          schritte.push({ text: `${pruefKurz.join("; ")}.` });
+        } else {
+          for (let i = 0; i < teilTexte.length; i += 2) schritte.push({ text: teilTexte.slice(i, i + 2).join(", ") });
+          schritte.push({ text: `${rest} ist prim.` });
+          pruef.forEach((t) => schritte.push({ text: `${t}.` }));
+        }
         schritte.push({ text: schluss });
         return {
           frage: `Sind ${X} und ${Y} teilerfremd?`,

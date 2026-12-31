@@ -359,7 +359,11 @@ function start(anzahl) {
                 if (!hat(`${t38} × ${q38 - 10} = ${t38 * (q38 - 10)}`)) fehlt.push(`${t38} × ${q38 - 10} = ${t38 * (q38 - 10)}`);
                 if (!hat(`${n38 - t38 * 10} - ${t38 * (q38 - 10)} = ${r38}`)) fehlt.push(`${n38 - t38 * 10} - ${t38 * (q38 - 10)} = ${r38}`);
                 if (!hat(`10 + ${q38 - 10} = ${q38}`)) fehlt.push(`10 + ${q38 - 10} = ${q38}`);
-                if (!(sch38.length && sch38[sch38.length - 1].includes(`Ergebnis: ${q38} R ${r38}`))) {
+                const letzter38 = sch38.length ? sch38[sch38.length - 1] : "";
+                /* TN5: die Antwort wird „q Rest r" geschrieben — beide
+                   Formen zählen (der Parser nimmt R und Rest). */
+                if (!(letzter38.includes(`Ergebnis: ${q38} R ${r38}`)
+                  || letzter38.includes(`Ergebnis: ${q38} Rest ${r38}`))) {
                   fehlt.push(`Ergebnis: ${q38} R ${r38} (letzter Schritt)`);
                 }
                 if (fehlt.length) {

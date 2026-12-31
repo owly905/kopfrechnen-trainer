@@ -73,16 +73,41 @@ KRYPTO_KATS.push({
     {
       nr: 56, titel: "Prozentwerte zerlegen", prio: 3,
       gen(stufe) {
-        /* Befund B.56: Teilwerte einzeln, dann nacheinander addieren. Grundwert
-           n = 10·m, damit jeder Teilwert höchstens eine Nachkommastelle hat.
-           p ohne Rest 0/4/9 mod 10: die lassen sich nicht in je einmal
-           10/5/2/1 zerlegen, es käme ein Teilwert doppelt in die Kette.
-           Kette im Kopf: 10 %, daraus 20/30/40 % (vervielfachen), 5 %
-           (halbieren), 1 %, 2 % (doppelt 1 %). */
-        const maxP = stufe <= 2 ? 29 : 49;
-        const n = 10 * (stufe <= 1 ? ri(2, 20) : stufe === 2 ? ri(21, 99) : ri(101, 999));
+        /* Befund B.56 (T4.5): Stufe 1 bleibt leicht — kleine runde
+           Prozentwerte (20/30/40 % = Vielfache von 10 %) an kleinen
+           Grundwerten, 2 kleine Rechnungen, 4 Schritte. Erst auf den
+           oberen Stufen kommen kombinierte Werte (22 % = 20 % + 2 × 1 %)
+           und größere Grundwerte. p ohne Rest 0/4/9 mod 10: die lassen
+           sich nicht in je einmal 10/5/2/1 zerlegen, es käme ein Teilwert
+           doppelt in die Kette. Kette im Kopf: 10 %, daraus 20/30/40 %
+           (vervielfachen), 5 % (halbieren), 1 %, 2 % (doppelt 1 %). */
+        if (stufe === 1) {
+          const n = 10 * ri(2, 20);
+          const p = wahle([20, 30, 40]);
+          const k = p / 10;
+          const w10 = n / 10;
+          const antw = k * w10;
+          return {
+            frage: `${p} % von ${n}`,
+            antwort: antw,
+            format: "dec",
+            weg: `${p} % zerlegen: ${k} × 10 %; 10 % von ${n} — ${n} / 10 = ${dezi(w10)}; ${p} % von ${n} — ${dezi(w10)} × ${k} = ${dezi(antw)}`,
+            html: `<p>${p} % zerlegen: ${k} × 10 %. 10 % von ${n} — ${n} / 10 = ${dezi(w10)}. Dann ${p} % von ${n} — ${dezi(w10)} × ${k} = ${dezi(antw)}.</p>
+              <p><b>Warum:</b> 10 %, 5 % (halbe 10 %), 2 % (doppelt 1 %) und 1 % sind alles Zehntel-Bruchteile — leicht zu kombinieren.</p>`,
+            schritte: [
+              { text: `${p} % zerlegen: ${k} × 10 %.`, nr: 56 },
+              { text: `10 % von ${n} — ${n} / 10 = ${dezi(w10)}` },
+              { text: `${p} % von ${n} — ${dezi(w10)} × ${k} = ${dezi(antw)}` },
+              { text: `Ergebnis: ${dezi(antw)}` },
+            ],
+          };
+        }
+        const maxP = stufe === 2 ? 29 : 49;
+        const n = 10 * (stufe === 2 ? ri(21, 99) : ri(101, 999));
         let p = ri(11, maxP);
-        while (p % 10 === 0 || p % 10 === 4 || p % 10 === 9) p = ri(11, maxP);
+        /* Prüfer-Fund: 25 % ist als Viertel (Grundwert : 4) bequem —
+           die Zerlegung 20 % + 5 % wäre ein Umweg. */
+        while (p % 10 === 0 || p % 10 === 4 || p % 10 === 9 || p === 25) p = ri(11, maxP);
         const zehner = Math.floor(p / 10) * 10;
         let rest = p - zehner;
         const p5 = rest >= 5 ? 5 : 0; rest -= p5;
@@ -222,21 +247,38 @@ KRYPTO_KATS.push({
         /* deziFix rundet und padded — trailing zeros abschneiden (R10/L6). */
         const kzD = (x, st) => deziFix(x, st).replace(/,?0+$/, "");
         const restStr = restTerminiert ? kzD(zr / nR, restStellen) : deziFix(restA / alt, 2);
+        const rundung = exakt ? "" : " (auf 1 Nachkommastelle)";
         const schritte = [
           { text: `Absolut: ${neu} − ${alt} = ${plus} Prozentpunkte.`, nr: 59 },
-          { text: `${plus} × 100 = ${plus * 100} — relativ als Anteil von ${alt}.` },
         ];
-        if (restA === 0) {
-          schritte.push({ text: `${plus * 100} / ${alt} — ${alt} × ${qA} = ${plus * 100} — geht glatt auf.` });
+        if (stufe <= 1) {
+          /* TN3: Stufe 1 in höchstens 4 Schritten — ×100 und die Division
+             laufen als Kette in einem Schritt (jeweils mit vollem
+             Operanden), der Rest als Kette im zweiten; der glatte Weg
+             bleibt bei 3 Schritten. */
+          if (restA === 0) {
+            schritte.push({ text: `${plus} × 100 = ${plus * 100}, ${plus * 100} / ${alt} = ${dezi(rel)} — relativ: ${dezi(rel)} %${rundung}.` });
+          } else {
+            schritte.push({ text: `${plus} × 100 = ${plus * 100}, ${alt} × ${qA} = ${alt * qA}, Rest ${restA}.` });
+            schritte.push(restTerminiert
+              ? { text: `${restA} / ${alt} = ${restStr}, also ${qA} + ${restStr} = ${kzD(qDiv, restStellen)} — relativ: ${dezi(rel)} %${rundung}.` }
+              : { text: `${restA} / ${alt} ≈ ${restStr}, also ${qA} + ${restStr} ≈ ${dezi(rel)} — relativ: ${dezi(rel)} %${rundung}.` });
+          }
         } else {
-          schritte.push({ text: `${plus * 100} / ${alt} — ${alt} × ${qA} = ${alt * qA}.` });
-          schritte.push({ text: `${plus * 100} − ${alt * qA} = ${restA} — Rest ${restA}.` });
-          schritte.push(restTerminiert
-            ? { text: `${restA} / ${alt} = ${restStr}.` }
-            : { text: `${restA} / ${alt} ≈ ${restStr} (auf 2 Nachkommastellen).` });
-          schritte.push({ text: `${qA} + ${restStr} = ${restTerminiert ? kzD(qDiv, restStellen) : deziFix(qDiv, 2)}.` });
+          schritte.push({ text: `${plus} × 100 = ${plus * 100} — relativ als Anteil von ${alt}.` });
+          if (restA === 0) {
+            /* TN3/T4.1: glatter und Rest-Weg haben fast gleiche Länge
+               (4 gegen 5 Schritte) — sonst fiel der Stufenwechsel unter
+               der 25 %-Regel, weil die Mischung je Band streut. */
+            schritte.push({ text: `${plus * 100} / ${alt} — ${alt} × ${qA} = ${plus * 100}, Rest 0 — geht glatt auf.` });
+          } else {
+            schritte.push({ text: `${plus * 100} / ${alt} — ${alt} × ${qA} = ${alt * qA}, Rest ${restA}.` });
+            schritte.push(restTerminiert
+              ? { text: `${restA} / ${alt} = ${restStr}, also ${qA} + ${restStr} = ${kzD(qDiv, restStellen)}.` }
+              : { text: `${restA} / ${alt} ≈ ${restStr}, also ${qA} + ${restStr} = ${deziFix(qDiv, 2)}.` });
+          }
+          schritte.push({ text: `${plus * 100} / ${alt} ${op} ${dezi(rel)} — relativ: ${dezi(rel)} %${rundung}.` });
         }
-        schritte.push({ text: `${plus * 100} / ${alt} ${op} ${dezi(rel)} — relativ: ${dezi(rel)} %${exakt ? "" : " (auf 1 Nachkommastelle)"}.` });
         schritte.push({ text: `Ergebnis: ${dezi(rel)}` });
         const weg = schritte.map((s) => s.text).join(" ");
         /* Befund B.59: Stellenzahl in die Frage, toleranz so, dass exakter

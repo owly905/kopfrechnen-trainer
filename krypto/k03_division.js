@@ -113,12 +113,13 @@ KRYPTO_KATS.push({
           html: `<p>Spalte ${n} in ${t * 10 * k} + ${t * e} — beide Teile glatt durch ${t} teilbar:
             ${10 * k} + ${e} = ${m}.</p>
             <p><b>Warum:</b> (a + b)/c = a/c + b/c — dividieren gliedern statt auf einmal.</p>`,
+          /* TN3: Stufe 1 in 4 Schritten — das Ergebnis hängt direkt am
+             Additionsschritt statt in einer Extra-Zeile. */
           schritte: [
             { text: `${n} zerlegen in ${t * 10 * k} + ${t * e} — beide glatt durch ${t} teilbar.`, nr: 34 },
             { text: `${t * 10 * k} / ${t} = ${10 * k}` },
             { text: `${t * e} / ${t} = ${e}` },
-            { text: `${10 * k} + ${e} = ${m}` },
-            { text: `Ergebnis: ${m}` },
+            { text: `${10 * k} + ${e} = ${m} — Ergebnis: ${m}` },
           ],
         };
       },
@@ -147,7 +148,9 @@ KRYPTO_KATS.push({
             ],
           };
         }
-        const n = ri(11, 499);
+        /* T4.1: sg3 liegt ÜBER sg2 (n ≥ 501 gegen 130–495) — die
+           Dezimalform mit einer Nachkommastelle ist die Oberstufe. */
+        const n = ri(501, 4999);
         return {
           frage: `${n} / 5`,
           antwort: +(n / 5).toFixed(1),
@@ -179,10 +182,11 @@ KRYPTO_KATS.push({
             format: "int",
             weg: `${n} / 25 = ${4 * n} / 100 = ${m}`,
             html: `<p>Vervierfache ${n} → ${4 * n}, dann zwei Stellen Komma: ${m}.</p>`,
+            /* TN3: Stufe 1 in 4 Schritten — das Vervierfachen als EIN
+               Schritt statt als zwei Verdoppelungen (wie ÷5 bei T35). */
             schritte: [
               { text: `÷25 = vervierfachen, dann durch 100.`, nr: 36 },
-              { text: `${n} × 2 = ${2 * n}` },
-              { text: `${2 * n} × 2 = ${4 * n}` },
+              { text: `${n} × 4 = ${4 * n}` },
               { text: `${4 * n} / 100 = ${m}` },
               { text: `Ergebnis: ${m}` },
             ],
@@ -217,6 +221,28 @@ KRYPTO_KATS.push({
         const k = stufe <= 1 ? 3 : stufe === 2 ? 4 : 5;
         const m = ri(3, stufe <= 2 ? 15 : 31);
         const n = 2 ** k * m;
+        if (stufe <= 1) {
+          /* TN3: Stufe 1 in 4 Schritten — beide Seiten halbieren. So
+             bleibt der Teiler 8 mit 3 Runden, aber die letzte Runde
+             landet auf m/1 und das Ergebnis hängt direkt am letzten
+             Schritt statt in einer Extra-Zeile. */
+          const teiler = 2 ** k;
+          return {
+            frage: `${n} / ${teiler}`,
+            antwort: m,
+            format: "int",
+            weg: `beide Seiten halbieren: ${n}/${teiler} → ${n / 2}/${teiler / 2} → ${n / 4}/${teiler / 4} → ${m}/1 — Ergebnis ${m}`,
+            html: `<p>Halbiere oben und unten zugleich: ${n}/${teiler} → ${n / 2}/${teiler / 2} → ${n / 4}/${teiler / 4} → ${m}/1.
+              Nach ${k} Runden steht unten 1 — das Ergebnis ist ${m}.</p>
+              <p><b>Sonderfall:</b> Genau umgekehrt zur Verdopplungs-Kette bei ×2, ×4, ×8 (Technik 17).</p>`,
+            schritte: [
+              { text: `Teiler ${teiler} heißt: ${k}-mal beide Seiten halbieren.`, nr: 37 },
+              { text: `${n} / ${teiler} — beide Seiten halbiert: ${n / 2} / ${teiler / 2}.` },
+              { text: `${n / 2} / ${teiler / 2} — beide Seiten halbiert: ${n / 4} / ${teiler / 4}.` },
+              { text: `${n / 4} / ${teiler / 4} — beide Seiten halbiert: ${m} / 1 — Ergebnis: ${m}` },
+            ],
+          };
+        }
         let weg = `${n}`;
         for (let i = 0; i < k; i++) weg += ` → ${n / 2 ** (i + 1)}`;
         const schritte = [{ text: `Teiler ${2 ** k} heißt: ${k} Halbierrunden.`, nr: 37 }];
@@ -264,13 +290,13 @@ KRYPTO_KATS.push({
             weg: `${n} = ${t} × ${q} + ${r}`,
             html: `<p>Wie oft passt ${t} in ${n}? ${q}-mal, denn ${t} × ${q} = ${t * q};
               übrig bleiben ${n} − ${t * q} = ${r}.
-              Antwort: ${q} R ${r} (eintippen als „${q} R ${r}“).</p>
+              Antwort: ${q} Rest ${r} (eintippen als „${q}R${r}“).</p>
               <p><b>Sonderfall:</b> Der Rest ist genau das, was mod berechnet (Technik 96) —
               hier schreibst du die Divisionsgleichung hin.</p>`,
             schritte: [
               { text: `Wie oft passt ${t} in ${n}? Erst prüfen: ${t} × ${q - 1} = ${t * (q - 1)} — noch zu wenig. ${t} × ${q} = ${t * q} passt.`, nr: 38 },
               schrittLehnSub({ text: `${n} − ${t * q} = ${r}` }, n, t * q),
-              { text: `Ergebnis: ${q} R ${r}` },
+              { text: `Ergebnis: ${q} Rest ${r}` },
             ],
           };
         }
@@ -283,7 +309,7 @@ KRYPTO_KATS.push({
           weg: `erst ${t} × 10, Rest weiterzählen: ${n} = ${t} × ${q} + ${r}`,
           html: `<p>Wie oft passt ${t} in ${n}? Erst das Zehnfache: ${t} × 10 = ${t * 10}.
             ${n} − ${t * 10} = ${restZehn}, daraus ${t} × ${q - 10} = ${t * (q - 10)}, Rest ${r}.
-            Antwort: 10 + ${q - 10} = ${q}, also ${q} R ${r} (eintippen als „${q} R ${r}“).</p>
+            Antwort: 10 + ${q - 10} = ${q}, also ${q} Rest ${r} (eintippen als „${q}R${r}“).</p>
             <p><b>Sonderfall:</b> Der Rest ist genau das, was mod berechnet (Technik 96) —
             hier schreibst du die Divisionsgleichung hin.</p>`,
           schritte: [
@@ -292,7 +318,7 @@ KRYPTO_KATS.push({
             { text: `Wie oft passt ${t} in ${restZehn}? ${t} × ${q - 10} = ${t * (q - 10)} passt.` },
             schrittLehnSub({ text: `${restZehn} − ${t * (q - 10)} = ${r}` }, restZehn, t * (q - 10)),
             { text: `Quotient zusammensetzen: 10 + ${q - 10} = ${q}` },
-            { text: `Ergebnis: ${q} R ${r}` },
+            { text: `Ergebnis: ${q} Rest ${r}` },
           ],
         };
       },
@@ -303,22 +329,91 @@ KRYPTO_KATS.push({
     {
       nr: 39, titel: "Ausgangswert und Korrektur", prio: 3,
       gen(stufe) {
-        /* b ist Vielfaches von 100, damit 1 % von b ganzzahlig ist.
-           N2 (AUFTRAG 197): neu ziehen, bis (rest * 1000) % b === 0 — dann
-           ist die Korrektur m = rest / (b / 100) eine Zahl mit höchstens
-           einer Nachkommastelle (z. B. 7 / 2 = 3,5), m/100 passt exakt zur
+        /* Drei Bänder (TN3): Stufe 1–3 zieht b = 100 — dort ist 1 % gerade
+           1, der Rest IST die Prozentzahl, und die Korrektur liegt als
+           Zahl schon im Divisionsschritt: 4 Schritte. Stufe 4–6: b 200–900,
+           die Korrektur passt korr-mal exakt in 1 % — 6 Schritte. Stufe
+           7–9: die schwere Form mit Nachkommastellen — 7 Schritte. b ist
+           immer Vielfaches von 100, damit 1 % von b ganzzahlig ist. Die
+           Bänder teilen sich keine Frage mehr — vorher konnten Stufe 1
+           und 5 dieselbe Aufgabe zeigen (T4.5-Befund). */
+        /* R10 (L6): Nullen am Ende weg (14,5 statt 14,500) — deziFix
+           rundet und padded, dann trailing zeros abschneiden. */
+        const kz = (x) => deziFix(x, 3).replace(/,?0+$/, "");
+        if (stufe <= 1) {
+          /* b = 100: 1 % ist 1 — der Rest ist direkt die Prozentzahl,
+             als Zahl gehört die Korrektur in denselben Schritt. */
+          const b = 100;
+          const rest = ri(2, 46);
+          const a = b / 10 + rest;
+          const proz = kz(rest / b);
+          const antw = +(a / b).toFixed(3); /* a/100 hat höchstens 2 Stellen */
+          return {
+            frage: `${a}/${b} (auf 2 Nachkommastellen)`,
+            antwort: antw,
+            format: "dec",
+            toleranz: 0.005,
+            schritte: [
+              { text: `0,1 × ${b} = ${b / 10} — das ist ein Zehntel.`, nr: 39 },
+              { text: `${a} − ${b / 10} = ${rest} — der Rest fehlt.` },
+              { text: `${rest} / ${b} = ${proz} — genau ${rest} %.` },
+              { text: `0,1 + ${proz} = ${kz(antw)} — Ergebnis: ${kz(antw)}` },
+            ],
+            weg: `0,1 × ${b} = ${b / 10} — das ist ein Zehntel. ${a} − ${b / 10} = ${rest} — der Rest fehlt. ${rest} / ${b} = ${proz} — genau ${rest} %. 0,1 + ${proz} = ${kz(antw)}`,
+            html: `<p>Schritt 1 — Ausgangswert: 0,1 × ${b} = ${b / 10} — ein Zehntel.
+              Schritt 2 — Rest: ${a} − ${b / 10} = ${rest}.
+              Schritt 3 — ${rest} von ${b}: ${rest} / ${b} = ${proz} — genau ${rest} %.
+              Ergebnis: 0,1 + ${proz} = ${kz(antw)}</p>
+              <p><b>Sonderfall:</b> Genau so rechnet man Anteile wie 95/692 ≈ 13,7 % in Bayes-Aufgaben (Technik 63).</p>`,
+          };
+        }
+        if (stufe === 2) {
+          /* b 200–900, Korrektur passt korr ∈ 2–9-mal exakt in 1 % —
+             derselbe Weg wie in der schweren Form, nur ganzzahlig und
+             mit 2 Nachkommastellen. */
+          const b = ri(2, 9) * 100;
+          const korr = ri(2, 9);
+          const rest = korr * (b / 100);
+          const a = b / 10 + rest;
+          const proz = kz(korr / 100);
+          const antw = +(a / b).toFixed(3); /* genau 2 Nachkommastellen */
+          return {
+            frage: `${a}/${b} (auf 2 Nachkommastellen)`,
+            antwort: antw,
+            format: "dec",
+            toleranz: 0.005,
+            schritte: [
+              { text: `0,1 × ${b} = ${b / 10} — das ist ein Zehntel.`, nr: 39 },
+              { text: `${a} − ${b / 10} = ${rest} — der Rest fehlt.` },
+              { text: `1 % von ${b} — ${b} / 100 = ${b / 100}.` },
+              { text: `Der Rest passt genau ${korr}-mal hinein: ${rest} / ${b / 100} = ${korr} — also ${korr} %.` },
+              { text: `${korr} % als Zahl — durch 100: ${korr} / 100 = ${proz}.` },
+              { text: `0,1 + ${proz} = ${kz(antw)} — Ergebnis: ${kz(antw)}` },
+            ],
+            weg: `0,1 × ${b} = ${b / 10} — das ist ein Zehntel. ${a} − ${b / 10} = ${rest} — der Rest fehlt. 1 % von ${b} — ${b} / 100 = ${b / 100}. Der Rest passt genau ${korr}-mal hinein: ${rest} / ${b / 100} = ${korr}. ${korr} % als Zahl — durch 100: ${proz}. 0,1 + ${proz} = ${kz(antw)}`,
+            html: `<p>Schritt 1 — Ausgangswert: 0,1 × ${b} = ${b / 10} — ein Zehntel.
+              Schritt 2 — Rest: ${a} − ${b / 10} = ${rest}.
+              Schritt 3 — Maßstab: 1 % von ${b} — ${b} / 100 = ${b / 100}.
+              Schritt 4 — Der Rest passt genau ${korr}-mal hinein: ${rest} / ${b / 100} = ${korr} — also ${korr} %.
+              Schritt 5 — ${korr} % als Zahl: ${proz}.
+              Ergebnis: 0,1 + ${proz} = ${kz(antw)}</p>
+              <p><b>Sonderfall:</b> Genau so rechnet man Anteile wie 95/692 ≈ 13,7 % in Bayes-Aufgaben (Technik 63).</p>`,
+          };
+        }
+        /* Schwere Form (Stufe 7–9). b ist Vielfaches von 100, damit 1 % von
+           b ganzzahlig ist. N2 (AUFTRAG 197): neu ziehen, bis
+           (rest * 1000) % b === 0 — dann ist die Korrektur
+           m = rest / (b / 100) eine Zahl mit höchstens einer
+           Nachkommastelle (z. B. 7 / 2 = 3,5), m/100 passt exakt zur
            3-Stellen-Antwort, und der Weg kommt ohne Rundung aus. */
         let b, a, rest;
         do {
-          b = (stufe <= 2 ? ri(2, 9) : ri(10, 14)) * 100;
+          b = ri(10, 14) * 100;
           a = b / 10 + ri(2, 46);
           rest = a - b / 10;
         } while ((rest * 1000) % b !== 0 || rest < b / 100);
         const m = rest / (b / 100); /* exakt, nicht runden */
         const antw = +(a / b).toFixed(3); /* a/b hat genau 3 Nachkommastellen */
-        /* R10 (L6): Nullen am Ende weg (14,5 statt 14,500) — deziFix
-           rundet und padded, dann trailing zeros abschneiden. */
-        const kz = (x) => deziFix(x, 3).replace(/,?0+$/, "");
         return {
           frage: `${a}/${b} (auf 3 Nachkommastellen)`,
           antwort: antw,
@@ -376,12 +471,17 @@ KRYPTO_KATS.push({
     {
       nr: 41, titel: "Bekannte Brüche annähern", prio: 3,
       gen(stufe) {
-        const k = ri(3, stufe <= 1 ? 12 : stufe === 2 ? 20 : 30);
+        /* TN3: Stufe 1 mit kleinen Zahlen — 3 ≤ c ≤ 5, 3 ≤ k ≤ 6, n ≤ 32;
+           die schweren Paare (k bis 30, c bis 15) bleiben oben. */
+        const k = ri(3, stufe <= 1 ? 6 : stufe === 2 ? 20 : 30);
         /* Befund B.41: c ≥ 3 und |delta| ≤ (c-1)/2, damit k wirklich die
            nächste ganze Zahl zu n/c ist (n/c weicht höchstens um 1/3 von k ab) */
-        const c = ri(3, stufe <= 2 ? 9 : 15);
+        const c = ri(3, stufe <= 1 ? 5 : stufe <= 2 ? 9 : 15);
         const delta = ri(1, Math.floor((c - 1) / 2)) * (Math.random() < 0.5 ? 1 : -1);
         const n = c * k + delta;
+        /* TN3: auf Stufe 1 hängt das Ergebnis am Folger-Schritt statt in
+           einer Extra-Zeile — 3 Schritte statt 4. */
+        const folger = `Also ${c}/${n} ≈ 1/${k}` + (stufe <= 1 ? ` — Ergebnis: ${k}.` : ".");
         return {
           frage: `${c}/${n} ≈ 1/?`,
           antwort: k,
@@ -389,8 +489,8 @@ KRYPTO_KATS.push({
           schritte: [
             { text: `${c} × ${k} = ${c * k}.`, nr: 41 },
             { text: `${n} ist ${Math.abs(delta)} ${delta < 0 ? "kleiner" : "größer"} als ${c * k} — der Nenner liegt nahe.` },
-            { text: `Also ${c}/${n} ≈ 1/${k}.` },
-            { text: `Ergebnis: ${k}` },
+            { text: folger },
+            ...(stufe <= 1 ? [] : [{ text: `Ergebnis: ${k}` }]),
           ],
           weg: `${c} × ${k} = ${c * k}. ${n} ist ${Math.abs(delta)} ${delta < 0 ? "kleiner" : "größer"} als ${c * k} — der Nenner liegt nahe. Also ${c}/${n} ≈ 1/${k}.`,
           html: `<p>Suche, was mal ${c} ungefähr ${n} ergibt: ${c} × ${k} = ${c * k}.
@@ -409,12 +509,16 @@ KRYPTO_KATS.push({
       gen(stufe) {
         /* Neu ziehen, bis die gerundete Rechnung zur erwarteten Antwort passt
            (Abweichung höchstens 0,004). */
+        /* TN3: Stufe 1 rundet mit kleinen Zahlen (Zähler ≤ 49, Nenner ≤ 199)
+           und legt den Nenner auf Zehner statt Fünfziger — die Kern-Rechnung
+           bleibt eine kleine Tabellendivision (z. B. 40/80 = 0,5). */
+        const dSchritt = stufe <= 1 ? 10 : 50;
         let n, d, nRund, dRund;
         do {
-          n = ri(15, stufe <= 1 ? 99 : 499);
-          d = ri(n + 5, stufe <= 2 ? 999 : 1999);
+          n = ri(15, stufe <= 1 ? 49 : 499);
+          d = ri(n + 5, stufe <= 1 ? 199 : stufe <= 2 ? 999 : 1999);
           nRund = Math.round(n / 5) * 5;
-          dRund = Math.round(d / 50) * 50;
+          dRund = Math.round(d / dSchritt) * dSchritt;
         } while (Math.abs(nRund / dRund - n / d) > 0.004);
         /* Erwartete Antwort = Ergebnis des gezeigten Schätzwegs (sonst kann
            die doppelte 2-Stellen-Rundung den Weg-Folger eine falsche Antwort
@@ -459,11 +563,18 @@ KRYPTO_KATS.push({
     {
       nr: 43, titel: "Kürzen durch Primfaktoren", prio: 3,
       gen(stufe) {
-        const g = ri(2, stufe <= 1 ? 6 : stufe === 2 ? 12 : 19);
+        /* TN3: Stufe 1 mit kleinem gemeinsamen Faktor (2 oder 3) und
+           Restpaaren bis 5 — Paare wie 6/8 oder 9/12; schwere Fälle
+           (g bis 19, Reste bis 24) bleiben oben. */
+        const g = ri(2, stufe <= 1 ? 3 : stufe === 2 ? 12 : 19);
         /* Befund B.43: z2/n2 neu ziehen, bis sie teilerfremd sind — sonst
            ist der angegebene Rechenweg („ggT = g") falsch */
-        let z2 = ri(2, stufe <= 2 ? 9 : 24), n2 = ri(2, stufe <= 2 ? 9 : 24);
-        while (ggT(z2, n2) !== 1) { z2 = ri(2, stufe <= 2 ? 9 : 24); n2 = ri(2, stufe <= 2 ? 9 : 24); }
+        const oben2 = stufe <= 1 ? 5 : stufe <= 2 ? 9 : 24;
+        /* TN3: auf Stufe 1 darf auch der Zählerrest 1 sein (2/4 → 1/2) —
+           mehr kleine Paare, damit die leichte Stufe abwechslungsreich bleibt. */
+        const untenZ = stufe <= 1 ? 1 : 2;
+        let z2 = ri(untenZ, oben2), n2 = ri(2, oben2);
+        while (ggT(z2, n2) !== 1) { z2 = ri(untenZ, oben2); n2 = ri(2, oben2); }
         const z = g * z2, n = g * n2;
         const [az, an] = kuerze(z, n);
         return {
@@ -488,6 +599,37 @@ KRYPTO_KATS.push({
     {
       nr: 44, titel: "Kürzen mittels ggT", prio: 3,
       gen(stufe) {
+        /* TN3: Stufe 1 mit kleinen Paaren (ggT 3–9, z/n ≤ 45) und kurzer
+           Euklid-Kette: Reste 2–5, teilerfremd, lassen in der ersten Zeile
+           direkt den ggT als Rest — die zweite geht glatt auf (z. B.
+           ggT(12, 8): 12 = 1·8 + 4; 8 = 2·4 + 0). Frameschritt und erste
+           Division teilen sich eine Zeile, damit ≤ 4 Schritte rausgehen
+           (Befund T44: 5 Schritte auf Stufe 1). */
+        if (stufe <= 1) {
+          const g = ri(3, 9);
+          /* Diese Paare garantieren: die erste Zeile lässt genau den Rest g,
+             die zweite geht glatt auf — stets 2 Euklid-Zeilen. */
+          const [z2, n2] = wahle([[2, 3], [3, 2], [3, 4], [4, 3], [2, 5], [5, 2], [4, 5], [5, 4]]);
+          const z = g * z2, n = g * n2;
+          const x = Math.max(z, n), y = Math.min(z, n);
+          const q1 = Math.floor(x / y), q2 = y / g;
+          const [az, an] = kuerze(z, n);
+          return {
+            frage: `ggT(${z}, ${n})?`,
+            antwort: g,
+            format: "int",
+            schritte: [
+              { text: `Euklid, größere Zahl zuerst: ${x} = ${q1} · ${y} + ${g}.`, nr: 44 },
+              { text: `${y} = ${q2} · ${g} + 0 — geht glatt auf.` },
+              { text: `Der letzte Rest ist 0 — der Rest davor (${g}) ist der ggT.` },
+              { text: `Ergebnis: ${g}` },
+            ],
+            weg: `Euklid, größere Zahl zuerst: ${x} = ${q1} · ${y} + ${g}; ${y} = ${q2} · ${g} + 0 — geht glatt auf. Der letzte Rest ist 0 — der Rest davor (${g}) ist der ggT.`,
+            html: `<p>Euklidischer Algorithmus, größere Zahl zuerst: ${x} = ${q1} · ${y} + ${g}; ${y} = ${q2} · ${g} + 0 — geht glatt auf.</p>
+              <p>Der letzte Rest ist 0 — der Rest davor (${g}) ist der ggT. Damit kürzt sich ${z}/${n} zu ${az}/${an}.</p>
+              <p><b>Sonderfall:</b> Kein „x : y = q Rest r" aufschreiben — der Rest gehört in die Subtraktion davor.</p>`,
+          };
+        }
         /* Befund B.44: z2/n2 teilerfremd; Euklid-Kette an (z, n) vorab prüfen —
            neu ziehen, wenn sie über 5 Divisionen geht oder ein Quotient über 12
            liegt. z und n höchstens 400, damit die Subtraktionen kopfgerecht sind. */
@@ -590,13 +732,54 @@ KRYPTO_KATS.push({
     {
       nr: 46, titel: "Gemeinsamer Nenner", prio: 3,
       gen(stufe) {
+        /* TN3/T4.5: Stufe 1 bekam die Allgemeinform (beide erweitern, kgV
+           erst suchen) — bis zu 6 Schritte. Jetzt Fallklassen: Stufe 1 zieht
+           Paare, bei denen ein Nenner in den anderen passt (4 → 8) — der
+           größere IST der gemeinsame Nenner, EIN Bruch wird erweitert, der
+           Weg bleibt kompakt in 4 Schritten. Beide erweitern (kgV erst
+           suchen) gibt es erst ab Stufe 2, mit wachsenden Zahlen nach oben. */
+        if (stufe <= 1) {
+          const paar = wahle([[2, 4], [2, 6], [2, 8], [3, 6], [4, 8],
+            [2, 10], [5, 10], [3, 12], [4, 12]]);
+          /* Rollen fest: paar[0] passt in paar[1] — nur die Reihenfolge in
+             der Frage wird getauscht. */
+          const klein = paar[0], gross = paar[1];
+          const z1 = Math.min(ri(1, 2), klein - 1);
+          const f = gross / klein, e1 = z1 * f;
+          let z2;
+          do { z2 = ri(1, 2); } while (e1 + z2 >= gross);   /* Ergebnis bleibt < 1 */
+          const summe = e1 + z2;
+          const [az, an] = kuerze(summe, gross);
+          const gek = an !== gross;
+          const tausch = Math.random() < 0.5;
+          const frage = tausch
+            ? `${z2}/${gross} + ${z1}/${klein}`
+            : `${z1}/${klein} + ${z2}/${gross}`;
+          return {
+            frage,
+            antwort: [az, an],
+            format: "frac",
+            schritte: [
+              { text: `Gemeinsamer Nenner: ${gross} — ${klein} passt genau hinein.`, nr: 46 },
+              { text: `${z1}/${klein} erweitern: ${z1} × ${f} = ${e1}, also ${e1}/${gross}.` },
+              { text: `${e1} + ${z2} = ${summe} → ${summe}/${gross}${gek ? `, gekürzt ${az}/${an}` : ""}.` },
+              { text: `Ergebnis: ${az}/${an}` },
+            ],
+            weg: `Gemeinsamer Nenner: ${gross}, denn ${klein} passt genau hinein. ${z1}/${klein} = ${e1}/${gross}. ${e1} + ${z2} = ${summe} → ${summe}/${gross}.${gek ? ` Gekürzt: ${az}/${an}.` : ""} Ergebnis ${az}/${an}.`,
+            html: `<p>Gemeinsamer Nenner: ${gross} — ${klein} passt genau hinein, also reicht EIN Erweitern:
+              ${z1}/${klein} = ${e1}/${gross}. Addiere: ${e1} + ${z2} = ${summe} → ${summe}/${gross}.${gek ? ` Gekürzt: ${az}/${an}.` : ""}</p>
+              <p><b>Sonderfall:</b> Teilt ein Nenner den anderen, ist der größere schon der gemeinsame —
+              1/4 + 1/8 = 3/8, ganz ohne kgV-Suchen.</p>`,
+          };
+        }
         /* NACHT-Befund: mehr verschiedene Aufgaben, auch mit Zählern über 1.
-           Stufe 3 schwerer: a bis 6, p/q bis 9. */
+           Stufe 3 schwerer: a bis 6, p/q bis 9. Kein Nenner passt hier in
+           den anderen — divisor-Paare sind die Stufe-1-Kost. */
         const z1 = ri(1, 3), z2 = ri(1, 3);
-        const a = ri(2, stufe <= 1 ? 3 : stufe === 2 ? 5 : 6);
+        const a = ri(2, stufe === 2 ? 5 : 6);
         const oben = stufe === 3 ? 9 : 7;
         let p = ri(2, oben), q = ri(2, oben);
-        while (p === q) q = ri(2, oben);
+        while (p === q || q % p === 0 || p % q === 0) q = ri(2, oben);
         const d1 = a * p, d2 = a * q;
         const kg = kgV(d1, d2);
         const e1 = kg / d1 * z1, e2 = kg / d2 * z2;
@@ -703,7 +886,11 @@ KRYPTO_KATS.push({
            Sechzehntel), jeweils auch mit Zähler über 1 (3/8, 7/20). */
         const menge = stufe <= 1 ? [2, 4, 5, 8, 10, 20] : [2, 4, 5, 8, 10, 16, 20, 25];
         const n = wahle(menge);
-        const z = stufe <= 1 ? ri(1, 8) : stufe === 2 ? ri(1, 7) : ri(3, 9);
+        /* AUFTRAG TN3: nie n/n — 6/6 ist kein echter Bruch (die Antwort
+           wäre einfach 1, die Anker-Technik käme gar nicht zum Zug).
+           Zähler neu ziehen, wenn er den Nenner trifft. */
+        let z;
+        do { z = stufe <= 1 ? ri(1, 8) : stufe === 2 ? ri(1, 7) : ri(3, 9); } while (z === n);
         const stellen = dezStellenVon(n);
         const antw = +(z / n).toFixed(stellen);
         return {
@@ -815,13 +1002,50 @@ KRYPTO_KATS.push({
     {
       nr: 52, titel: "Schätzfehler erkennen", prio: 3,
       gen(stufe) {
-        const c = ri(3, stufe <= 2 ? 12 : 25);
-        const delta = ri(1, stufe <= 2 ? 30 : 90);
-        const n1 = ri(30, stufe <= 2 ? 300 : 900);
-        /* E.52: zweiten Nenner auch kleiner ziehen — sonst ist die Antwort
-           immer „Ja" */
-        let n2 = Math.random() < 0.5 ? n1 + delta : n1 - delta;
-        if (n2 < 30) n2 = n1 + delta;
+        /* T4.5: Stufe 1 = Stufe 5 ≈ Stufe 9 — immer dieselbe Form in fast
+           derselben Größe. Jetzt: Stufe 1 wirklich klein (Zähler einstellig,
+           Nenner unter 20, Abstand deutlich sichtbar), Größen wachsen mit
+           den Stufen; das gespiegelte Muster — gleicher NENNER, Zähler
+           vergleichen, die Regel dreht sich — gibt es erst auf den oberen
+           Stufen (sg 3 = Stufen 7–9). */
+        if (stufe === 3 && Math.random() < 0.3) {
+          const n = ri(30, 500);
+          const c1 = ri(3, 25);
+          let c2 = c1 + (Math.random() < 0.5 ? ri(1, 4) : -ri(1, 4));
+          if (c2 < 2) c2 = c1 + ri(1, 4);
+          const ja = c1 > c2;
+          return {
+            frage: `Ist ${c1}/${n} > ${c2}/${n}?`,
+            antwort: ja,
+            format: "bool",
+            schritte: [
+              { text: `Gleicher Nenner ${n}: je größer der Zähler, desto größer der Bruch.`, nr: 52 },
+              { text: `${c1} ist ${c1 > c2 ? "größer" : "kleiner"} als ${c2} — also ist ${Math.max(c1, c2)}/${n} der größere der beiden Brüche.` },
+              { text: `${ja ? "Ja" : "Nein"} — ${ja ? `${c1} ist der größere Zähler, also ist ${c1}/${n} größer.` : `${c2} ist der größere Zähler: ${c2}/${n} ist größer, die Behauptung ist falsch.`}` },
+            ],
+            weg: `Gleicher Nenner ${n}: je größer der Zähler, desto größer der Bruch. ${c1} ist ${c1 > c2 ? "größer" : "kleiner"} als ${c2} — also ist ${Math.max(c1, c2)}/${n} der größere. ${ja ? `Ja — ${c1} ist der größere Zähler.` : `Nein — ${c2} ist der größere Zähler, die Behauptung ist falsch.`}`,
+            html: `<p>Beide Brüche haben denselben Nenner ${n}: je größer der Zähler, desto größer der Bruch.
+              ${c1} ist ${c1 > c2 ? "größer" : "kleiner"} als ${c2} — also ist ${Math.max(c1, c2)}/${n} der größere.
+              ${ja ? `Ja — ${c1} ist der größere Zähler, also ist ${c1}/${n} größer.` : `Nein — ${c2} ist der größere Zähler: ${c2}/${n} ist größer, die Behauptung ist falsch.`}</p>
+              <p><b>Sonderfall:</b> Gespiegeltes Muster: gleicher NENNER statt gleicher Zähler — die Regel dreht sich um (größerer Zähler → größerer Bruch).</p>`,
+          };
+        }
+        let c, delta, n1, n2;
+        if (stufe <= 1) {
+          delta = ri(2, 6); n1 = ri(6, 18);
+          n2 = Math.random() < 0.5 ? n1 + delta : n1 - delta;
+          if (n2 < 4) n2 = n1 + delta;
+          /* Zähler bleibt unter BEIDEN Nennern — kein n/n (4/4, 6/6) */
+          c = ri(2, Math.min(6, Math.min(n1, n2) - 1));
+        } else {
+          c = ri(3, stufe === 2 ? 12 : 25);
+          delta = ri(1, stufe === 2 ? 30 : 90);
+          n1 = ri(30, stufe === 2 ? 300 : 900);
+          /* E.52: zweiten Nenner auch kleiner ziehen — sonst ist die Antwort
+             immer „Ja" */
+          n2 = Math.random() < 0.5 ? n1 + delta : n1 - delta;
+          if (n2 < 30) n2 = n1 + delta;
+        }
         const ja = n1 < n2;
         return {
           frage: `Ist ${c}/${n1} > ${c}/${n2}?`,

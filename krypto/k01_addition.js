@@ -42,7 +42,11 @@ KRYPTO_KATS.push({
         const bMax = f <= 2 ? 9 : f === 3 ? 49 : f === 4 ? 69 : f === 5 ? 89
           : f === 7 ? 89 : f === 9 ? 689 : 889;
         let b;
-        do { b = ri(bMin, bMax); } while ((10 - b % 10) % 10 < d);
+        /* Prüfer-Fund: ohne Zehnerübergang in der direkten Summe ist
+           direktes Rechnen leichter als der Ausgleich — 16+3 oder
+           46+811 braucht die Technik nicht. Also nur Aufgaben, deren
+           direkte Addition einen Übergang hat. */
+        do { b = ri(bMin, bMax); } while ((10 - b % 10) % 10 < d || a % 10 + b % 10 < 10);
         const runder = a + d;
         const gross = runder + b;
         return {
@@ -251,7 +255,34 @@ KRYPTO_KATS.push({
       nr: 6, titel: "Ergänzung durch Hochzählen", prio: 3,
       gen(stufe) {
         /* Erst zum Zehner, dann zum Hunderter, dann der Rest — kein
-           krummer Sprung wie „850 + 24 = 874" (früher Stufe 3). */
+           krummer Sprung wie „850 + 24 = 874“ (früher Stufe 3).
+           TN3: Stufe 1 zweistellig — von b nur zum nächsten Zehner
+           hochzählen und ein Rest bis 9 (höchstens ein Zehnerüber-
+           gang, 4 Schritte); der Hunderter-Sprung kommt erst ab 2. */
+        if (stufe <= 1) {
+          let b1;
+          do { b1 = ri(11, 79); } while (b1 % 10 < 5);
+          const f1 = 10 - (b1 % 10);              // zum nächsten Zehner
+          const start1 = b1 + f1;
+          const rest1 = ri(1, 9);
+          const a1 = start1 + rest1;
+          const diff1 = a1 - b1;
+          return {
+            frage: `${a1} − ${b1}`,
+            antwort: diff1,
+            format: "int",
+            weg: `${b1} + ${f1} = ${start1}, + ${rest1} = ${a1} → Differenz ${diff1}`,
+            html: `<p>Zähl von ${b1} hoch: +${f1} bringt dich auf ${start1} (glatter Zehner),
+              +${rest1} auf ${a1}. Die Differenz ist ${f1} + ${rest1} = ${diff1}.</p>
+              <p><b>Warum:</b> Hochzählen in runden Schritten vermeidet das Abziehen mit Übertrag.</p>`,
+            schritte: [
+              { text: `${b1} + ${f1} = ${start1} (nächster Zehner, von ${b1} hochgezählt)`, nr: 6 },
+              schrittUebertragAdd({ text: `${start1} + ${rest1} = ${a1}` }, start1, rest1),
+              { text: `Zusammen: ${f1} + ${rest1} = ${diff1}` },
+              { text: `Ergebnis: ${diff1}` },
+            ],
+          };
+        }
         let b;
         do { b = stufe <= 2 ? ri(11, 89) : ri(101, 899); } while (b % 10 === 0);
         const f = 10 - (b % 10);                 // zum nächsten Zehner
@@ -360,14 +391,22 @@ KRYPTO_KATS.push({
         /* b endet nicht auf 0 — glatte Subtrahenden wie bei 1000 − 900
            brauchen die Technik nicht. Bekannte Technik (8) ausschreiben,
            der Name bleibt am ersten Schritt; die Ziffern kommen einzeln
-           — 100 − 77 → 99 − 77, Zehner 2, Einer 2, zusammen 22, dann +1. */
+           — 100 − 77 → 99 − 77, Zehner 2, Einer 2, zusammen 22, dann +1.
+           TN3: Stufe 1 (zwei Ziffern) packt beide Ziffern in EINEN
+           Schritt — 100 − 51 → 9 − 5 = 4, 9 − 1 = 8 → 48, dann +1:
+           3 Schritte statt 6, die Methode bleibt dieselbe. */
         const schritte = [
-          { text: `Erst das Neunerkomplement: ${n - 1} − ${b}, jede Ziffer von 9 abziehen.`, nr: 8 },
+          stufe <= 1
+            ? { text: `Erst das Neunerkomplement: ${n - 1} − ${b}, beide Ziffern von 9 abziehen — ` +
+                `Zehner: 9 − ${ziffern[0]} = ${9 - ziffern[0]}, Einer: 9 − ${ziffern[1]} = ${9 - ziffern[1]} → ${nk}.`, nr: 8 }
+            : { text: `Erst das Neunerkomplement: ${n - 1} − ${b}, jede Ziffer von 9 abziehen.`, nr: 8 },
         ];
-        ziffern.forEach((z, i) => {
-          schritte.push({ text: `${stellenNamen[k - 1 - i]}: 9 − ${z} = ${9 - z}` });
-        });
-        schritte.push({ text: `Zusammen: ${nk}` });
+        if (stufe > 1) {
+          ziffern.forEach((z, i) => {
+            schritte.push({ text: `${stellenNamen[k - 1 - i]}: 9 − ${z} = ${9 - z}` });
+          });
+          schritte.push({ text: `Zusammen: ${nk}` });
+        }
         schritte.push({ text: `Dann 1 dazu: ${nk} + 1 = ${n - b}` });
         schritte.push({ text: `Ergebnis: ${n - b}` });
         return {
@@ -389,21 +428,50 @@ KRYPTO_KATS.push({
     {
       nr: 10, titel: "Ergänzung zu 1 (Dezimal)", prio: 3,
       gen(stufe) {
-        const k = stufe <= 1 ? 2 : stufe === 2 ? 3 : 4;
-        const stellen = stufe <= 1 ? 2 : k;
         /* P1-Prüfer: die Schritte zeigen die Ziffern so, wie die Frage die
            Zahl zeigt — End-Nullen weggetrimmt, nie aufgefüllt; endet die
-           Ergänzung selbst auf 0, wird das ausdrücklich gesagt. */
+           Ergänzung selbst auf 0, wird das ausdrücklich gesagt.
+           TN3: Stufe 1 zieht glatte Ergänzungen — Zehntel (0,1 bis 0,9)
+           und ihre Hundertstel-Zwillinge 0,02/0,05/0,08 (Vorrat 12);
+           mehrstellige Dezimale kommen ab Stufe 2. */
         let ziffern = "";
-        do {
-          ziffern = "";
-          for (let i = 0; i < stellen; i++) ziffern += ri(0, 9);
-        } while (+ziffern === 0);
+        if (stufe <= 1) {
+          ziffern = ri(1, 4) === 1 ? `0${[2, 5, 8][ri(0, 2)]}` : String(ri(1, 9));
+        } else {
+          const stellen2 = stufe === 2 ? 3 : 4;
+          do {
+            ziffern = "";
+            for (let i = 0; i < stellen2; i++) ziffern += ri(0, 9);
+          } while (+ziffern === 0);
+        }
+        /* Anzeige-Genauigkeit folgt den gezogenen Ziffern — 0,02 bleibt
+           0,02 (toFixed trimmt nicht, rundet sonst auf 0,0). */
+        const stellen = ziffern.length;
         const z = ziffern.replace(/0+$/, "");
         const komp = [...z].map((d) => String(9 - Number(d))).join("");
         const kompWert = +("0." + komp);
         const b = Number("0." + ziffern);
         const antw = +(1 - b).toFixed(stellen);
+        /* TN3: Stufe 1 — Regel und Rechnung im ersten Schritt: 1 − 0,2 →
+           9 − 2 = 7 → 0,7, dann + 0,1 → 0,8 (4 Schritte); mehrstellige
+           Ergänzungen listen die Ziffern einzeln (Stil wie ab Stufe 2). */
+        const erganzung = z.length === 1
+          ? `9 − ${z} = ${komp}`
+          : `9 minus jede Ziffer (${[...z].join(", ")}) — Ergänzungen: ${[...komp].join(", ")}`;
+        const nullNote = komp.endsWith("0") ? " (die Null am Ende schreibt man nicht)" : "";
+        const schritte = stufe <= 1 ? [
+          { text: `Regel: jede Ziffer auf 9 ergänzen, dann die letzte Stelle 1 dazu — die Ergänzung ist genau 1. ` +
+            `${erganzung} → ${dezi(kompWert)}${nullNote}.`, nr: 10 },
+          { text: `Zur letzten Stelle 1 dazu: ${dezi(kompWert)} + ${dezi(1 / 10 ** z.length)} = ${dezi(antw)}.` },
+          { text: `Probe: ${dezi(+(b.toFixed(stellen)))} + ${dezi(antw)} = 1.` },
+          { text: `Ergebnis: ${dezi(antw)}` },
+        ] : [
+          { text: `Regel: jede Ziffer auf 9 ergänzen, dann die letzte Stelle 1 dazu — die Ergänzung ist genau 1.`, nr: 10 },
+          { text: `9 minus jede Ziffer (${[...z].join(", ")}) — Ergänzungen: ${[...komp].join(", ")} — das ergibt ${dezi(kompWert)}${komp.endsWith("0") ? " (die Null am Ende schreibt man nicht)" : ""}.` },
+          { text: `Zur letzten Stelle 1 dazu: ${dezi(kompWert)} + ${dezi(1 / 10 ** z.length)} = ${dezi(antw)}.` },
+          { text: `Probe: ${dezi(+(b.toFixed(stellen)))} + ${dezi(antw)} = 1.` },
+          { text: `Ergebnis: ${dezi(antw)}` },
+        ];
         return {
           frage: `1 − ${dezi(+(b.toFixed(stellen)))}`,
           antwort: antw,
@@ -414,13 +482,7 @@ KRYPTO_KATS.push({
             Ergebnis ${dezi(antw)}.</p>
             <p><b>Sonderfall:</b> Dieselbe Ergänzung brauchst du bei „1 − Wahrscheinlichkeit“
             (Technik 58) — dort heißt sie Gegenwahrscheinlichkeit.</p>`,
-          schritte: [
-            { text: `Regel: jede Ziffer auf 9 ergänzen, dann die letzte Stelle 1 dazu — die Ergänzung ist genau 1.`, nr: 10 },
-            { text: `9 minus jede Ziffer (${[...z].join(", ")}) — Ergänzungen: ${[...komp].join(", ")} — das ergibt ${dezi(kompWert)}${komp.endsWith("0") ? " (die Null am Ende schreibt man nicht)" : ""}.` },
-            { text: `Zur letzten Stelle 1 dazu: ${dezi(kompWert)} + ${dezi(1 / 10 ** z.length)} = ${dezi(antw)}.` },
-            { text: `Probe: ${dezi(+(b.toFixed(stellen)))} + ${dezi(antw)} = 1.` },
-            { text: `Ergebnis: ${dezi(antw)}` },
-          ],
+          schritte,
         };
       },
       html: `<p>Kommazahl zur 1 ergänzen — Ziffer für Ziffer auf 9, letzte Stelle +1.</p>
@@ -447,11 +509,21 @@ KRYPTO_KATS.push({
         };
         let b, f, a;
         do {
-          b = ri(10 ** (z - 1) + 1, 10 ** z - 11);
+          b = stufe <= 1 ? ri(16, 78) : ri(10 ** (z - 1) + 1, 10 ** z - 11);
           f = 10 - (b % 10);                     // b auf glatten Zehner schieben
-          a = ri(b + 11, 10 ** z + f - 1);
+          /* TN3: Stufe 1 bleibt zweistellig — a hoch genug für die
+             Lehn-Stelle, aber a + f ≤ 99. */
+          a = stufe <= 1 ? ri(b + 11, 99 - f) : ri(b + 11, 10 ** z + f - 1);
         } while (b % 10 < 6 || a % 10 >= b % 10 || !keinLeihen(a + f, b + f));
-        const schritte = [
+        /* TN3: Stufe 1 — beide Verschiebungen in einem Schritt, die
+           verschobene Subtraktion als letzter Rechen-Schritt: 3 Schritte
+           statt 5. Ab Stufe 2 jede Verschiebung einzeln (mit Übertrag-
+           Hinweis, sobald einer auftritt). */
+        const schritte = stufe <= 1 ? [
+          { text: `${a} + ${f} = ${a + f}, ${b} + ${f} = ${b + f} — beide Zahlen um ${f} erhöhen, die Differenz bleibt gleich.`, nr: 11 },
+          ...schrittSubBlocke(a + f, b + f),
+          { text: `Ergebnis: ${a - b}` },
+        ] : [
           { text: `Beide Zahlen um ${f} erhöhen — die Differenz bleibt gleich.`, nr: 11 },
           schrittUebertragAdd({ text: `${a} + ${f} = ${a + f}` }, a, f),
           schrittUebertragAdd({ text: `${b} + ${f} = ${b + f}` }, b, f),
@@ -564,6 +636,58 @@ KRYPTO_KATS.push({
     {
       nr: 14, titel: "Überschlag", prio: 3,
       gen(stufe) {
+        /* T4.5-Befund „5→9 flach": die obere Strecke muss spürbar werden.
+           1–3: zweistellig, auf Zehner — bleibt leicht. 4–6: dreistellig,
+           auf Hunderter. 7–9: erst hier die schweren Formen — vierstellige
+           Summanden oder drei Summanden auf einmal. */
+        if (stufe === 3) {
+          if (ri(1, 5) <= 2) {
+            /* Drei Summanden: erst alle runden, dann in zwei Etappen addieren. */
+            let a, b, c;
+            do {
+              a = ri(101, 999); b = ri(101, 999); c = ri(101, 999);
+            } while (a % 100 === 0 || b % 100 === 0 || c % 100 === 0);
+            const ra = Math.round(a / 100) * 100;
+            const rb = Math.round(b / 100) * 100;
+            const rc = Math.round(c / 100) * 100;
+            const summe = ra + rb + rc;
+            return {
+              frage: `${a} + ${b} + ${c} (auf Hunderter gerundet)`,
+              antwort: summe,
+              format: "int",
+              weg: `${a} ≈ ${ra}, ${b} ≈ ${rb}, ${c} ≈ ${rc} → ${ra} + ${rb} = ${ra + rb}, ${ra + rb} + ${rc} = ${summe}`,
+              html: `<p>Erst runden: ${a} ≈ ${ra}, ${b} ≈ ${rb}, ${c} ≈ ${rc}. Dann ${ra} + ${rb} = ${ra + rb}, ${ra + rb} + ${rc} = ${summe} — drei Summanden, zwei Addier-Etappen.</p>
+                <p><b>Sonderfall:</b> Je mehr Summanden, desto mehr kleine Rundungsfehler liegen im Überschlag — für die Größenordnung ist das trotzdem nah genug.</p>`,
+              schritte: [
+                { text: `Erst runden (auf Hunderter): ${a} ≈ ${ra}, ${b} ≈ ${rb}, ${c} ≈ ${rc}.`, nr: 14 },
+                schrittUebertragAdd({ text: `${ra} + ${rb} = ${ra + rb}` }, ra, rb),
+                schrittUebertragAdd({ text: `${ra + rb} + ${rc} = ${summe}` }, ra + rb, rc),
+                { text: `Ergebnis: ${summe}` },
+              ],
+            };
+          }
+          /* Vierstellig: dieselbe Rundung, mehr Stellen im Kopf zu halten. */
+          let a, b;
+          do {
+            a = ri(1001, 9999); b = ri(1001, 9999);
+          } while (a % 100 === 0 || b % 100 === 0);
+          const ra = Math.round(a / 100) * 100;
+          const rb = Math.round(b / 100) * 100;
+          return {
+            frage: `${a} + ${b} (auf Hunderter gerundet)`,
+            antwort: ra + rb,
+            format: "int",
+            weg: `${a} ≈ ${ra}, ${b} ≈ ${rb} → ${ra} + ${rb} = ${ra + rb}`,
+            html: `<p>Erst runden: ${a} ≈ ${ra} und ${b} ≈ ${rb}. Dann ${ra} + ${rb} = ${ra + rb} — vierstellig, aber dasselbe Muster.</p>
+              <p><b>Sonderfall:</b> Rundest du beide nach oben, liegt der Überschlag über dem wahren Wert
+              (${a + b} exakt) — für Abschätzungen in der Krypto (Technik 255) genau das richtige Werkzeug.</p>`,
+            schritte: [
+              { text: `Erst runden (auf Hunderter): ${a} ≈ ${ra}, ${b} ≈ ${rb}.`, nr: 14 },
+              schrittUebertragAdd({ text: `${ra} + ${rb} = ${ra + rb}` }, ra, rb),
+              { text: `Ergebnis: ${ra + rb}` },
+            ],
+          };
+        }
         const rundeAuf = stufe <= 1 ? 10 : 100;
         const z = stufe <= 1 ? 2 : 3;
         /* Neu ziehen, bis beide Zahlen wirklich runden (N1.4: keine

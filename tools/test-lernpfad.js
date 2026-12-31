@@ -791,6 +791,8 @@ function start() {
       8: "Neunerkomplement: 9 − x, immer 1 Übertrag, feste Stellen — Anstieg +0,2",
       9: "Zehnerkomplement: zweistellig minus einstellig mit Leihe — feste Schritte und Stellen, Anstieg +0,3",
       20: "Mit 9 multiplizieren: x10 − n — feste Schritte, Anstieg nur über die Stellen",
+      90: "Teileranzahl-Formel: feste 3 Schritte ((a+1)(b+1)) — Anstieg nur über Exponenten und Produktgröße",
+      35: "Division durch 5: verdoppeln, dann durch 10 — feste 4 Schritte; Banden steigen nur über die Stellen (Familie T36/T37)",
       36: "Division durch 25: ×4 / durch 100 — feste Schritte",
       37: "Wiederholtes Halbieren: halbieren bis ungerade — Schrittzahl variiert zufällig, nicht mit der Stufe",
       51: "Periodische Dezimalzahlen: n/7-Familie — feste Zyklen",
@@ -800,6 +802,7 @@ function start() {
       72: "Birthday Bound: Festform mit Bruch-Antwort — Heuristik sieht den Bitunterschied kaum (Familie T61)",
       88: "Primzahltest bis zur Wurzel: Probierteiler-Schleife — Schrittzahl hängt an der Zahl, nicht an der Stufe",
       94: "Differenz zweier Quadrate: Faktorisieren a = u·v — Rezept konstant",
+      95: "Fermat-Faktorisierung: Kette ≤ 2 Fehlversuche (Befund B.95) — Schrittzahl hängt an der Faktor-Nähe, nicht an der Stufe; Aufstieg über die Zahlengröße je Band",
       111: "Inverses durch Probieren: Probe k·a mod n — Schrittzahl zufällig, nicht stufenabhängig",
       133: "Wurzeln eingrenzen: k² ≤ a < (k+1)² — Rezept konstant",
       144: "Potenzen von −1: Vorzeichenregel — konstante Mini-Aufgaben",
@@ -866,6 +869,35 @@ function start() {
       if (e.d >= 2 && !ausnahme) rueck.push(`T${nr} („${t.titel}“): Stufe 9 endet unter Stufe 1 + 2`);
     }
     gleich(rueck.length, 0, rueck.length ? rueck.join(" · ") : "alle Regeln erfüllt");
+  });
+
+  /* ---------- 18b) TN3: Stufe 1 wirklich leicht (Stationen 1–5) ---------- */
+  pruef("TN3: Stufe 1 — höchstens 2 kleine Rechnungen (≤ 4 Schritte), kleine Zahlen; einstieg(), wo gen(1) zu schwer ist", () => {
+    frisch();
+    /* Stationen 1 bis 5 = 74 Techniken (T4.5-Prüfer-Basis) */
+    const basis = new Set();
+    LERNPFAD_STATIONEN.slice(0, 5).forEach((st) => st.tech.forEach((nr) => basis.add(nr)));
+    /* Ausnahmen mit Grund: die Technik braucht auf jeder Stufe mehr als
+       4 Schritte (z. B. Zerlegung mit Zwischenrechnungen) — der Test
+       verlangt dann nur, dass die Aufgabe die Technik WIRKLICH benutzt. */
+    const AUSNAHMEN = {
+    };
+    const rueck = [];
+    for (const nr of [...basis].sort((x, y) => x - y)) {
+      const t = LP_TECHNIKEN[nr];
+      if (!t || !t.gen) continue;
+      let maxS = 0, ohne = 0;
+      for (let i = 0; i < 15; i++) {
+        SCHWIERIGKEIT.speicherLeeren();
+        const a = SCHWIERIGKEIT.ziehe(t.gen, 1, nr, []);
+        if (!a || !a.frage) { ohne++; continue; }
+        const s = Array.isArray(a.schritte) ? a.schritte.length : 0;
+        if (s > maxS) maxS = s;
+      }
+      if (ohne >= 15) rueck.push(`T${nr} („${t.titel}“): Stufe 1 liefert keine Aufgabe`);
+      else if (maxS > 4 && !AUSNAHMEN[nr]) rueck.push(`T${nr} („${t.titel}“): bis zu ${maxS} Schritte auf Stufe 1`);
+    }
+    gleich(rueck.length, 0, rueck.length ? rueck.join(" · ") : "Stufe 1 überall leicht genug");
   });
 
   /* ---------- 19) T4.3 Pendeln ---------- */
