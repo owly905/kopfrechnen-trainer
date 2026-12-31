@@ -9,14 +9,15 @@ Offline nutzbare Web-App (PWA) fürs Handy (Google Pixel 10 Pro) mit zwei Modi:
 - **Modus 1 – Curriculum** (`tricks.js`): Übungsaufgaben zum aktiven
   Kopfrechen-Trick (aktuell **Trick 1: Zahlen zerlegen**), mit Erklärung des
   schnellen Wegs nach jeder Antwort.
-- **Modus 2 – Krypto** (`krypto/`): 205 Techniken in 10 Kategorien
-  (k01 Addition … k10 Endliche Körper) zum mentalen Krypto-Kopfrechnen —
-  Plus, Multiplikation, Reste, φ, Fermat, Bits, GF(2^m).
+- **Modus 2 – Krypto** (`krypto/`): 220 Techniken in 11 Kategorien
+  (k01 Addition … k11 Elliptische Kurven) zum mentalen Krypto-Kopfrechnen —
+  Plus, Multiplikation, Reste, φ, Fermat, Bits, GF(2^m), elliptische Kurven.
   Mit **Lernpfad**: 13 Stationen, Voraussetzungen, Freischaltung,
   Lernkarten, Einstufungstests (siehe „Der Lernpfad").
 
 Dazu: Fortschritts-Tracking (EMA pro Technik), adaptive Schwierigkeit
-(Stufe 1–3), Tages-Serie, Lexikon, Einstellungen, Import/Export.
+(Krypto: Stufe 1–9 über eine Punkteleiste), Tages-Serie, Lexikon,
+Einstellungen, Import/Export.
 
 Projektordner (Pfad in den Arbeitsnotizen, Repo ist öffentlich und nennt keine Benutzernamen)
 Live: `https://owly905.github.io/kopfrechnen-trainer/`
@@ -70,11 +71,14 @@ Die Startseite zeigt `Station 3 von 13 · 6/17 beherrscht`.
 
 **Freischaltung:**
 
-- **Beherrscht** = mindestens 5 Aufgaben gelöst und Beherrschungswert
-  (EMA) ≥ 75 % — oder im Einstufungstest vollständig richtig gelöst.
-- **Geschafft** = einmal beherrscht gewesen (wird nach jeder Antwort
-  geprüft) oder eingestuft — bleibt **dauerhaft**, auch wenn der Wert
-  später sinkt. Der aktuelle Wert bleibt maßgeblich für Fortschritts-
+- **Beherrscht** = Beherrschungswert (EMA) ≥ 75 % **und** mindestens
+  eine Aufgabe auf Stufe 7 oder höher richtig (bei einer Stufen-Sperre:
+  der höchsten erlaubten Stufe) — oder im Einstufungstest vollständig
+  richtig gelöst.
+- **Geschafft** = einmal beherrscht gewesen **oder** die geschafft-Regel
+  erfüllt (mindestens 5 Aufgaben, EMA ≥ 75 %, Stufe 5 erreicht; bei
+  Sperre die höchste erlaubte) **oder** eingestuft — bleibt
+  **dauerhaft**, auch wenn der Wert später sinkt. Der aktuelle Wert bleibt maßgeblich für Fortschritts-
   anzeige, Schwächen-Auswahl und Wiederholungs-Rotation; **geschafft**
   zählt für Stationen, Voraussetzungen, Stufen-Sperren, Lexikon-Hinweise
   und die Neue-Technik-Grenze. So blockt eine gerutschte Technik später
@@ -116,13 +120,23 @@ pro Runde, Kennzeichnung „auffuellen") und **erst danach mit weiteren
 neuen**. Ganz am Anfang (Pool leer) wird mit weiteren neuen Techniken
 aufgefüllt.
 
-**Schwierigkeit (adaptiv):** neue Techniken starten auf **leicht**;
-3 Richtige in Folge → eine Stufe höher, 2 Falsche in Folge → eine Stufe
-tiefer. Die Stufe wird pro Technik gespeichert. Manche Stufen brauchen
-späteres Material (Technik 2, 35, 36 auf „schwer" brauchen Dezimalzahlen =
-Technik 10): die effektive Stufe bleibt so lange gekappt, bis das
-freigeschaltet ist. Curriculum (Modus 1) behält seine alte,
-klassifikationsbasierte Stufenlogik.
+**Schwierigkeit (adaptiv, Stufe 1–9):** neue Techniken starten auf
+**Stufe 1** (leicht). Jede richtige Antwort füllt eine **Punkteleiste**
+(0–8 Punkte); sind 8 Punkte voll, steigt die Stufe und die Leiste leert
+sich. **3 Falsche in Folge** senken die Stufe um 1. Nach **14 Tagen
+Pause** wird die nächste Aufgabe eine Stufe leichter gestellt — die
+gespeicherte Stufe bleibt dabei erhalten. Die Anzeige zeigt bei der
+Aufgabe zwei Punktreihen: **„Stufe"**
+(9 Punkte, Strich nach dem 4. — der erste volle Punkt hinter dem Strich,
+Stufe 5, heißt „geschafft") und **„Punkte"** (was bis zur nächsten
+Stufe fehlt); volle und leere Punkte unterscheiden sich auch ohne Farbe
+(●/○), Screenreader lesen „Stufe 3 von 9, 3 von 8 Punkten". Dieselbe
+Stufen-Reihe steht im Feedback, Lexikon und auf den Stations-Karten;
+nach einem Auf- oder Abstieg benennt der Feedback-Satz die Änderung.
+Manche Stufen brauchen späteres Material (Technik 2, 35, 36 ab Stufe 7
+brauchen Dezimalzahlen = Technik 10): die effektive Stufe bleibt so
+lange gekappt, bis das freigeschaltet ist. Curriculum (Modus 1) behält
+seine alte, klassifikationsbasierte Stufenlogik.
 
 **Daten:** Lernpfad-Fortschritt liegt in `kr.lernpfad` (frei, eingestuft,
 gesehene Lernkarten, offene Stationen, Wiederholungs-Zähler, geschafft)
