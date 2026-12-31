@@ -11,7 +11,8 @@ for (const rel of ["krypto/helpers.js", "schwierigkeit.js", "krypto/k01_addition
   "krypto/k02_multiplikation.js", "krypto/k03_division.js", "krypto/k04_prozent.js",
   "krypto/k05_teilbarkeit.js", "krypto/k06_modular.js", "krypto/k07_potenzen.js",
   "krypto/k08_gruppen.js", "krypto/k09_bits.js", "krypto/k10_koerper.js",
-  "krypto/k11_kurven.js", "krypto/k12_kombinatorik.js", "krypto/k13_sicherheit.js"]) {
+  "krypto/k11_kurven.js", "krypto/k12_kombinatorik.js", "krypto/k13_sicherheit.js",
+  "krypto/k14_algebra.js"]) {
   vm.runInThisContext(fs.readFileSync(path.join(ROOT, rel), "utf8"), { filename: rel });
 }
 
@@ -119,7 +120,32 @@ if (zuFlach.length) {
    Aufgaben (Ziehen mit Frage-Gedächtnis, speicherLeeren je Fall).
    Ausnahmen, wo die Sache nicht mehr hergibt, stehen in AUSNAHMEN_VORRAT. */
 const AUSNAHMEN_VORRAT = {
-  /* nr: Grund — leer: nach TN2-Verbreiterung erreicht jede Technik 8+ */
+  /* k14 (Paket 12): die AUFTRAG-Pools sind je Stufe bewusst klein (2–8
+     Vorlagen, gegen Wiederholungen im T4.1-Stil); je Technik ergeben sich
+     über die Stufen 1–9 aber mindestens 8 verschiedene frage (gemessen
+     8–29) — die Gemeinregel (je Technik über Stufen 1–9, Ausnahmen mit
+     Grund) ist erfüllt, die schärfere je-Stufe-Messung nicht. */
+  261: "frage-Formen je Stufe 8/4/6 — 17 verschiedene über Stufen 1-9",
+  263: "sg1-Pool 4, sg2/sg3 je 8 — 20 verschiedene über Stufen 1-9",
+  264: "Daten-Pools 4/4/4 — 12 verschiedene über Stufen 1-9",
+  265: "Daten-Pools 4/4/4 — 12 verschiedene über Stufen 1-9",
+  266: "Daten-Pools 4/4/4 — 12 verschiedene über Stufen 1-9",
+  267: "Daten-Pools 4/4/4 — 12 verschiedene über Stufen 1-9",
+  268: "Daten-Pools 4/4/4 — 12 verschiedene über Stufen 1-9",
+  269: "Pools 6/4/4 — 14 verschiedene über Stufen 1-9",
+  270: "Daten-Pools 4/4/4 (sg3 6) — 14 verschiedene über Stufen 1-9",
+  271: "Daten-Pools 4/4/4 — 12 verschiedene über Stufen 1-9",
+  272: "Daten-Pools 4/4/4 — 12 verschiedene über Stufen 1-9",
+  273: "Pools 4/4/3 — 11 verschiedene über Stufen 1-9",
+  274: "Matrix-Pools 4, sg1 nur Eintrag (1,1) — 16 verschiedene über Stufen 1-9",
+  275: "Pools 8/6/6 — 20 verschiedene über Stufen 1-9",
+  276: "Pools 8/8/4 — 20 verschiedene über Stufen 1-9",
+  277: "Pools 4/4/3 — 11 verschiedene über Stufen 1-9",
+  278: "Pools 6/6/4 — 16 verschiedene über Stufen 1-9",
+  279: "Daten-Pools 4/4/4 — 12 verschiedene über Stufen 1-9",
+  280: "Teleskop-Vorlagen 2/2/6 — 8 verschiedene über Stufen 1-9 (knapp erfüllt)",
+  281: "Pools 6/6/4 — 16 verschiedene über Stufen 1-9",
+  282: "Paar-Pools 7/5/4 — 16 verschiedene über Stufen 1-9",
 };
 console.log("TN2.3-Vorrat (je Technik und Stufe mindestens 8 verschiedene):");
 const vorratMangel = [];

@@ -145,7 +145,7 @@ KRYPTO_KATS.push({
             `${100 + a} × ${100 - a} = ? (Ränder um 100 — Differenz-Formel)`,
           ]);
           schritte = [
-            { text: `Ränder um 100: (${100 + a}) × (${100 - a}) = (100 + ${a}) × (100 − ${a}).` },
+            { text: `Ränder um 100 — (${100 + a}) × (${100 - a}) = (100 + ${a}) × (100 − ${a}).` },
             { text: `Differenz-Formel: 100² − ${a}² = 10000 − ${a * a}.` },
             { text: `10000 − ${a * a} = ${e}.` },
             { text: `Ergebnis: ${e}` },
@@ -161,7 +161,7 @@ KRYPTO_KATS.push({
             e = 10000 - a * a;
             frage = `${100 + a} × ${100 - a} = ? (Ränder um 100 — Differenz-Formel)`;
             schritte = [
-              { text: `Ränder um 100: (${100 + a}) × (${100 - a}) = (100 + ${a}) × (100 − ${a}).` },
+              { text: `Ränder um 100 — (${100 + a}) × (${100 - a}) = (100 + ${a}) × (100 − ${a}).` },
               { text: `100² = 10000 und ${a}² = ${a * a}.` },
               { text: `10000 − ${a * a} = ${e}.` },
               { text: `Ergebnis: ${e}` },
@@ -184,7 +184,7 @@ KRYPTO_KATS.push({
           antwort: e,
           format: "int",
           weg,
-          html: `<p>Binomische Formeln: (x + a)^2 = x^2 + 2ax + a^2 und
+          html: `<p>Binomische Formeln: (x + a)^2 = x^2 + 2 · a · x + a^2 und
             (x + a) × (x − a) = x^2 − a^2.</p>
             <p><b>Beispiel:</b> 103 × 97 = (100 + 3) × (100 − 3) = 100^2 − 3^2 = 9991.</p>
             <p><b>Sonderfall:</b> bei (x − a)² wechselt die mittlere Zahl das
@@ -389,7 +389,7 @@ KRYPTO_KATS.push({
           frage = `In einer Gruppe der Ordnung ${q}: g^${d[0]} · g^${d[1]} = g^? — gefragt ist der Exponent (modulo ${q}).`;
           schritte = [
             { text: `Gleiche Basis — addieren: ${d[0]} + ${d[1]} = ${roh}.` },
-            { text: `Die Ordnung ${q} — der Exponent zählt modulo ${q}: ${roh} − ${q} = ${e}.` },
+            { text: `Die Ordnung ${q} — der Exponent zählt modulo ${q}, also ${roh} − ${q} = ${e}.` },
             { text: `g^${d[0]} · g^${d[1]} = g^${e} (modulo ${q}).` },
             { text: `Ergebnis: ${e}` },
           ];
@@ -435,14 +435,14 @@ KRYPTO_KATS.push({
           weg = `g^${d[0]} / g^${d[1]} = g^${e}.`;
         } else if (sg === 2) {
           e = d[0] - d[1] - d[2];
-          frage = `g^${d[0]} / g^${d[1]} / g^${d[2]} = g^? — gefragt ist der Exponent.`;
+          frage = `(g^${d[0]} / g^${d[1]}) / g^${d[2]} = g^? — gefragt ist der Exponent.`;
           schritte = [
             { text: `Ersten zwei: ${d[0]} − ${d[1]} = ${d[0] - d[1]}.` },
             { text: `Dann: ${d[0] - d[1]} − ${d[2]} = ${e}.` },
-            { text: `g^${d[0]} / g^${d[1]} / g^${d[2]} = g^${e}.` },
+            { text: `(g^${d[0]} / g^${d[1]}) / g^${d[2]} = g^${e}.` },
             { text: `Ergebnis: ${e}` },
           ];
-          weg = `g^${d[0]} / g^${d[1]} / g^${d[2]} = g^${e}.`;
+          weg = `(g^${d[0]} / g^${d[1]}) / g^${d[2]} = g^${e}.`;
         } else {
           const q = d[2];
           const roh = d[0] - d[1];
@@ -454,7 +454,7 @@ KRYPTO_KATS.push({
             { text: `g^${d[0]} / g^${d[1]} = g^${e} (modulo ${q}).` },
             { text: `Ergebnis: ${e}` },
           ];
-          weg = `g^${d[0]} / g^${d[1]} = g^${roh} = g^${e} (modulo ${q}).`;
+          weg = `g^${d[0]} / g^${d[1]} = g^${e} (modulo ${q}).`;
         }
         return {
           frage,
@@ -973,8 +973,10 @@ KRYPTO_KATS.push({
         const zweite = s === 1 ? [m.e, m.g] : [m.f, m.h];
         const e = erste[0] * zweite[0] + erste[1] * zweite[1];
         const frage = `Die Matrizen [[${m.a}, ${m.b}], [${m.c}, ${m.d}]] und [[${m.e}, ${m.f}], [${m.g}, ${m.h}]] multipliziert — gefragt ist der Eintrag Zeile ${z}, Spalte ${s} (als Zahl).`;
+        const zW = z === 1 ? "Erste" : "Zweite";
+        const sW = s === 1 ? "erste" : "zweite";
         const schritte = [
-          { text: `Zeile ${z} mal Spalte ${s}: ${erste[0]} · ${zweite[0]} + ${erste[1]} · ${zweite[1]} = ${erste[0] * zweite[0]} + ${erste[1] * zweite[1]}.` },
+          { text: `${zW} Zeile mal ${sW} Spalte: ${erste[0]} · ${zweite[0]} + ${erste[1]} · ${zweite[1]} = ${erste[0] * zweite[0]} + ${erste[1] * zweite[1]}.` },
           { text: `${erste[0] * zweite[0]} + ${erste[1] * zweite[1]} = ${e}.` },
           { text: `Ergebnis: ${e}` },
         ];
@@ -1394,9 +1396,10 @@ KRYPTO_KATS.push({
       nr: 282, titel: "Geschickt umordnen", prio: 3,
       gen(stufe) {
         /* Zahlen so ordnen, dass Paare runde Summen ergeben (AUFTRAG
-           282): 17 + 58 + 83 + 42 = 200 — Paare zu 100. sg1 vier Zahlen
-           zu 100, sg2 zu 1000, sg3 sechs Zahlen zu 100. Die Paare liegen
-           in der Frage NICHT nebeneinander. Pools 6/4/3. */
+           282): 17 + 58 + 83 + 42 = 200 — Paare zu 100. sg1 vier oder
+           sechs Zahlen zu 100, sg2 zu 1000, sg3 sechs oder acht zu 100
+           (gemischte Paarzahl, damit die Antwort nicht konstant ist).
+           Die Paare liegen in der Frage NICHT nebeneinander. Pools 7/5/4. */
         const sg = stufe <= 1 ? 1 : stufe === 2 ? 2 : 3;
         const daten = sg === 1
           ? [{ z: [17, 58, 83, 42], p: [[17, 83], [58, 42]] },
@@ -1404,15 +1407,18 @@ KRYPTO_KATS.push({
              { z: [19, 44, 81, 56], p: [[19, 81], [44, 56]] },
              { z: [36, 28, 64, 72], p: [[36, 64], [28, 72]] },
              { z: [13, 55, 87, 45], p: [[13, 87], [55, 45]] },
-             { z: [21, 38, 79, 62], p: [[21, 79], [38, 62]] }]
+             { z: [21, 38, 79, 62], p: [[21, 79], [38, 62]] },
+             { z: [18, 46, 35, 82, 65, 54], p: [[18, 82], [46, 54], [35, 65]] }]
           : sg === 2
             ? [{ z: [137, 214, 863, 786], p: [[137, 863], [214, 786]] },
                { z: [125, 362, 875, 638], p: [[125, 875], [362, 638]] },
                { z: [246, 133, 754, 867], p: [[246, 754], [133, 867]] },
-               { z: [158, 273, 842, 727], p: [[158, 842], [273, 727]] }]
-            : [{ z: [17, 58, 83, 42, 29, 71], p: [[17, 83], [58, 71], [42, 29]] },
+               { z: [158, 273, 842, 727], p: [[158, 842], [273, 727]] },
+               { z: [217, 348, 456, 783, 652, 544], p: [[217, 783], [348, 652], [456, 544]] }]
+            : [{ z: [17, 58, 29, 83, 71, 42], p: [[17, 83], [58, 42], [29, 71]] },
                { z: [26, 34, 66, 74, 19, 81], p: [[26, 74], [34, 66], [19, 81]] },
-               { z: [47, 23, 53, 77, 35, 65], p: [[47, 53], [23, 77], [35, 65]] }];
+               { z: [47, 23, 53, 77, 35, 65], p: [[47, 53], [23, 77], [35, 65]] },
+               { z: [12, 45, 27, 36, 88, 73, 64, 55], p: [[12, 88], [45, 55], [27, 73], [36, 64]] }];
         const d = wahle(daten);
         const rund = sg === 2 ? 1000 : 100;
         const s = d.p.length * rund;

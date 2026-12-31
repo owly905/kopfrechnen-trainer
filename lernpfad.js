@@ -68,6 +68,7 @@ const LERNPFAD_STATIONEN = [
   { titel: "Elliptische Kurven", tech: [206, 207, 208, 209, 212, 210, 211, 213, 214, 215, 216, 217, 218, 219, 220] },
   { titel: "Kombinatorik", tech: [221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238] },
   { titel: "Sicherheitsparameter", tech: [239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258] },
+  { titel: "Algebraische Vereinfachung", tech: [259, 260, 261, 262, 263, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280, 281, 282] },
 ];
 
 /* Direkte Voraussetzungen pro Technik (meist 0–3), immer aus derselben
@@ -148,6 +149,17 @@ const LERNPFAD_VORAUS = {
   /* 255-258: Wachstums-Vergleiche an 239 (2^10 ≈ 10^3) und den
      Union-Bound/Wurzel/log₂-Techniken der Station selbst. */
   255: [239], 256: [255, 126], 257: [246, 248, 249], 258: [246, 245],
+  /* Station 16 — Algebra: Ausklammern am Distributivgesetz (15), binomische
+     Formeln an den Quadratzahlen (119/120), Exponenten-Regeln an den
+     Potenz-Techniken (128/129/130) und der Gruppenordnung (145/151),
+     modulares Kürzen am Divisionsrest und ggT (96/91), modulare Systeme
+     an Lineare Kongruenzen (115), Teleskop an Brüche und Kürzen (40/44). */
+  259: [15], 260: [259], 261: [119, 120], 262: [2, 33],
+  263: [96, 91], 264: [128, 151], 265: [129, 145], 266: [130, 145],
+  267: [111, 145], 268: [128, 264], 269: [15, 126], 270: [262, 15],
+  271: [115, 270], 272: [34, 236], 273: [272, 236], 274: [15],
+  275: [274], 276: [275, 112], 277: [270], 278: [15],
+  279: [128, 266], 280: [40, 44], 281: [1, 2], 282: [1, 16],
 };
 
 /* Stufen-Sperren: Technik -> Stufe -> nötige Techniken (beherrscht).

@@ -506,6 +506,9 @@ function start() {
        ist mit Wahrscheinlichkeit quote richtig — dauerhaft, nicht wie
        früher „am Anfang schlecht, dann gefestigt". Wie in der App zählt
        jede Antwort auch für geschafft (nachAntwort). */
+    /* Obergrenze je Lauf: mit Station 16 (Paket 12) braucht der
+       100-%-Lerner mehr Runden — 2500 reichten für 15 Stationen. */
+    const OBERGRENZE = 4000;
     const mulberry32 = (seed) => () => {
       seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
       let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
@@ -527,8 +530,9 @@ function start() {
          2500 Runden erhöht; die niedrigen Quoten laufen bewusst bis zum
          Anschlag, um „hängt nirgends" zu zeigen. Der Schwanz (VORAUS-
          Kette 214→220, Station 13) grindet sequenziell und braucht die
-         letzten ~100 Runden. */
-      while (runde < 2500) {
+         letzten ~100 Runden. Station 16 (Paket 12) verlängert den
+         Pfad erneut — Obergrenze jetzt OBERGRENZE. */
+      while (runde < OBERGRENZE) {
         runde++;
         const offenVor = LP_REIHENFOLGE.filter((nr) =>
           LERNPFAD.istFrei(nr) && !!(STATS.daten.t[LP_TECHNIKEN[nr].key] || {}).n &&
@@ -567,7 +571,7 @@ function start() {
       /* Ziele: 100 % lernt alles; 85 % kommt bis Station 10; 70 % schafft
          mindestens Station 4 — Schwankungen fangen sich, weil geschafft
          dauerhaft zählt und Blockaden nicht mehr ewig halten. */
-      if (quote >= 1) wahr(fertig, `100 % (Länge ${laenge}) lernt innerhalb von 2500 Runden alles`);
+      if (quote >= 1) wahr(fertig, `100 % (Länge ${laenge}) lernt innerhalb von ${OBERGRENZE} Runden alles`);
       if (quote === 0.85) wahr(LERNPFAD.istStationOffen(9), `85 % (Länge ${laenge}, Seed ${seed}) erreicht Station 10`);
       if (quote === 0.7) wahr(LERNPFAD.istStationOffen(3), `70 % (Länge ${laenge}, Seed ${seed}) erreicht Station 4`);
       return {
@@ -585,7 +589,7 @@ function start() {
         for (let seed = 1; seed <= 3; seed++) ergebnisse.push(sim(quote, laenge, seed));
       });
     });
-    console.log("  Simulationen (2500 Runden Obergrenze; Stationen nach Runde 50/100/250/500/1000, „✓“ = schon fertig):");
+    console.log(`  Simulationen (${OBERGRENZE} Runden Obergrenze; Stationen nach Runde 50/100/250/500/1000, „✓“ = schon fertig):`);
     ergebnisse.forEach((e) =>
       console.log(`  Lerner ${e.quote}${e.seed ? ` · Seed ${e.seed}` : ""} · Länge ${e.laenge} — fertig ${e.fertig}, ` +
         `Station ${e.station} · Stationen: ${e.stationen.join("/")} · max. offen (nie geschafft): ${e.maxOffen} · ` +
@@ -833,6 +837,12 @@ function start() {
          Zufalls-größe von x innerhalb der p-Bänder — die Gruppenwechsel
          3→4 und 6→7 fallen je Lauf teils unter 25 %, teils nicht. */
       206: "Kurvengleichung: schweres Drittel der Vorfahre-stufe (großes x bei kleinem p) liegt über dem leichten der nächsten — Bandierung im Folgetreffen",
+      /* k14 (Paket 12): Rezepte mit fester Schritt- und Stellenzahl —
+         der Schwere-Anstieg Stufe 1 → 9 liegt unter der 2-Punkte-Schwelle. */
+      269: "Substitution: sg3 ersetzt die zwei Platzhalter durch einen (x = 2^k) — weniger Zahlen in frage/schritte als sg1, Rezeptform gleich",
+      274: "Kleine Matrizen multiplizieren: festes 3-Schritte-Rezept, einstellige Pools — sg3 fragt nur weitere Einträge derselben Form ab",
+      275: "Determinanten: festes ad − bc-Rezept; sg3 wächst nur in den Ziffern, a·d ≈ b·c hält die Antwort klein",
+      277: "Gauß-Elimination: sg3 Dreiecksform — 4 Schritte, aber kleine Zahlen; die 3 × 3-Struktur sieht die Heuristik in schritte/frage kaum",
     };
     /* strukturelle Ausnahme je Gruppe EINMAL messen (nicht je Lauf) */
     const struktur = new Map();

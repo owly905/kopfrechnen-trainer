@@ -37,6 +37,7 @@ const DATEIEN = [
   "krypto/k11_kurven.js",
   "krypto/k12_kombinatorik.js",
   "krypto/k13_sicherheit.js",
+  "krypto/k14_algebra.js",
   "formel.js",
   "runde.js",
   "vendor/katex/katex.min.js",
