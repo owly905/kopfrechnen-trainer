@@ -11,7 +11,7 @@ for (const rel of ["krypto/helpers.js", "schwierigkeit.js", "krypto/k01_addition
   "krypto/k02_multiplikation.js", "krypto/k03_division.js", "krypto/k04_prozent.js",
   "krypto/k05_teilbarkeit.js", "krypto/k06_modular.js", "krypto/k07_potenzen.js",
   "krypto/k08_gruppen.js", "krypto/k09_bits.js", "krypto/k10_koerper.js",
-  "krypto/k11_kurven.js"]) {
+  "krypto/k11_kurven.js", "krypto/k12_kombinatorik.js"]) {
   vm.runInThisContext(fs.readFileSync(path.join(ROOT, rel), "utf8"), { filename: rel });
 }
 
