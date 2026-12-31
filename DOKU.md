@@ -135,8 +135,13 @@ Stufen-Reihe steht im Feedback, Lexikon und auf den Stations-Karten;
 nach einem Auf- oder Abstieg benennt der Feedback-Satz die Änderung.
 Manche Stufen brauchen späteres Material (Technik 2, 35, 36 ab Stufe 7
 brauchen Dezimalzahlen = Technik 10): die effektive Stufe bleibt so
-lange gekappt, bis das freigeschaltet ist. Curriculum (Modus 1) behält
-seine alte, klassifikationsbasierte Stufenlogik.
+lange gekappt, bis das freigeschaltet ist. **Auch Modus 1
+(Curriculum-Tricks) nutzt dieselben Stufen und Punkte** (TN4): neue
+Tricks starten auf Stufe 1 und steigen mit denselben Punkten auf und
+ab; die Klassifikation (neu/schwach/ok/sicher) steuert nur noch, wie
+oft ein Trick drankommt, nicht mehr die Stufe. Bei der Umstellung
+behalten alte Bestände ihre bisher klassifikationsbasierte Stufe
+(sicher → 7, ok → 4, schwach → 1, nie geübt → 1).
 
 **Ziehen und Wiederholungen (TN2, TN1):** je Stufe zieht die App aus dem
 Drittel des Generator-Pools, das zur Stufe passt (Stufe 1/4/7 das

@@ -205,7 +205,7 @@ function start() {
   });
 
   /* ---------- 6) Schwierigkeit ---------- */
-  pruef("Stufen: 8 Punkte hoch, 3 Falsche runter (nie unter 0/1), Sperre kappe; Curriculum abgeleitet", () => {
+  pruef("Stufen: 8 Punkte hoch, 3 Falsche runter (nie unter 0/1), Sperre kappe; Curriculum wie Modus 2 (TN4)", () => {
     frisch();
     const k2 = LP_TECHNIKEN[2].key;
     const k10 = LP_TECHNIKEN[10].key;
@@ -228,10 +228,14 @@ function start() {
     gleich(LERNPFAD.stufeFuer(2, 9), 6, "auch Stufe 9 von Technik 2 kapppt auf 6");
     meistern(10);
     gleich(LERNPFAD.stufeFuer(2, 7), 7, "nach Technik 10: Stufe 7 frei");
-    /* Curriculum-Keys (t…): Klassifikation, Mapping wie die Migration */
+    /* Curriculum-Keys (t…): TN4 — dieselben Punkte-Regeln wie Modus 2,
+       neue Tricks starten auf Stufe 1 (kein Klassifikations-Sprung mehr) */
     const tk = "t1:zerlegen";
-    for (let i = 0; i < 3; i++) STATS.aktualisieren(tk, true, 1);
-    gleich(STATS.stufe(tk), 4, "Curriculum „ok“: Stufe 4 (mittleres Drittel)");
+    gleich(STATS.stufe(tk), 1, "neuer Trick: Stufe 1");
+    STATS.aktualisieren(tk, true, 1);
+    gleich(STATS.stufe(tk), 1, "1 Punkt: noch Stufe 1");
+    for (let i = 0; i < 7; i++) STATS.aktualisieren(tk, true, 1);
+    gleich(STATS.stufe(tk), 2, "8 Punkte: Stufe 2 — dieselben Regeln wie in Modus 2");
     /* T2.10: feste Stufe bleibt leicht/normal/schwer = mittleres Drittel */
     EINST.adaptiv = false;
     EINST.stufe = 2;
@@ -377,6 +381,40 @@ function start() {
     STATS.importieren(JSON.stringify(altOhne));
     wahr(LERNPFAD.istBeherrscht(1), "alter Export: Einstufung von 1 bleibt erhalten");
     gleich(LERNPFAD.einstufung(0).length, 12, "alter Export: 1 zählt als erledigt (13-1)");
+  });
+
+  /* ---------- 9b) TN4-Migration: Modus 1 erbt die bisherige Stufe ---------- */
+  pruef("TN4-Migration: t…-Keys erben die bisherige Stufe (sicher 7, ok 4, schwach 1, neu 1), k…-Keys bleiben", () => {
+    frisch();
+    const k9 = LP_TECHNIKEN[9].key;
+    const alt = {
+      t: {
+        "t9:bsp-sicher": { n: 20, r: 19, ema: 0.96, zeiten: [], letzte: "2026-12-05" },
+        "t9:bsp-schwach": { n: 6, r: 2, ema: 0.4, zeiten: [], letzte: "2026-12-05" },
+        "t9:bsp-ok": { n: 8, r: 6, ema: 0.8, zeiten: [], letzte: "2026-12-05" },
+        "t9:bsp-neu": { n: 0, r: 0, ema: null, zeiten: [], letzte: null },
+        /* k…-Key mit bereits geführter Stufe (Stand nach T2) — unangetastet */
+        [k9]: { n: 4, r: 4, ema: 1, zeiten: [], letzte: "2026-12-05",
+          stufe: 9, folge: 0, punkte: 2, maxStufe: 9, maxOkStufe: 9 },
+      },
+      serie: { letzter: "2026-12-05", anzahl: 2 },
+      heute: 1,
+      gesamt: 38,
+    };
+    STATS.importieren(JSON.stringify(alt));
+    gleich(STATS.daten.t["t9:bsp-sicher"].stufe, 7, "„sicher“-Trick erbt Stufe 7");
+    gleich(STATS.daten.t["t9:bsp-schwach"].stufe, 1, "„schwach“-Trick erbt Stufe 1");
+    gleich(STATS.daten.t["t9:bsp-ok"].stufe, 4, "„ok“-Trick erbt Stufe 4");
+    gleich(STATS.daten.t["t9:bsp-neu"].stufe, 1, "nie geübter Trick startet auf Stufe 1");
+    gleich(STATS.daten.t[k9].stufe, 9, "k…-Key: geführte Stufe bleibt unangetastet");
+    gleich(STATS.daten.v, 4, "Datenstand 4 ist vermerkt");
+    /* ab jetzt zählen die Punkte auch für t…-Keys (Punkte-Regeln wie Modus 2) */
+    STATS.aktualisieren("t9:bsp-neu", true, 1);
+    gleich(STATS.daten.t["t9:bsp-neu"].punkte, 1, "erster Punkt beim t…-Key");
+    /* Re-Import des neuen Exports: die ererbten Stufen bleiben (v gesetzt) */
+    STATS.importieren(STATS.exportieren());
+    gleich(STATS.daten.t["t9:bsp-sicher"].stufe, 7, "Re-Import: ererbte Stufe bleibt");
+    gleich(STATS.daten.t["t9:bsp-neu"].punkte, 1, "Re-Import: Punkte bleiben");
   });
 
   /* ---------- 10) App-Filter (kryptoPool) ---------- */
@@ -875,8 +913,11 @@ function start() {
     gleich(STATS.stufe(kKey(1)), 1, "alt „schwach“ (Stufe 1) bleibt Stufe 1");
     gleich(STATS.stufe(kKey(3)), 4, "alt „ok“ (Stufe 2) → Stufe 4 (mittleres Drittel)");
     gleich(STATS.stufe(kKey(5)), 7, "alt „sicher“ (Stufe 3) → Stufe 7");
-    gleich(STATS.daten.t["t1:zerlegen"].stufe, 7, "Curriculum-Key wird genauso gemappt (gespeichert)");
-    gleich(STATS.stufe("t1:zerlegen"), 1, "Curriculum-Anzeige bleibt klassifikationsbasiert (EMA 0,5 → schwach → 1)");
+    gleich(STATS.daten.t["t1:zerlegen"].stufe, 1, "TN4: Curriculum-Key erbt die bisherige Anzeige-Stufe (EMA 0,5 → schwach → 1)");
+    gleich(STATS.stufe("t1:zerlegen"), 1, "TN4: die gespeicherte Stufe ist jetzt maßgeblich (dieselbe wie vorher angezeigt)");
+    /* TN4: ab jetzt führt auch der Curriculum-Key seine Stufe mit Punkten */
+    STATS.aktualisieren("t1:zerlegen", true, 1);
+    gleich(STATS.daten.t["t1:zerlegen"].punkte, 1, "TN4: erster Punkt beim Curriculum-Key");
     /* wie in der App: einmal beherrscht genügt für die geschafft-Liste —
        nur 5 (n 9, EMA 0,78, jetzt Stufe 7) ist alt-beherrscht */
     LERNPFAD.nachAntwort(5, kKey(5));

@@ -71,6 +71,28 @@ const STATS = (() => {
       /* T2.3: folge zählt jetzt nur noch Falsche in Folge */
       e.folge = Number.isInteger(e.folge) && e.folge >= 0 ? e.folge : 0;
     });
+    /* TN4-Migration (einmal — Datenstand v4 in daten.v): Modus 1 zählt
+       jetzt dieselben Punkte wie Modus 2 (samt Anzeige). Die Curriculum-
+       Tricks (t…) hatten bisher keine geführte Stufe — erfasse
+       aktualisierte nur k…-Keys, stufe() las live die Klassifikation.
+       Die gespeicherte Stufe auf genau diesen Stand heben: schwach → 1,
+       ok → 4, sicher → 7, nie geübt → 1; maxStufe/maxOkStufe wie bei der
+       Umstellung in Modus 2 (T2.8) mitziehen. k…-Keys bleiben
+       unangetastet — ihre Stufe wird seit T2 geführt. */
+    if (daten.v !== 4) {
+      Object.keys(daten.t).forEach((k) => {
+        if (/^k\d\d:/.test(k)) return;
+        const e = daten.t[k];
+        const kl = klassifikation(k);
+        e.stufe = e.n === 0 ? 1 : kl === "sicher" ? 7 : kl === "schwach" ? 1 : 4;
+        e.maxStufe = Math.max(Number(e.maxStufe) || 1, e.stufe);
+        const altBeherrscht = e.n >= W.aufgabenGeschafft && e.ema != null && e.ema >= W.erfolgGeschafft;
+        if (altBeherrscht) {
+          e.maxOkStufe = Math.max(Number(e.maxOkStufe) || 0, Math.max(e.stufe, W.stufeBeherrscht));
+        }
+      });
+      daten.v = 4;
+    }
   }
 
   /* Tageswechsel nachtragen: „heute" auf 0 setzen, wenn seit der letzten
@@ -99,8 +121,9 @@ const STATS = (() => {
        unter 0). Bei 8 Punkten eine Stufe höher, Punkte wieder bei 0;
        3 Falsche in Folge eine Stufe tiefer (nie unter 1), Punkte wieder
        bei 0. Keine Abkürzung für lange Serien. maxStufe/maxOkStufe
-       merken sich, wie hoch die Technik je war (geschafft/beherrscht). */
-    if (EINST.adaptiv && /^k\d\d:/.test(k)) {
+       merken sich, wie hoch die Technik je war (geschafft/beherrscht).
+       TN4: dieselben Regeln in BEIDEN Modi — auch Curriculum-Tricks (t…). */
+    if (EINST.adaptiv) {
       e.punkte = ok ? (e.punkte || 0) + 1 : Math.max(0, (e.punkte || 0) - 1);
       if (ok) e.maxOkStufe = Math.max(e.maxOkStufe || 0, e.stufe);
       e.folge = ok ? 0 : (e.folge || 0) + 1;
@@ -132,23 +155,17 @@ const STATS = (() => {
     return "sicher";
   }
 
-  /* Feinstufen 1–9 (T1): Krypto-Techniken (Lernpfad) haben ihre Stufe
-     gespeichert, neue starten auf 1 — auch in Modus 1, denn beide Modi
-     nutzen dieselben k…-Keys. Curriculum-Tricks (t…): adaptiv nach
-     Klassifikation, mit derselben Mapping-Regel wie die Migration
-     (1 → 1, 2 → 4, 3 → 7). Feste Stufe in den Einstellungen bleibt
-     leicht/normal/schwer und heißt mittleres Drittel: 2/5/8 (T2.10). */
+  /* Feinstufen 1–9 (T1, TN4): alle Typen haben ihre Stufe gespeichert,
+     neue starten auf 1 — in beiden Modi (TN4: auch Curriculum-Tricks
+     t…, die bisher adaptiv nach Klassifikation zogen). Die
+     Klassifikation steuert weiter Auswahlgewicht (gewicht) und
+     Schwachstellen-Anzeige, nicht mehr die Stufe. Feste Stufe in den
+     Einstellungen bleibt leicht/normal/schwer und heißt mittleres
+     Drittel: 2/5/8 (T2.10). */
   function stufe(k) {
     if (!EINST.adaptiv) return [2, 5, 8][Math.min(3, Math.max(1, EINST.stufe)) - 1];
-    if (/^k\d\d:/.test(k)) {
-      const e = daten.t[k];
-      return e && Number.isInteger(e.stufe) && e.stufe >= 1 && e.stufe <= 9 ? e.stufe : 1;
-    }
-    switch (klassifikation(k)) {
-      case "schwach": return 1;
-      case "sicher": return 7;
-      default: return 4;
-    }
+    const e = daten.t[k];
+    return e && Number.isInteger(e.stufe) && e.stufe >= 1 && e.stufe <= 9 ? e.stufe : 1;
   }
 
   /* T2.4: Tage seit der letzten Aufgabe (null = nie geübt). Die
@@ -256,7 +273,10 @@ const STATS = (() => {
   }
 
   function zuruecksetzen() {
-    daten = { t: {}, serie: { letzter: "", anzahl: 0 }, heute: 0, gesamt: 0 };
+    /* TN4: frischer Datenstand gleich mit v4 — sonst würde die Migration
+       beim nächsten Start die frisch geführten Stufen wieder aus der
+       Klassifikation ableiten. */
+    daten = { v: 4, t: {}, serie: { letzter: "", anzahl: 0 }, heute: 0, gesamt: 0 };
     speichern();
   }
 
