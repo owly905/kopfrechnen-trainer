@@ -110,7 +110,7 @@ const CHECKS = {
     else {
       const m = /(\d+) Hintergrundbilder und (\d+) Klingeltöne/.exec(fr)
         || /Münze \((\d+) Seiten\) und ein Würfel \((\d+) Seiten\)/.exec(fr)
-        || /(\d+) rote und (\d+) grüne Schalter/.exec(fr)
+        || /einen roten Schalter mit (\d+) Stellungen und einen grünen mit (\d+)/.exec(fr)
         || /erst durch (\d+) Tore und dann durch (\d+) Gassen/.exec(fr)
         || /(\d+) Vorspeisen mit (\d+) Hauptgerichten/.exec(fr);
       if (m) f = [+m[1], +m[2]];
@@ -275,6 +275,10 @@ const CHECKS = {
       for (let i = 0; i <= st; i++) s += Math.pow(2, i);
       return gleich(t, s, "geometrische Summe");
     }
+    /* m = 2: explizite Liste ohne Ellipse (1 + 2 + 4). */
+    if (/1 \+ 2 \+ 4/.test(fr) || /1, dann 2, dann 4 Kopien/.test(fr)) {
+      return gleich(t, 7, "geometrische Summe");
+    }
     return fehl("Summe");
   },
   /* Arithmetische Summen — Summe unabhängig aufsummieren. */
@@ -340,8 +344,8 @@ const CHECKS = {
     if (!m) return fehl("Farben");
     const r = +m[1], b = +m[2];
     const mit = fr.includes("mit Zurücklegen");
-    const beideRot = fr.includes("beide rot");
-    const beideBlau = fr.includes("beide blau");
+    const erstFarbe = fr.includes("beide rot") || fr.includes("beide schwarz");
+    const zweitFarbe = fr.includes("beide blau") || fr.includes("beide weiß");
     const m2 = r + b;
     let gesamt = 0, guenst = 0;
     for (let i = 0; i < m2; i++) {
@@ -349,9 +353,9 @@ const CHECKS = {
         if (!mit && i === j) continue;
         gesamt++;
         const ir = i < r, jr = j < r;
-        if (beideRot && ir && jr) guenst++;
-        else if (beideBlau && !ir && !jr) guenst++;
-        else if (!beideRot && !beideBlau && ir !== jr) guenst++;
+        if (erstFarbe && ir && jr) guenst++;
+        else if (zweitFarbe && !ir && !jr) guenst++;
+        else if (!erstFarbe && !zweitFarbe && ir !== jr) guenst++;
       }
     }
     return gleich(t, kBruch(guenst, gesamt), "Zurücklegen");

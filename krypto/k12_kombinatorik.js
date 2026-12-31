@@ -69,7 +69,7 @@ KRYPTO_KATS.push({
           ? wahle([
               `Ein Bildschirm hat ${f[0]} Hintergrundbilder und ${f[1]} Klingeltöne — wie viele Bildschirm-Kombinationen (jede Wahl frei)?`,
               `Eine Münze (${f[0]} Seiten) und ein Würfel (${f[1]} Seiten) fallen zusammen — wie viele Ausgänge?`,
-              `Ein Kasten hat ${f[0]} rote und ${f[1]} grüne Schalter — wie viele Stellungen, wenn beide unabhängig sind?`,
+              `Ein Kasten hat einen roten Schalter mit ${f[0]} Stellungen und einen grünen mit ${f[1]} — wie viele Stellungs-Kombinationen, wenn beide unabhängig sind?`,
             ])
           : stufe === 2
             ? wahle([
@@ -272,8 +272,11 @@ KRYPTO_KATS.push({
           `${n} Objekte; die letzten ${k} Plätze stehen fest — wie viele Reihenfolgen für die vorderen ${ubrig.length} (${n}!/${k}!)?`,
           `Wie viele Reihenfolgen für die ersten ${ubrig.length} aus ${n} Objekten (${n}!/${k}!)?`,
         ]);
+        /* Bei genau einem übrigen Faktor keine Ellipse mit Doppel-nennung
+           (Prüfer-Fund): „5! = 5 × 4!" statt „5! = 5 × … × 5 × 4!". */
+        const zerleg = ubrig.length === 1 ? `${n}! = ${n} × ${k}!` : `${n}! = ${n} × … × ${k + 1} × ${k}!`;
         const schritte = [
-          { text: `${story} — ${n}! = ${n} × … × ${k + 1} × ${k}!; ${k}! kürzt sich weg, übrig: ${ubrig.join(" × ")}.` },
+          { text: `${story} — ${zerleg}; ${k}! kürzt sich weg, übrig: ${ubrig.join(" × ")}.` },
         ];
         if (ubrig.length > 1) {
           schritte.push({ text: `${kette.eq.join(", ")}.` });
@@ -474,7 +477,7 @@ KRYPTO_KATS.push({
         const pool = stufe <= 1
           ? [[5, 2], [6, 2], [7, 2], [8, 2], [9, 2], [6, 3], [7, 3]]
           : stufe === 2
-            ? [[7, 2], [8, 2], [9, 2], [8, 3], [9, 3], [10, 2], [10, 3], [7, 3]]
+            ? [[7, 2], [8, 2], [8, 3], [9, 3], [10, 2], [10, 3], [11, 3], [12, 3]]
             : [[10, 3], [11, 3], [12, 3], [10, 2], [11, 2], [12, 2]];
         const [n, k] = wahle(pool);
         const faktoren = [];
@@ -560,8 +563,10 @@ KRYPTO_KATS.push({
       gen(stufe) {
         /* Ein fehlender Wert bis Zeile 7 (AUFTRAG): die Zeile darüber
            steht komplett im Frage-Text, die Lücke ist die Summe der
-           beiden Werte darüber. sg1 Zeilen 2-4, sg2 4-6, sg3 6-7. */
-        const r = stufe <= 1 ? wahle([2, 3, 4]) : stufe === 2 ? wahle([4, 5, 6]) : wahle([6, 7]);
+           beiden Werte darüber. sg1 Zeilen 2-5, sg2 4-6, sg3 6-7. Je
+           Stufe 3 Stories — der Frage-Gedächtnis-Abzug (letzte 8) darf
+           die Varianten-Zahl nicht unter die Bandier-Schwelle drücken. */
+        const r = stufe <= 1 ? wahle([2, 3, 4, 5]) : stufe === 2 ? wahle([4, 5, 6]) : wahle([6, 7]);
         const k = ri(1, r - 1);
         const zeile = pascalZeile(r);
         const drueber = pascalZeile(r - 1);
@@ -570,6 +575,7 @@ KRYPTO_KATS.push({
         const story = wahle([
           `Zeile ${r - 1} des Pascalschen Dreiecks lautet: ${drueber.join(" ")}. Zeile ${r} hat eine Lücke: ${luecke}. Welcher Wert fehlt?`,
           `Im Pascalschen Dreieck steht an Position ${k + 1} (von links, ab 1 gezählt) in Zeile ${r} eine Lücke: ${luecke}. Darüber steht die Zeile ${r - 1}: ${drueber.join(" ")}. Welcher Wert fehlt?`,
+          `Zeile ${r} des Dreiecks enthält eine Lücke: ${luecke}. Darüber steht die Zeile ${r - 1}: ${drueber.join(" ")}. Welcher Wert fehlt an Position ${k + 1}?`,
         ]);
         return {
           frage: story,
@@ -689,8 +695,9 @@ KRYPTO_KATS.push({
             ? [[5, 4, 2], [6, 3, 1], [7, 2, 2], [5, 5, 3], [6, 4, 2], [8, 3, 1], [7, 5, 3], [9, 2, 1]]
             : [[12, 9, 4], [15, 10, 6], [18, 7, 5], [14, 12, 5], [16, 9, 3], [20, 8, 6]]);
           const sum = a + b - s;
+          const story = story2(a, b, s);   /* EINMAL auslosen — frage/schritte/weg müssen dieselbe Story tragen */
           const schritte = [
-            { text: `${story2(a, b, s)} Doppelt gezählt ist der Schnitt — abziehen: ${a} + ${b} − ${s}.` },
+            { text: `${story} Doppelt gezählt ist der Schnitt — abziehen: ${a} + ${b} − ${s}.` },
           ];
           if (stufe <= 1) {
             schritte.push({ text: `${a} + ${b} = ${a + b}, ${a + b} − ${s} = ${sum}.` });
@@ -700,10 +707,10 @@ KRYPTO_KATS.push({
           }
           schritte.push({ text: `Ergebnis: ${sum}` });
           return {
-            frage: story2(a, b, s),
+            frage: story,
             antwort: sum,
             format: "int",
-            weg: `${story2(a, b, s)} ${a} + ${b} − ${s} = ${sum}.`,
+            weg: `${story} ${a} + ${b} − ${s} = ${sum}.`,
             html: `<p>Überlappung zählt doppelt — einmal abziehen: |A| + |B| − |A ∩ B|.</p>
               <p><b>Beispiel:</b> 12 Deutsch, 9 Englisch, 4 beide: 12 + 9 − 4 = 17.</p>
               <p><b>Sonderfall:</b> Drei Mengen: plus drei Schnitt-Korrekturen minus das Dreier-Schnitt
@@ -789,16 +796,25 @@ KRYPTO_KATS.push({
       gen(stufe) {
         /* 1 + 2 + 4 + … + 2^m — Verdopplungs-Kette; bis 2^10
            (AUFTRAG). sg1 m ≤ 4, sg2 m ≤ 7, sg3 m ≤ 10. */
-        const m = stufe <= 1 ? ri(1, 4) : stufe === 2 ? ri(5, 7) : ri(8, 10);
+        const m = stufe <= 1 ? ri(2, 4) : stufe === 2 ? ri(5, 7) : ri(8, 10);
         const ende = Math.pow(2, m);
         const eq = [];
         let s = 1;
         for (let i = 1; i <= m; i++) { eq.push(`${s} + ${Math.pow(2, i)} = ${s + Math.pow(2, i)}`); s += Math.pow(2, i); }
-        const story = wahle([
-          `1 + 2 + 4 + … + ${ende} = ?`,
-          `Ein Dienst leitet 1, 2, 4, 8, … Kopien weiter (je Stufe doppelt) — bis Stufe ${m} inklusive: wie viele Kopien insgesamt?`,
-          `Die Summe 1 + 2 + 4 + … + ${ende} direkt berechnen.`,
-        ]);
+        /* m = 2 hat nur die Terme 1, 2, 4 — dort explizite Liste statt
+           Ellipse (Prüfer-Fund: „1 + 2 + 4 + … + 4" liest sich falsch). */
+        const summeText = m === 2 ? "1 + 2 + 4" : `1 + 2 + 4 + … + ${ende}`;
+        const story = m === 2
+          ? wahle([
+              `1 + 2 + 4 = ?`,
+              `Ein Dienst leitet 1, dann 2, dann 4 Kopien weiter (je Stufe doppelt) — wie viele Kopien insgesamt?`,
+              `Die Summe 1 + 2 + 4 direkt berechnen.`,
+            ])
+          : wahle([
+              `${summeText} = ?`,
+              `Ein Dienst leitet 1, 2, 4, 8, … Kopien weiter (je Stufe doppelt) — bis Stufe ${m} inklusive: wie viele Kopien insgesamt?`,
+              `Die Summe ${summeText} direkt berechnen.`,
+            ]);
         const schritte = [
           { text: `${story} Die Kette läuft mit: je Stufe kommt die doppelte Stufe dazu.` },
         ];
@@ -973,30 +989,33 @@ KRYPTO_KATS.push({
         const m = r + b;
         const mit = Math.random() < 0.5;
         const folgen = mit ? m * m : m * (m - 1);
-        /* Ziel: beide rot / beide blau (nur Farbe mit Count ≥ 2 bei
-           ohne) / verschiedene Farben — ungültige Ziele gar nicht
-           erst auslosen. */
+        /* Ziel und Farbe gekoppelt (Prüfer-Fund): erst die Story-Variante
+           losen (Urne: schwarz/weiß, Stapel: rot/blau), dann das Ziel in
+           DIESER Farbe — „beide rot" neben schwarzen/weißen Steinen war
+           unmöglich. Ziel nur, wenn die Farbe Count ≥ 2 hat (ohne). */
+        const urne = Math.random() < 0.5;
         const ziele = ["verschieden"];
-        if (mit || r >= 2) ziele.push("rot");
-        if (mit || b >= 2) ziele.push("blau");
+        if (mit || r >= 2) ziele.push("erst");
+        if (mit || b >= 2) ziele.push("zweit");
         const zieler = wahle(ziele);
-        let ziel, guenst;
+        let ziel, guenst, x;
         if (zieler === "verschieden") {
           ziel = "verschiedene Farben";
           guenst = 2 * r * b;
-        } else if (zieler === "blau" && (mit || b >= 2)) {
-          ziel = "beide blau";
-          guenst = mit ? b * b : b * (b - 1);
-        } else {
-          ziel = "beide rot";
+        } else if (zieler === "erst") {
+          x = r;
+          ziel = urne ? "beide schwarz" : "beide rot";
           guenst = mit ? r * r : r * (r - 1);
+        } else {
+          x = b;
+          ziel = urne ? "beide weiß" : "beide blau";
+          guenst = mit ? b * b : b * (b - 1);
         }
         const ggt = ggT(guenst, folgen);
         const [z, ne] = [guenst / ggt, folgen / ggt];
-        const story = wahle([
-          `Ein Stapel hat ${r} rote und ${b} ${b === 1 ? "blaue Karte" : "blaue Karten"}. Zwei Karten werden gezogen ${mit ? "mit Zurücklegen (die erste kommt zurück)" : "ohne Zurücklegen"}. Wie groß ist die Wahrscheinlichkeit für ${ziel}? (als Bruch)`,
-          `Eine Urne enthält ${r} schwarze und ${b} ${b === 1 ? "weißen Stein" : "weiße Steine"}. Zwei werden gezogen ${mit ? "mit Zurücklegen (der erste kommt zurück)" : "ohne Zurücklegen"}. Wie groß ist die Wahrscheinlichkeit für ${ziel}? (als Bruch)`,
-        ]);
+        const story = urne
+          ? `Eine Urne enthält ${r} schwarze und ${b} ${b === 1 ? "weißen Stein" : "weiße Steine"}. Zwei werden gezogen ${mit ? "mit Zurücklegen (der erste kommt zurück)" : "ohne Zurücklegen"}. Wie groß ist die Wahrscheinlichkeit für ${ziel}? (als Bruch)`
+          : `Ein Stapel hat ${r} rote und ${b} ${b === 1 ? "blaue Karte" : "blaue Karten"}. Zwei Karten werden gezogen ${mit ? "mit Zurücklegen (die erste kommt zurück)" : "ohne Zurücklegen"}. Wie groß ist die Wahrscheinlichkeit für ${ziel}? (als Bruch)`;
         return {
           frage: story,
           antwort: [z, ne],
@@ -1007,9 +1026,9 @@ KRYPTO_KATS.push({
             Zurücklegen ändern sich die Chancen (abhängige Züge) — Technik 60.</p>`,
           schritte: [
             { text: `${story} Alle Folgen zählen: ${mit ? `${m} × ${m} = ${folgen}` : `${m} × ${m - 1} = ${folgen}`}.` },
-            { text: ziel === "verschiedene Farben"
+            { text: zieler === "verschieden"
               ? `Günstige: ${r} × ${b} = ${r * b}, auch umgekehrt: 2 × ${r * b} = ${guenst}.`
-              : `Günstige: ${mit ? `${ziel === "beide rot" ? r : b} × ${ziel === "beide rot" ? r : b} = ${guenst}` : `${ziel === "beide rot" ? r : b} × ${(ziel === "beide rot" ? r : b) - 1} = ${guenst}`}.` },
+              : `Günstige: ${mit ? `${x} × ${x} = ${guenst}` : `${x} × ${x - 1} = ${guenst}`}.` },
             { text: `${guenst} / ${folgen}${ggt > 1 ? ` = ${z} / ${ne}` : ""}.` },
             { text: `Ergebnis: ${z}/${ne}` },
           ],
